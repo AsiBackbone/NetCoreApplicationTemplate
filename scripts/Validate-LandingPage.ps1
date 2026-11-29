@@ -340,39 +340,63 @@ function Get-HtmlTags {
 function Test-ContentSecurityPolicyPlacement {
     param([string]$Content, [string]$Name, [System.Collections.Generic.List[string]]$Errors)
 
-    # A commented-out element is inert, so it neither satisfies nor duplicates the policy.
-    $Content = Remove-HtmlComments $Content
+    # Every placement check works on the tokenizer's view of the page, so a policy, charset or resource that is only
+    # text (inside a comment, a <title>, a <textarea> or a quoted attribute) neither satisfies nor fails a check.
+    $policyToken = $null
+    $tokenBeforePolicy = $null
+    $policyCount = 0
+    $firstResource = $null
+    $previousToken = $null
+    foreach ($token in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
+        if ($token.Groups['comment'].Success) {
+            continue
+        }
 
-    $policyElements = @(Get-HtmlTags $Content -NamePattern '^(?i:meta)$' | Where-Object {
-        $_.Name -eq 'meta' -and $_.Attributes.Contains('http-equiv') -and $_.Attributes['http-equiv'].Trim() -ieq 'Content-Security-Policy'
-    })
-    if ($policyElements.Count -ne 1) {
-        $Errors.Add("$Name must declare exactly one Content-Security-Policy meta element; found $($policyElements.Count).")
+        $tokenName = if ($token.Groups['script'].Success) { 'script' }
+            elseif ($token.Groups['text'].Success) { $token.Groups['textname'].Value.ToLowerInvariant() }
+            else { $token.Groups['name'].Value.ToLowerInvariant() }
+
+        if ($null -eq $firstResource -and $tokenName -in @('script', 'style', 'link')) {
+            $firstResource = $token
+        }
+
+        if ($tokenName -eq 'meta') {
+            $attributes = Get-HtmlAttributes $token.Groups['attributes'].Value
+            if ($attributes.Contains('http-equiv') -and $attributes['http-equiv'].Trim() -ieq 'Content-Security-Policy') {
+                $policyCount++
+                if ($null -eq $policyToken) {
+                    $policyToken = $token
+                    $tokenBeforePolicy = $previousToken
+                }
+            }
+        }
+
+        $previousToken = $token
     }
 
-    $policyIndex = $Content.IndexOf($contentSecurityPolicyElement, [StringComparison]::Ordinal)
-    if ($policyIndex -lt 0) {
+    if ($policyCount -ne 1) {
+        $Errors.Add("$Name must declare exactly one Content-Security-Policy meta element; found $policyCount.")
+    }
+
+    if ($null -eq $policyToken -or $policyToken.Value -cne $contentSecurityPolicyElement) {
         $Errors.Add("$Name is missing the exact landing-page standard Content Security Policy element.")
         return
     }
 
-    if (-not [regex]::IsMatch($Content, '<meta charset="utf-8">\s*' + [regex]::Escape($contentSecurityPolicyElement), [Text.RegularExpressions.RegexOptions]::IgnoreCase)) {
+    # Immediately after: the element before the policy is the charset declaration, with only whitespace (or a
+    # comment) between them.
+    $charsetFirst = $null -ne $tokenBeforePolicy -and $tokenBeforePolicy.Value -ieq '<meta charset="utf-8">'
+    if ($charsetFirst) {
+        $gapStart = $tokenBeforePolicy.Index + $tokenBeforePolicy.Length
+        $gap = Remove-HtmlComments $Content.Substring($gapStart, $policyToken.Index - $gapStart)
+        $charsetFirst = $gap -match '^\s*$'
+    }
+
+    if (-not $charsetFirst) {
         $Errors.Add("$Name must place the Content Security Policy element immediately after <meta charset=`"utf-8`">.")
     }
 
-    # Found with the same tokenizer, so "<link" or "<script" text inside a <title> or <textarea> is not a resource.
-    $firstResource = $null
-    foreach ($match in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
-        $resourceName = if ($match.Groups['script'].Success) { 'script' }
-            elseif ($match.Groups['text'].Success) { $match.Groups['textname'].Value }
-            elseif ($match.Groups['tag'].Success) { $match.Groups['name'].Value }
-        if ($resourceName -in @('script', 'style', 'link')) {
-            $firstResource = $match
-            break
-        }
-    }
-
-    if ($null -ne $firstResource -and $firstResource.Index -lt $policyIndex) {
+    if ($null -ne $firstResource -and $firstResource.Index -lt $policyToken.Index) {
         $Errors.Add("$Name must place the Content Security Policy element before the first <script, <style or <link.")
     }
 }
@@ -797,6 +821,10 @@ function Invoke-SelfTest {
         @{ Name = 'built page with comment opener in a title before a second policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace('<title>Page</title>', "<title>a <!-- b</title>`n<meta http-equiv=`"Content-Security-Policy`" content=`"default-src *`">") 'page' $e }; Pass = $false }
         @{ Name = 'built page with script markup as textarea text'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><textarea><script>alert(1)</script></textarea>') 'page' $e }; Pass = $true }
         @{ Name = 'built page with event handler on a textarea'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><textarea onfocus="x()">text</textarea>') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with an inert policy copy in a title and the real policy after a link'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<title><meta charset=`"utf-8`">$contentSecurityPolicyElement</title>`n<meta charset=`"utf-8`">`n<link rel=`"stylesheet`" href=`"x.css`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with an inert policy copy in a textarea only'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace($contentSecurityPolicyElement, "<textarea>$contentSecurityPolicyElement</textarea>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with a comment between charset and policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<meta charset=`"utf-8`"><!-- policy -->`n$contentSecurityPolicyElement") 'page' $e }; Pass = $true }
+        @{ Name = 'built page with an element between charset and policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<meta charset=`"utf-8`">`n<meta name=`"x`" content=`"y`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
         @{ Name = 'built page with resource-like text in a title before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<title><link> <script></title>`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $true }
         @{ Name = 'built page with a style element before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<style>p{}</style>`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
         @{ Name = 'built page with markup after a plaintext end tag'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><plaintext>text </plaintext><script>alert(1)</script><a href="javascript:x">x</a>') 'page' $e }; Pass = $true }
