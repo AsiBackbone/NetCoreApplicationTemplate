@@ -16,6 +16,8 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   `https://asibackbone.github.io?x=1` or an explicit `:443` pass while userinfo or lookalike hosts fail.
   `javascript:` values are now checked only in attributes that hold a URL (for example `href`, `src`,
   `formaction`, `data`, `poster` or `xlink:href`), so text such as `data-example="javascript:..."` no longer fails.
+  Content inside `<template>`, `<svg>` or `<math>` no longer counts toward the head, the policy or the theme script,
+  and script URLs are normalized exactly as the URL parser does (a space inside the host stays invalid).
   The fixes came from review of AsiBackbone/ReferenceApplication#202 and follow up #773.
 * The documentation landing-page validator now compares `<script>` types by MIME essence (the part before any `;`,
   trimmed, ignoring case), so `type="text/javascript; charset=utf-8"` and `language="javascript "` are hash-checked
