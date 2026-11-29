@@ -8,6 +8,12 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Security
 
+* The documentation site now declares the organization's shared `<meta>` Content Security Policy (landing-page
+  standard 3.3.0) immediately after `<meta charset>` in the DocFX layout override. `Validate-LandingPage.ps1` requires
+  the exact policy in the override and on every built page except generator reports and DocFX `toc.html` fragments.
+  It also fails when an executable inline script, including the rendered DocFX theme bootstrap, is not covered by the
+  policy's hash, when an external script is not same-origin, when a page uses inline event handlers or `javascript:`
+  URLs, or when `_googleAnalyticsTagId` is set. The checks are the same as the Framework's (#773).
 * Documented that the OWASP ZAP gate is a required control. It runs inside the required
   `Template smoke test (ubuntu-latest)` check, so a scope-guard, canary, time-bound, or alert-gate failure blocks
   merging to `main`. The DAST article, the repository security profile, and the `eng/repository-controls` README now
