@@ -11,7 +11,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * The documentation landing-page validator now compares `<script>` types by MIME essence (the part before any `;`,
   trimmed, ignoring case), so `type="text/javascript; charset=utf-8"` and `language="javascript "` are hash-checked
   instead of skipped as data blocks. This is deliberately stricter than the HTML standard's whole-string match. A
-  self-test now also covers inline speculation rules. The policy checks match the Framework's again
+  self-test now also covers inline speculation rules. Content of text elements such as `<textarea>`, `<title>` and
+  `<style>` is read as text, so a `<!--` inside one can no longer hide later scripts, event handlers or a second
+  policy element. The policy checks match the Framework's again
   (AsiBackbone/AsiBackbone#992; follow-up to #773).
 * The documentation site now declares the organization's shared `<meta>` Content Security Policy (landing-page
   standard 3.3.0) immediately after `<meta charset>` in the DocFX layout override. `Validate-LandingPage.ps1` requires

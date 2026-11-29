@@ -269,13 +269,17 @@ function Test-DocFxMetadata {
 $htmlCommentPattern = '<!--[\s\S]*?(?:-->|\z)'
 $htmlScriptPattern = '<script(?=[\s/>])(?<attributes>(?:"[^"]*"|''[^'']*''|[^''">])*)>(?<body>[\s\S]*?)(?:</script(?=[\s/>])[^>]*>|\z)'
 $htmlTagPattern = '<(?<name>[A-Za-z][A-Za-z0-9:-]*)(?<attributes>(?:"[^"]*"|''[^'']*''|[^''">])*)>'
+# Elements whose content a browser reads as text, not markup (raw text and escapable raw text, plus plaintext, which
+# runs to the end of the document). A "<!--" or "<script>" inside them is text.
+$htmlTextElementPattern = '<(?<textname>style|textarea|title|xmp|iframe|noembed|noframes|noscript|plaintext)(?=[\s/>])(?<attributes>(?:"[^"]*"|''[^'']*''|[^''">])*)>[\s\S]*?(?:</\k<textname>(?=[\s/>])[^>]*>|\z)'
 $htmlAttributePattern = '(?<name>[^\s"''>/=]+)(?:\s*=\s*(?:"(?<value>[^"]*)"|''(?<value>[^'']*)''|(?<value>[^\s"''=<>`]+)))?'
 $regexIgnoreCase = [Text.RegularExpressions.RegexOptions]::IgnoreCase
 
-# Comments, script elements and other tags are read in one left-to-right pass, as a browser does: whichever starts
-# first wins. A comment hides a script or tag inside it; comment-like text inside a script body or a quoted attribute
-# value is just text, so it cannot swallow the rest of the page.
-$htmlRawTextPattern = "(?<comment>$htmlCommentPattern)|(?<script>$htmlScriptPattern)|(?<tag>$htmlTagPattern)"
+# Comments, script elements, text elements and other tags are read in one left-to-right pass, as a browser does:
+# whichever starts first wins. A comment hides a script or tag inside it; comment-like text inside a script body, a
+# text element such as <textarea> or <style>, or a quoted attribute value is just text, so it cannot swallow the rest
+# of the page.
+$htmlRawTextPattern = "(?<comment>$htmlCommentPattern)|(?<script>$htmlScriptPattern)|(?<text>$htmlTextElementPattern)|(?<tag>$htmlTagPattern)"
 
 function Remove-HtmlComments {
     param([string]$Content)
@@ -316,8 +320,11 @@ function Get-HtmlTags {
             continue
         }
 
-        # A script match covers its raw-text body, so text inside it is never read as tags.
-        $tagName = if ($match.Groups['script'].Success) { 'script' } else { $match.Groups['name'].Value }
+        # Script and text-element matches cover their bodies, so text inside them is never read as tags; only the
+        # opening tag's attributes are checked.
+        $tagName = if ($match.Groups['script'].Success) { 'script' }
+            elseif ($match.Groups['text'].Success) { $match.Groups['textname'].Value }
+            else { $match.Groups['name'].Value }
         $attributeText = $match.Groups['attributes'].Value
         if ($tagName -match $NamePattern -and $attributeText -match $AttributePrefilter) {
             $tags.Add([pscustomobject]@{
@@ -773,6 +780,12 @@ function Invoke-SelfTest {
         @{ Name = 'built page with inline module script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"module`">import './x.js'</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with inline import map'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"importmap`">{`"imports`":{}}</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with mixed-case JavaScript type'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`" Text/JavaScript `">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with comment opener in a textarea before an inline script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><textarea><!--</textarea><script>alert(1)</script>') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with comment opener in a title before an event handler'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<title>Page</title>', '<title>a <!-- b</title>').Replace('<main>', '<main onclick="x()">') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with comment opener in a style block before an inline script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<style>/* <!-- */ p { color: red; }</style>`n<script>alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with comment opener in a title before a second policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace('<title>Page</title>', "<title>a <!-- b</title>`n<meta http-equiv=`"Content-Security-Policy`" content=`"default-src *`">") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with script markup as textarea text'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><textarea><script>alert(1)</script></textarea>') 'page' $e }; Pass = $true }
+        @{ Name = 'built page with event handler on a textarea'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><textarea onfocus="x()">text</textarea>') 'page' $e }; Pass = $false }
         @{ Name = 'built page with inline speculation rules'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"speculationrules`">{`"prerender`":[{`"source`":`"list`",`"urls`":[`"next.html`"]}]}</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with JavaScript type carrying a charset parameter'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"text/javascript; charset=utf-8`">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with language attribute carrying trailing whitespace'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script language=`"javascript `">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
