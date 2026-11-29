@@ -8,6 +8,11 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Security
 
+* Documented that the OWASP ZAP gate is a required control. It runs inside the required
+  `Template smoke test (ubuntu-latest)` check, so a scope-guard, canary, time-bound, or alert-gate failure blocks
+  merging to `main`. The DAST article, the repository security profile, and the `eng/repository-controls` README now
+  say so, and correct the earlier statement that the scan was not yet a required check. The ruleset baseline is
+  unchanged because no check context changed (#767).
 * The OWASP ZAP scan of the package-generated application now fails CI on any Medium or High alert that is not covered
   by a reviewed suppression. Low and Informational alerts stay report-only. Suppressions live in
   `.zap/alert-suppressions.json`. Each one names one rule and one anchored URL pattern, with a rationale, owner and
