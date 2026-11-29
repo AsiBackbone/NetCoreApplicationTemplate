@@ -210,9 +210,20 @@ The same validation confirmed cleanup on every path. After a passing scan, a gat
 bound, and a cancelled run, the ZAP container, the application container, its three volumes, and its network were all
 removed.
 
-A strictly time-bounded active scan may be added once stage 2 has confirmed the scope and exclusions. If DAST becomes
-a required status check, update the repository security-control baselines in `eng/repository-controls` in the same
-change.
+A strictly time-bounded active scan may be added once stage 2 has confirmed the scope and exclusions.
+
+### A required control
+
+The scan is a required control on `main`. It has no check context of its own; it runs inside
+`Template smoke test (ubuntu-latest)`, which is one of the required status checks recorded in
+[`main-branch-ruleset.json`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/eng/repository-controls/main-branch-ruleset.json)
+and verified by the [repository security-control audit](repository-security-profile.md). A scope-guard, canary,
+time-bound, or alert-gate failure therefore fails that required check and blocks the pull request. Because the check
+name did not change, adding the scan required no change to the ruleset baseline. Removing the scan from that job,
+moving it to another job, or relaxing its gate removes or weakens a required control, so treat any such change as a
+security-control change. If the scan ever moves to a job of its own, add that job's check context to the live ruleset,
+`main-branch-ruleset.json`, and the
+[required status check baseline](repository-security-profile.md#required-status-check-baseline) in the same change.
 
 ## Limits of the assurance
 

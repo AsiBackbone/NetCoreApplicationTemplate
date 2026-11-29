@@ -11,6 +11,8 @@ These files are maintainer-only. They are not packed into the template package a
 | `main-branch-ruleset.json` | The `Main branch security baseline` ruleset for `refs/heads/main`: deletion and force-push protection, linear history, pull-request requirements and allowed merge methods, the 12 required status checks, the CodeQL code-scanning thresholds, Copilot code review, and the bypass-actor list, which is deliberately empty because no actor may bypass the ruleset. It uses the GitHub ruleset payload shape without live-only fields such as `id`, `source`, or `_links`. |
 | `repository-settings.json` | Security-analysis features, the merged-branch cleanup setting, and the publishing environment that must require reviewers. Each control is either `required` (drift fails the audit) or `preferred` (drift is a warning). |
 
+A required check can carry more than one control. The required `Template smoke test (ubuntu-latest)` check also runs the OWASP ZAP scan of the package-generated application and fails on its scope guard, passive-scan canary, time bound, or unsuppressed Medium or High alerts ([Dynamic Application Security Testing](../../docs/articles/dynamic-application-security-testing.md)). The audit verifies that the check is required, not what the job runs, so removing or weakening the scan inside that job is a security-control change even though this manifest would not change.
+
 ## Audit
 
 [`scripts/Test-RepositorySecurityControls.ps1`](../../scripts/Test-RepositorySecurityControls.ps1) reads the live repository with `gh api --method GET` and compares it with this manifest. It has no apply mode and sends no write requests; its self-test checks that by inspecting its own source.

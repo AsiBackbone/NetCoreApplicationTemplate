@@ -47,6 +47,8 @@ The remaining nine checks validate the template's cross-platform and generated-o
 - `Template options (none + sqlite)`
 - `Template options (none + sqlserver)`
 
+`Template smoke test (ubuntu-latest)` also runs the [OWASP ZAP scan](dynamic-application-security-testing.md) of the package-generated application. Its scope guard, passive-scan canary, time bound, and gate on unsuppressed Medium or High alerts are therefore required controls as well, carried by that check rather than by a context of their own.
+
 These names are GitHub check contexts and must match their workflow job names exactly. Adding, removing, or renaming a required workflow job requires a coordinated update to the live ruleset, `main-branch-ruleset.json`, and this list so pull requests remain correctly gated.
 
 Some checks run on pull requests but are intentionally not required. `Validate workflows with actionlint`, `Analyze workflows with zizmor`, `Analyze dependencies with OWASP Dependency-Check`, and `Validate documentation links` run only when a pull request changes the paths they cover. A required check that never reports blocks the pull request, so path-filtered checks cannot be required. They still run and report results on the pull requests they apply to, and they also run on their weekly schedules. `Validate version consistency` runs on every pull request but is not currently a required check.
