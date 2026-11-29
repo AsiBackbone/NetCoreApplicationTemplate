@@ -397,7 +397,7 @@ function Test-PolicyGovernedScript {
     param([System.Collections.Specialized.IOrderedDictionary]$Attributes)
 
     if ($Attributes.Contains('type')) {
-        $type = $Attributes['type'].Trim()
+        $type = $Attributes['type']
     }
     elseif ($Attributes.Contains('language') -and $Attributes['language'].Length -gt 0) {
         $type = 'text/' + $Attributes['language']
@@ -406,9 +406,11 @@ function Test-PolicyGovernedScript {
         $type = ''
     }
 
-    # Matched as a whole string, ignoring case: "text/javascript; charset=utf-8" is not a JavaScript type, so the
-    # browser treats it as a data block too.
-    return $type.Length -eq 0 -or $type -in $policyGovernedScriptTypes
+    # Compared by MIME essence (before any ';' parameter, whitespace trimmed), ignoring case. The standard matches the
+    # whole type string, so a parameter or stray whitespace may make a browser skip the script; checking it anyway errs
+    # toward a stricter validator rather than letting a script that does run go unchecked.
+    $essence = $type.Split(';')[0].Trim()
+    return $essence.Length -eq 0 -or $essence -in $policyGovernedScriptTypes
 }
 
 # Every inline script the policy governs must be allowed by a policy hash; data blocks such as JSON-LD are skipped.
@@ -771,6 +773,10 @@ function Invoke-SelfTest {
         @{ Name = 'built page with inline module script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"module`">import './x.js'</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with inline import map'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"importmap`">{`"imports`":{}}</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with mixed-case JavaScript type'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`" Text/JavaScript `">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with inline speculation rules'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"speculationrules`">{`"prerender`":[{`"source`":`"list`",`"urls`":[`"next.html`"]}]}</script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with JavaScript type carrying a charset parameter'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"text/javascript; charset=utf-8`">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with language attribute carrying trailing whitespace'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script language=`"javascript `">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with whitespace-only type'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"  `">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with javascript language attribute'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script language=`"javascript`">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with javascript URL outside href/src/action'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><object data="javascript:alert(1)"></object>') 'page' $e }; Pass = $false }
         @{ Name = 'built page with mixed-case event handler'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main OnClick="x()">') 'page' $e }; Pass = $false }
