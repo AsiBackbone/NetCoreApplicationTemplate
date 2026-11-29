@@ -360,8 +360,19 @@ function Test-ContentSecurityPolicyPlacement {
         $Errors.Add("$Name must place the Content Security Policy element immediately after <meta charset=`"utf-8`">.")
     }
 
-    $firstResource = [regex]::Match($Content, '<(?:script|style|link)\b', [Text.RegularExpressions.RegexOptions]::IgnoreCase)
-    if ($firstResource.Success -and $firstResource.Index -lt $policyIndex) {
+    # Found with the same tokenizer, so "<link" or "<script" text inside a <title> or <textarea> is not a resource.
+    $firstResource = $null
+    foreach ($match in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
+        $resourceName = if ($match.Groups['script'].Success) { 'script' }
+            elseif ($match.Groups['text'].Success) { $match.Groups['textname'].Value }
+            elseif ($match.Groups['tag'].Success) { $match.Groups['name'].Value }
+        if ($resourceName -in @('script', 'style', 'link')) {
+            $firstResource = $match
+            break
+        }
+    }
+
+    if ($null -ne $firstResource -and $firstResource.Index -lt $policyIndex) {
         $Errors.Add("$Name must place the Content Security Policy element before the first <script, <style or <link.")
     }
 }
@@ -786,6 +797,8 @@ function Invoke-SelfTest {
         @{ Name = 'built page with comment opener in a title before a second policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace('<title>Page</title>', "<title>a <!-- b</title>`n<meta http-equiv=`"Content-Security-Policy`" content=`"default-src *`">") 'page' $e }; Pass = $false }
         @{ Name = 'built page with script markup as textarea text'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><textarea><script>alert(1)</script></textarea>') 'page' $e }; Pass = $true }
         @{ Name = 'built page with event handler on a textarea'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><textarea onfocus="x()">text</textarea>') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with resource-like text in a title before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<title><link> <script></title>`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $true }
+        @{ Name = 'built page with a style element before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<style>p{}</style>`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
         @{ Name = 'built page with markup after a plaintext end tag'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><plaintext>text </plaintext><script>alert(1)</script><a href="javascript:x">x</a>') 'page' $e }; Pass = $true }
         @{ Name = 'built page with event handler on plaintext'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><plaintext onclick="x()">text') 'page' $e }; Pass = $false }
         @{ Name = 'built page with inline speculation rules'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"speculationrules`">{`"prerender`":[{`"source`":`"list`",`"urls`":[`"next.html`"]}]}</script>`n</head>") 'page' $e }; Pass = $false }
