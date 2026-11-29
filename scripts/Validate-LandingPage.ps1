@@ -393,7 +393,8 @@ function Test-ContentSecurityPolicyPlacement {
         if ($inertStack.Count -eq 0 -and -not $headClosed) {
             $text = $Content.Substring($textStart, $token.Index - $textStart)
             $text = [regex]::Replace($text, '<[!?][^>]*>|\{\{[\s\S]*?\}\}', '')
-            if ($text -match '\S') {
+            # Only ASCII whitespace is whitespace to the HTML parser; a no-break space is text.
+            if ($text -match '[^\t\n\f\r ]') {
                 $headClosed = $true
             }
         }
@@ -986,6 +987,7 @@ function Invoke-SelfTest {
         @{ Name = 'built page with an inline script after a bang-terminated comment'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><!-- note --!><script>alert(1)</script><!-- later -->') 'page' $e }; Pass = $false }
         @{ Name = 'built page with an inline script inside a normal comment'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><!-- <script>alert(1)</script> -->') 'page' $e }; Pass = $true }
         @{ Name = 'built page with text before the head tag'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<head>`n", "stray text`n<head>`n") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with a no-break space before the head tag'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<head>`n", "$([char]0x00A0)`n<head>`n") 'page' $e }; Pass = $false }
         @{ Name = 'built page with a doctype and template tags before the head'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace('<html lang="en">', "{{!a template note}}`n<html lang=`"en`">") 'page' $e }; Pass = $true }
         @{ Name = 'built page with body content before the head tag'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<head>`n", "<div></div>`n<head>`n") 'page' $e }; Pass = $false }
         @{ Name = 'built theme script after an unmatched svg end tag inside a template'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<template><div></svg><script>$themeScriptBody</script></template>") $e }; Pass = $false }
