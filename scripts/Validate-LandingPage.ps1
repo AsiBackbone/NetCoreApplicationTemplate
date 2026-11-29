@@ -135,7 +135,8 @@ $requiredBuiltHomepageMetadata = @(
     '<main class="container-xxl" id="main-content" tabindex="-1">'
 )
 
-# Shared <meta> Content Security Policy, landing-page standard 3.3.0 (AsiBackbone/.github#78, issue #990).
+# Shared <meta> Content Security Policy, landing-page standard 3.3.0 (AsiBackbone/.github#78, issue #773; the checks
+# below began as the Framework's, AsiBackbone/AsiBackbone#990).
 # The text must equal the standard exactly; a policy change starts in AsiBackbone/.github, not here.
 $contentSecurityPolicy = "default-src 'self'; script-src 'self' 'sha256-EqCpmPzzL1OBCKRrI480jhMLWMTYbVQgeZZftbEm4yE='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
 $contentSecurityPolicyElement = "<meta http-equiv=`"Content-Security-Policy`" content=`"$contentSecurityPolicy`">"
@@ -271,9 +272,10 @@ $htmlTagPattern = '<(?<name>[A-Za-z][A-Za-z0-9:-]*)(?<attributes>(?:"[^"]*"|''[^
 $htmlAttributePattern = '(?<name>[^\s"''>/=]+)(?:\s*=\s*(?:"(?<value>[^"]*)"|''(?<value>[^'']*)''|(?<value>[^\s"''=<>`]+)))?'
 $regexIgnoreCase = [Text.RegularExpressions.RegexOptions]::IgnoreCase
 
-# Comments and script elements are read in one left-to-right pass, as a browser does: whichever starts first wins, so
-# a comment hides a script inside it, and comment-like text inside a script or data block is just script text.
-$htmlRawTextPattern = "(?<comment>$htmlCommentPattern)|(?<script>$htmlScriptPattern)"
+# Comments, script elements and other tags are read in one left-to-right pass, as a browser does: whichever starts
+# first wins. A comment hides a script or tag inside it; comment-like text inside a script body or a quoted attribute
+# value is just text, so it cannot swallow the rest of the page.
+$htmlRawTextPattern = "(?<comment>$htmlCommentPattern)|(?<script>$htmlScriptPattern)|(?<tag>$htmlTagPattern)"
 
 function Remove-HtmlComments {
     param([string]$Content)
@@ -308,14 +310,14 @@ function Get-HtmlTags {
         [string]$AttributePrefilter = '.'
     )
 
-    # Script bodies are raw text, so blank them before looking for tags.
-    $markup = [regex]::Replace($Content, $htmlRawTextPattern, {
-        param($m)
-        if ($m.Groups['comment'].Success) { '' } else { '<script' + $m.Groups['attributes'].Value + '></script>' }
-    }, $regexIgnoreCase)
     $tags = [System.Collections.Generic.List[object]]::new()
-    foreach ($match in [regex]::Matches($markup, $htmlTagPattern)) {
-        $tagName = $match.Groups['name'].Value
+    foreach ($match in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
+        if ($match.Groups['comment'].Success) {
+            continue
+        }
+
+        # A script match covers its raw-text body, so text inside it is never read as tags.
+        $tagName = if ($match.Groups['script'].Success) { 'script' } else { $match.Groups['name'].Value }
         $attributeText = $match.Groups['attributes'].Value
         if ($tagName -match $NamePattern -and $attributeText -match $AttributePrefilter) {
             $tags.Add([pscustomobject]@{
@@ -377,26 +379,57 @@ function Test-SameOriginScriptSource {
     return $trimmed.Length -gt 0 -and $trimmed -notmatch '^[A-Za-z][A-Za-z0-9+.-]*:' -and $trimmed -notmatch '^[/\\]{2}'
 }
 
-# Every executable inline script must be allowed by a policy hash; JSON-LD and other data blocks are not executed.
+# The HTML standard's JavaScript MIME type essences. A script whose type is one of these, empty or absent runs as a
+# classic script.
+$javaScriptMimeTypes = @(
+    'application/ecmascript', 'application/javascript', 'application/x-ecmascript', 'application/x-javascript',
+    'text/ecmascript', 'text/javascript', 'text/javascript1.0', 'text/javascript1.1', 'text/javascript1.2',
+    'text/javascript1.3', 'text/javascript1.4', 'text/javascript1.5', 'text/jscript', 'text/livescript',
+    'text/x-ecmascript', 'text/x-javascript'
+)
+
+# Module scripts run; inline import maps and speculation rules are not JavaScript but are still governed by script-src.
+$policyGovernedScriptTypes = $javaScriptMimeTypes + @('module', 'importmap', 'speculationrules')
+
+# Follows the HTML standard's script-type rules: anything else (application/json, text/plain, text/template, ...) is
+# an inert data block that the browser neither runs nor checks against the policy.
+function Test-PolicyGovernedScript {
+    param([System.Collections.Specialized.IOrderedDictionary]$Attributes)
+
+    if ($Attributes.Contains('type')) {
+        $type = $Attributes['type'].Trim()
+    }
+    elseif ($Attributes.Contains('language') -and $Attributes['language'].Length -gt 0) {
+        $type = 'text/' + $Attributes['language']
+    }
+    else {
+        $type = ''
+    }
+
+    # Matched as a whole string, ignoring case: "text/javascript; charset=utf-8" is not a JavaScript type, so the
+    # browser treats it as a data block too.
+    return $type.Length -eq 0 -or $type -in $policyGovernedScriptTypes
+}
+
+# Every inline script the policy governs must be allowed by a policy hash; data blocks such as JSON-LD are skipped.
 function Test-InlineScriptHashes {
     param([string]$Content, [string]$Name, [System.Collections.Generic.List[string]]$Errors)
 
     foreach ($script in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
-        if ($script.Groups['comment'].Success) {
+        if (-not $script.Groups['script'].Success) {
             continue
         }
 
         $attributes = Get-HtmlAttributes $script.Groups['attributes'].Value
+        if (-not (Test-PolicyGovernedScript $attributes)) {
+            continue
+        }
+
         if ($attributes.Contains('src')) {
             if (-not (Test-SameOriginScriptSource $attributes['src'])) {
                 $Errors.Add("$Name loads a script from '$($attributes['src'])', which script-src 'self' blocks.")
             }
 
-            continue
-        }
-
-        # Compare only the MIME essence, so parameters such as "; charset=utf-8" keep a JSON block a data block.
-        if ($attributes.Contains('type') -and $attributes['type'].Split(';')[0].Trim() -in @('application/ld+json', 'application/json')) {
             continue
         }
 
@@ -730,6 +763,15 @@ function Invoke-SelfTest {
         @{ Name = 'built page with comment opener in a data block before an event handler'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"application/json`">{`"text`":`"<!--`"}</script>`n</head>").Replace('<main>', '<main onclick="x()">') 'page' $e }; Pass = $false }
         @{ Name = 'built page with an inline script inside a comment'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<!-- <script>alert(1)</script> -->`n</head>") 'page' $e }; Pass = $true }
         @{ Name = 'built page with JSON data block carrying a charset parameter'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"Application/JSON; charset=utf-8`">{`"a`":1}</script>`n</head>") 'page' $e }; Pass = $true }
+        @{ Name = 'built page with comment opener in an attribute before an event handler'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main data-note="<!--"><button onclick="x()">x</button>') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with comment opener in an attribute before an inline script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', "<main data-note='<!--'><script>alert(1)</script>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with comment opener in an attribute before a second policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace('<title>', "<meta name=`"x`" content=`"<!--`">`n<meta http-equiv=`"Content-Security-Policy`" content=`"default-src *`">`n<title>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with text/plain data block'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"text/plain`">not run</script>`n</head>") 'page' $e }; Pass = $true }
+        @{ Name = 'built page with text/template data block'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"text/template`"><p>{{name}}</p></script>`n</head>") 'page' $e }; Pass = $true }
+        @{ Name = 'built page with inline module script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"module`">import './x.js'</script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with inline import map'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"importmap`">{`"imports`":{}}</script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with mixed-case JavaScript type'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`" Text/JavaScript `">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with javascript language attribute'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script language=`"javascript`">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with javascript URL outside href/src/action'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><object data="javascript:alert(1)"></object>') 'page' $e }; Pass = $false }
         @{ Name = 'built page with mixed-case event handler'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main OnClick="x()">') 'page' $e }; Pass = $false }
     )
