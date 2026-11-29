@@ -497,6 +497,13 @@ function Test-PolicyGovernedScript {
     return $essence.Length -eq 0 -or $essence -in $policyGovernedScriptTypes
 }
 
+# HTML attributes whose value is a URL a browser may navigate to or load, including legacy and SVG forms. A
+# javascript: value in any of them is a script the policy blocks.
+$urlValuedAttributes = @(
+    'action', 'background', 'cite', 'classid', 'codebase', 'data', 'dynsrc', 'formaction', 'href', 'icon',
+    'longdesc', 'lowsrc', 'manifest', 'ping', 'poster', 'profile', 'src', 'usemap', 'xlink:href'
+)
+
 # Every inline script the policy governs must be allowed by a policy hash; data blocks such as JSON-LD are skipped.
 function Test-InlineScriptHashes {
     param([string]$Content, [string]$Name, [System.Collections.Generic.List[string]]$Errors)
@@ -533,7 +540,13 @@ function Test-InlineScriptHashes {
                 $Errors.Add("$Name has an inline '$($attribute.Key)' event handler on <$($tag.Name)>, which the Content Security Policy blocks.")
             }
 
-            # Browsers decode character references and ignore ASCII whitespace and control characters in a URL scheme.
+            # Only attributes whose value a browser treats as a URL can carry a javascript: URL; text such as
+            # data-example="javascript:..." or an aria-label is not navigated to. Browsers decode character references
+            # and ignore ASCII whitespace and control characters in a URL scheme.
+            if ($attribute.Key -notin $urlValuedAttributes) {
+                continue
+            }
+
             $url = [regex]::Replace($attribute.Value, '[\x00-\x20]', '')
             if ($url.StartsWith('javascript:', [StringComparison]::OrdinalIgnoreCase)) {
                 $Errors.Add("$Name has a javascript: URL in the '$($attribute.Key)' attribute of <$($tag.Name)>, which the Content Security Policy blocks.")
@@ -899,6 +912,10 @@ function Invoke-SelfTest {
         @{ Name = 'built page with language attribute carrying trailing whitespace'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script language=`"javascript `">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with whitespace-only type'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"  `">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with javascript language attribute'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script language=`"javascript`">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with javascript: text in a data attribute'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main data-example="javascript:example">') 'page' $e }; Pass = $true }
+        @{ Name = 'built page with javascript: text in an aria-label'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main aria-label="javascript: tips">') 'page' $e }; Pass = $true }
+        @{ Name = 'built page with javascript poster'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><video poster="javascript:x()"></video>') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with javascript xlink:href'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><svg><a xlink:href="javascript:x()">x</a></svg>') 'page' $e }; Pass = $false }
         @{ Name = 'built page with javascript URL outside href/src/action'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><object data="javascript:alert(1)"></object>') 'page' $e }; Pass = $false }
         @{ Name = 'built page with mixed-case event handler'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main OnClick="x()">') 'page' $e }; Pass = $false }
     )
