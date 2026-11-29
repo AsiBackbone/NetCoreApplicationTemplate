@@ -348,6 +348,22 @@ function Test-SelfClosingTag {
     return $Token.Groups['attributes'].Value.TrimEnd().EndsWith('/')
 }
 
+# HTML ignores the self-closing slash on <template>, so it always opens inert content; a self-closing <svg/> or
+# <math/> opens nothing.
+function Test-OpensInertContainer {
+    param([System.Text.RegularExpressions.Match]$Token)
+
+    if (-not $Token.Groups['tag'].Success) {
+        return $false
+    }
+
+    $name = $Token.Groups['name'].Value.ToLowerInvariant()
+    return $name -in $inertContainerElements -and ($name -eq 'template' -or -not (Test-SelfClosingTag $Token))
+}
+
+# Start tags the HTML parser keeps in <head>; any other start tag, or non-whitespace text, ends the head.
+$headContentElements = @('base', 'basefont', 'bgsound', 'link', 'meta', 'noframes', 'noscript', 'script', 'style', 'template', 'title', 'html', 'head')
+
 function Test-ContentSecurityPolicyPlacement {
     param([string]$Content, [string]$Name, [System.Collections.Generic.List[string]]$Errors)
 
@@ -362,7 +378,15 @@ function Test-ContentSecurityPolicyPlacement {
     $headClosed = $false
     $policyInHead = $false
     $inertDepth = 0
+    $textStart = 0
     foreach ($token in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
+        # Non-whitespace text in the head ends it, as the parser moves to the body for character data.
+        if ($inertDepth -eq 0 -and $headOpen -and -not $headClosed -and
+            $Content.Substring($textStart, $token.Index - $textStart) -match '\S') {
+            $headClosed = $true
+        }
+
+        $textStart = $token.Index + $token.Length
         if ($token.Groups['comment'].Success) {
             continue
         }
@@ -386,19 +410,25 @@ function Test-ContentSecurityPolicyPlacement {
             elseif ($token.Groups['text'].Success) { $token.Groups['textname'].Value.ToLowerInvariant() }
             else { $token.Groups['name'].Value.ToLowerInvariant() }
 
-        # Inside <svg>, <math> or <template>, nothing affects the document head, its policy or its resources. Opening
-        # <svg> or <math> also ends the head, as a browser moves to the body for them.
-        $opensInert = $tokenName -in $inertContainerElements -and $token.Groups['tag'].Success -and -not (Test-SelfClosingTag $token)
-        if ($inertDepth -gt 0 -or $opensInert) {
-            if ($opensInert) {
+        # Inside <svg>, <math> or <template>, nothing affects the document head, its policy or its resources. An <svg>
+        # or <math> start tag, self-closing or not, also ends the head, as a browser moves to the body for it.
+        $isContainer = $tokenName -in $inertContainerElements -and $token.Groups['tag'].Success
+        if ($inertDepth -gt 0 -or $isContainer) {
+            if ($inertDepth -eq 0 -and $isContainer -and $tokenName -ne 'template') {
+                $headClosed = $true
+            }
+
+            if (Test-OpensInertContainer $token) {
                 $inertDepth++
-                if ($tokenName -ne 'template') {
-                    $headClosed = $true
-                }
             }
 
             $previousToken = $token
             continue
+        }
+
+        # Any start tag that is not head content ends the head, as the parser reprocesses it in the body.
+        if ($headOpen -and $tokenName -notin $headContentElements) {
+            $headClosed = $true
         }
 
         if ($tokenName -eq 'head' -and -not $headClosed) {
@@ -590,22 +620,22 @@ function Test-InlineScriptHashes {
 function Test-BuiltThemeScript {
     param([string]$Content, [System.Collections.Generic.List[string]]$Errors)
 
-    # Taken from the tokenizer's real script elements, so a copy in a comment, a <textarea> or an inert <template>
-    # does not count.
+    # Taken from the tokenizer's real script elements, so a copy in a comment, a <textarea>, an inert <template> or
+    # foreign <svg> or <math> content does not count.
     $themeScript = $null
-    $templateDepth = 0
+    $inertDepth = 0
     foreach ($token in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
-        if ($token.Groups['tag'].Success -and $token.Groups['name'].Value -ieq 'template' -and -not (Test-SelfClosingTag $token)) {
-            $templateDepth++
+        if (Test-OpensInertContainer $token) {
+            $inertDepth++
             continue
         }
 
-        if ($token.Groups['endtag'].Success -and $token.Groups['endname'].Value -ieq 'template' -and $templateDepth -gt 0) {
-            $templateDepth--
+        if ($token.Groups['endtag'].Success -and $token.Groups['endname'].Value.ToLowerInvariant() -in $inertContainerElements -and $inertDepth -gt 0) {
+            $inertDepth--
             continue
         }
 
-        if ($templateDepth -eq 0 -and $token.Groups['script'].Success -and $token.Groups['attributes'].Value.Trim().Length -eq 0 -and
+        if ($inertDepth -eq 0 -and $token.Groups['script'].Success -and $token.Groups['attributes'].Value.Trim().Length -eq 0 -and
             $token.Groups['body'].Value.Contains($themeScriptMarker, [StringComparison]::Ordinal)) {
             $themeScript = $token
             break
@@ -936,6 +966,14 @@ function Invoke-SelfTest {
         @{ Name = 'built page with lookalike-host script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"https://asibackbone.github.io.evil.example/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with same-host script on another port'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"https://asibackbone.github.io:8443/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with same-host plain-http script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"http://asibackbone.github.io/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with body content in the head before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<div></div>`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with text in the head before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "stray text`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with a self-closing svg in the head before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<svg/>`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with head elements before the charset'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<head>`n", "<head>`n<base href=`"/`"><noscript></noscript>`n") 'page' $e }; Pass = $true }
+        @{ Name = 'built theme script after a self-closing template'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<template/><script>$themeScriptBody</script>") $e }; Pass = $false }
+        @{ Name = 'built theme script only inside svg'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<svg><script>$themeScriptBody</script></svg>") $e }; Pass = $false }
+        @{ Name = 'built theme script only inside math'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<math><script>$themeScriptBody</script></math>") $e }; Pass = $false }
+        @{ Name = 'built theme script after a self-closing svg'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<svg/><script>$themeScriptBody</script>") $e }; Pass = $true }
         @{ Name = 'built page whose charset and policy are both inside a head template'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<template><meta charset=`"utf-8`">`n$contentSecurityPolicyElement</template>") 'page' $e }; Pass = $false }
         @{ Name = 'built page whose only policy is in an svg head'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement`n", '').Replace('<body><main>', "<body><svg><head><meta charset=`"utf-8`">$contentSecurityPolicyElement</head></svg><main>") 'page' $e }; Pass = $false }
         @{ Name = 'built page whose policy is inside a template in the head'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<meta charset=`"utf-8`">`n<template>$contentSecurityPolicyElement</template>") 'page' $e }; Pass = $false }
