@@ -387,10 +387,15 @@ function Test-ContentSecurityPolicyPlacement {
     $inertStack = [System.Collections.Generic.List[string]]::new()
     $textStart = 0
     foreach ($token in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
-        # Non-whitespace text in the head ends it, as the parser moves to the body for character data.
-        if ($inertStack.Count -eq 0 -and $headOpen -and -not $headClosed -and
-            $Content.Substring($textStart, $token.Index - $textStart) -match '\S') {
-            $headClosed = $true
+        # Non-whitespace text in or before the head ends it: before <head>, the parser implies the head and then
+        # leaves it for the body, so a later <head> tag is ignored. A doctype, a processing instruction or a template
+        # Mustache tag is not text.
+        if ($inertStack.Count -eq 0 -and -not $headClosed) {
+            $text = $Content.Substring($textStart, $token.Index - $textStart)
+            $text = [regex]::Replace($text, '<[!?][^>]*>|\{\{[\s\S]*?\}\}', '')
+            if ($text -match '\S') {
+                $headClosed = $true
+            }
         }
 
         $textStart = $token.Index + $token.Length
@@ -980,6 +985,8 @@ function Invoke-SelfTest {
         @{ Name = 'built page with an inline script after a dash empty comment'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><!---><script>alert(1)</script><!-- later -->') 'page' $e }; Pass = $false }
         @{ Name = 'built page with an inline script after a bang-terminated comment'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><!-- note --!><script>alert(1)</script><!-- later -->') 'page' $e }; Pass = $false }
         @{ Name = 'built page with an inline script inside a normal comment'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><!-- <script>alert(1)</script> -->') 'page' $e }; Pass = $true }
+        @{ Name = 'built page with text before the head tag'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<head>`n", "stray text`n<head>`n") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with a doctype and template tags before the head'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace('<html lang="en">', "{{!a template note}}`n<html lang=`"en`">") 'page' $e }; Pass = $true }
         @{ Name = 'built page with body content before the head tag'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<head>`n", "<div></div>`n<head>`n") 'page' $e }; Pass = $false }
         @{ Name = 'built theme script after an unmatched svg end tag inside a template'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<template><div></svg><script>$themeScriptBody</script></template>") $e }; Pass = $false }
         @{ Name = 'built page with a policy after an unmatched end tag inside a head template'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<template></math><meta charset=`"utf-8`">`n$contentSecurityPolicyElement</template>") 'page' $e }; Pass = $false }
