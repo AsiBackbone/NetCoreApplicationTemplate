@@ -270,8 +270,8 @@ $htmlCommentPattern = '<!--[\s\S]*?(?:-->|\z)'
 $htmlScriptPattern = '<script(?=[\s/>])(?<attributes>(?:"[^"]*"|''[^'']*''|[^''">])*)>(?<body>[\s\S]*?)(?:</script(?=[\s/>])[^>]*>|\z)'
 $htmlTagPattern = '<(?<name>[A-Za-z][A-Za-z0-9:-]*)(?<attributes>(?:"[^"]*"|''[^'']*''|[^''">])*)>'
 # Elements whose content a browser reads as text, not markup (raw text and escapable raw text, plus plaintext, which
-# runs to the end of the document). A "<!--" or "<script>" inside them is text.
-$htmlTextElementPattern = '<(?<textname>style|textarea|title|xmp|iframe|noembed|noframes|noscript|plaintext)(?=[\s/>])(?<attributes>(?:"[^"]*"|''[^'']*''|[^''">])*)>[\s\S]*?(?:</\k<textname>(?=[\s/>])[^>]*>|\z)'
+# runs to the end of the document, since no end tag closes it). A "<!--" or "<script>" inside them is text.
+$htmlTextElementPattern = '<(?<textname>style|textarea|title|xmp|iframe|noembed|noframes|noscript)(?=[\s/>])(?<attributes>(?:"[^"]*"|''[^'']*''|[^''">])*)>[\s\S]*?(?:</\k<textname>(?=[\s/>])[^>]*>|\z)|<(?<textname>plaintext)(?=[\s/>])(?<attributes>(?:"[^"]*"|''[^'']*''|[^''">])*)>[\s\S]*'
 $htmlAttributePattern = '(?<name>[^\s"''>/=]+)(?:\s*=\s*(?:"(?<value>[^"]*)"|''(?<value>[^'']*)''|(?<value>[^\s"''=<>`]+)))?'
 $regexIgnoreCase = [Text.RegularExpressions.RegexOptions]::IgnoreCase
 
@@ -786,6 +786,8 @@ function Invoke-SelfTest {
         @{ Name = 'built page with comment opener in a title before a second policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace('<title>Page</title>', "<title>a <!-- b</title>`n<meta http-equiv=`"Content-Security-Policy`" content=`"default-src *`">") 'page' $e }; Pass = $false }
         @{ Name = 'built page with script markup as textarea text'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><textarea><script>alert(1)</script></textarea>') 'page' $e }; Pass = $true }
         @{ Name = 'built page with event handler on a textarea'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><textarea onfocus="x()">text</textarea>') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with markup after a plaintext end tag'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><plaintext>text </plaintext><script>alert(1)</script><a href="javascript:x">x</a>') 'page' $e }; Pass = $true }
+        @{ Name = 'built page with event handler on plaintext'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><plaintext onclick="x()">text') 'page' $e }; Pass = $false }
         @{ Name = 'built page with inline speculation rules'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"speculationrules`">{`"prerender`":[{`"source`":`"list`",`"urls`":[`"next.html`"]}]}</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with JavaScript type carrying a charset parameter'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"text/javascript; charset=utf-8`">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with language attribute carrying trailing whitespace'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script language=`"javascript `">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
