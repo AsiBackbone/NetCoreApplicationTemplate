@@ -345,7 +345,10 @@ $inertContainerElements = @('svg', 'math', 'template')
 function Test-SelfClosingTag {
     param([System.Text.RegularExpressions.Match]$Token)
 
-    return $Token.Groups['attributes'].Value.TrimEnd().EndsWith('/')
+    # A trailing slash marks a self-closing tag only outside an attribute value: HTML reads <svg data-x=foo/> as an
+    # open <svg> whose unquoted value is "foo/".
+    $text = $Token.Groups['attributes'].Value.TrimEnd()
+    return $text.EndsWith('/') -and $text -notmatch '=\s*[^\s"''=<>`]+$'
 }
 
 # HTML ignores the self-closing slash on <template>, so it always opens inert content; a self-closing <svg/> or
@@ -966,6 +969,10 @@ function Invoke-SelfTest {
         @{ Name = 'built page with lookalike-host script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"https://asibackbone.github.io.evil.example/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with same-host script on another port'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"https://asibackbone.github.io:8443/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with same-host plain-http script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"http://asibackbone.github.io/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with a policy after a template whose unquoted value ends in a slash'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<template data-x=foo/><meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
+        @{ Name = 'built theme script after an svg whose unquoted value ends in a slash'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<svg data-x=foo/><script>$themeScriptBody</script>") $e }; Pass = $false }
+        @{ Name = 'built theme script after a self-closing svg with a spaced slash'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<svg width=10 /><script>$themeScriptBody</script>") $e }; Pass = $true }
+        @{ Name = 'built theme script after a self-closing svg with a quoted value'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<svg data-x=`"foo`"/><script>$themeScriptBody</script>") $e }; Pass = $true }
         @{ Name = 'built page with body content in the head before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<div></div>`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
         @{ Name = 'built page with text in the head before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "stray text`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
         @{ Name = 'built page with a self-closing svg in the head before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<svg/>`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
