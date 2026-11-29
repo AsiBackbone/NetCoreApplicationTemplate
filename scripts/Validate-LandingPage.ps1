@@ -380,11 +380,13 @@ function Test-ContentSecurityPolicyPlacement {
     $headOpen = $false
     $headClosed = $false
     $policyInHead = $false
-    $inertDepth = 0
+    # Open <svg>, <math> and <template> elements, innermost last. Only a matching end tag closes the innermost one; an
+    # unmatched end tag inside inert content is ignored, as the HTML parser does.
+    $inertStack = [System.Collections.Generic.List[string]]::new()
     $textStart = 0
     foreach ($token in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
         # Non-whitespace text in the head ends it, as the parser moves to the body for character data.
-        if ($inertDepth -eq 0 -and $headOpen -and -not $headClosed -and
+        if ($inertStack.Count -eq 0 -and $headOpen -and -not $headClosed -and
             $Content.Substring($textStart, $token.Index - $textStart) -match '\S') {
             $headClosed = $true
         }
@@ -396,9 +398,9 @@ function Test-ContentSecurityPolicyPlacement {
 
         if ($token.Groups['endtag'].Success) {
             $endName = $token.Groups['endname'].Value.ToLowerInvariant()
-            if ($inertDepth -gt 0) {
-                if ($endName -in $inertContainerElements) {
-                    $inertDepth--
+            if ($inertStack.Count -gt 0) {
+                if ($endName -eq $inertStack[$inertStack.Count - 1]) {
+                    $inertStack.RemoveAt($inertStack.Count - 1)
                 }
             }
             elseif ($endName -eq 'head') {
@@ -416,13 +418,13 @@ function Test-ContentSecurityPolicyPlacement {
         # Inside <svg>, <math> or <template>, nothing affects the document head, its policy or its resources. An <svg>
         # or <math> start tag, self-closing or not, also ends the head, as a browser moves to the body for it.
         $isContainer = $tokenName -in $inertContainerElements -and $token.Groups['tag'].Success
-        if ($inertDepth -gt 0 -or $isContainer) {
-            if ($inertDepth -eq 0 -and $isContainer -and $tokenName -ne 'template') {
+        if ($inertStack.Count -gt 0 -or $isContainer) {
+            if ($inertStack.Count -eq 0 -and $isContainer -and $tokenName -ne 'template') {
                 $headClosed = $true
             }
 
             if (Test-OpensInertContainer $token) {
-                $inertDepth++
+                $inertStack.Add($tokenName)
             }
 
             $previousToken = $token
@@ -626,19 +628,21 @@ function Test-BuiltThemeScript {
     # Taken from the tokenizer's real script elements, so a copy in a comment, a <textarea>, an inert <template> or
     # foreign <svg> or <math> content does not count.
     $themeScript = $null
-    $inertDepth = 0
+    $inertStack = [System.Collections.Generic.List[string]]::new()
     foreach ($token in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
         if (Test-OpensInertContainer $token) {
-            $inertDepth++
+            $inertStack.Add($token.Groups['name'].Value.ToLowerInvariant())
             continue
         }
 
-        if ($token.Groups['endtag'].Success -and $token.Groups['endname'].Value.ToLowerInvariant() -in $inertContainerElements -and $inertDepth -gt 0) {
-            $inertDepth--
+        # Only a matching end tag closes the innermost open container; an unmatched one is ignored.
+        if ($token.Groups['endtag'].Success -and $inertStack.Count -gt 0 -and
+            $token.Groups['endname'].Value.ToLowerInvariant() -eq $inertStack[$inertStack.Count - 1]) {
+            $inertStack.RemoveAt($inertStack.Count - 1)
             continue
         }
 
-        if ($inertDepth -eq 0 -and $token.Groups['script'].Success -and $token.Groups['attributes'].Value.Trim().Length -eq 0 -and
+        if ($inertStack.Count -eq 0 -and $token.Groups['script'].Success -and $token.Groups['attributes'].Value.Trim().Length -eq 0 -and
             $token.Groups['body'].Value.Contains($themeScriptMarker, [StringComparison]::Ordinal)) {
             $themeScript = $token
             break
@@ -969,6 +973,9 @@ function Invoke-SelfTest {
         @{ Name = 'built page with lookalike-host script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"https://asibackbone.github.io.evil.example/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with same-host script on another port'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"https://asibackbone.github.io:8443/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with same-host plain-http script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"http://asibackbone.github.io/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built theme script after an unmatched svg end tag inside a template'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<template><div></svg><script>$themeScriptBody</script></template>") $e }; Pass = $false }
+        @{ Name = 'built page with a policy after an unmatched end tag inside a head template'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<template></math><meta charset=`"utf-8`">`n$contentSecurityPolicyElement</template>") 'page' $e }; Pass = $false }
+        @{ Name = 'built theme script after nested containers close'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<template><svg></svg></template><script>$themeScriptBody</script>") $e }; Pass = $true }
         @{ Name = 'built page with a policy after a template whose unquoted value ends in a slash'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<template data-x=foo/><meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
         @{ Name = 'built theme script after an svg whose unquoted value ends in a slash'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<svg data-x=foo/><script>$themeScriptBody</script>") $e }; Pass = $false }
         @{ Name = 'built theme script after a self-closing svg with a spaced slash'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<svg width=10 /><script>$themeScriptBody</script>") $e }; Pass = $true }
