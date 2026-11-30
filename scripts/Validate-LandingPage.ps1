@@ -266,7 +266,9 @@ function Test-DocFxMetadata {
 # A small HTML tokenizer for the policy checks. It is not a full HTML parser, but it reads markup the way a browser
 # does in the respects the checks depend on: comments are inert, quoted attribute values may contain '>' or text that
 # looks like another attribute, character references are decoded, and an end tag may contain whitespace.
-$htmlCommentPattern = '<!--[\s\S]*?(?:-->|\z)'
+# A comment ends at the first "-->" or "--!>"; "<!-->" and "<!--->" are complete empty comments, as in the HTML
+# tokenizer. An unterminated comment runs to the end of the document.
+$htmlCommentPattern = '<!--(?:-?>|[\s\S]*?(?:--!?>|\z))'
 $htmlScriptPattern = '<script(?=[\s/>])(?<attributes>(?:"[^"]*"|''[^'']*''|[^''">])*)>(?<body>[\s\S]*?)(?:</script(?=[\s/>])[^>]*>|\z)'
 $htmlTagPattern = '<(?<name>[A-Za-z][A-Za-z0-9:-]*)(?<attributes>(?:"[^"]*"|''[^'']*''|[^''">])*)>'
 # Elements whose content a browser reads as text, not markup (raw text and escapable raw text, plus plaintext, which
@@ -275,11 +277,12 @@ $htmlTextElementPattern = '<(?<textname>style|textarea|title|xmp|iframe|noembed|
 $htmlAttributePattern = '(?<name>[^\s"''>/=]+)(?:\s*=\s*(?:"(?<value>[^"]*)"|''(?<value>[^'']*)''|(?<value>[^\s"''=<>`]+)))?'
 $regexIgnoreCase = [Text.RegularExpressions.RegexOptions]::IgnoreCase
 
-# Comments, script elements, text elements and other tags are read in one left-to-right pass, as a browser does:
-# whichever starts first wins. A comment hides a script or tag inside it; comment-like text inside a script body, a
-# text element such as <textarea> or <style>, or a quoted attribute value is just text, so it cannot swallow the rest
-# of the page.
-$htmlRawTextPattern = "(?<comment>$htmlCommentPattern)|(?<script>$htmlScriptPattern)|(?<text>$htmlTextElementPattern)|(?<tag>$htmlTagPattern)"
+# Comments, script elements, text elements, other start tags and end tags are read in one left-to-right pass, as a
+# browser does: whichever starts first wins. A comment hides a script or tag inside it; comment-like text inside a
+# script body, a text element such as <textarea> or <style>, or a quoted attribute value is just text, so it cannot
+# swallow the rest of the page. End tags are tokens so the placement check can tell where <head> ends.
+$htmlEndTagPattern = '</(?<endname>[A-Za-z][A-Za-z0-9:-]*)[^>]*>'
+$htmlRawTextPattern = "(?<comment>$htmlCommentPattern)|(?<script>$htmlScriptPattern)|(?<text>$htmlTextElementPattern)|(?<tag>$htmlTagPattern)|(?<endtag>$htmlEndTagPattern)"
 
 function Remove-HtmlComments {
     param([string]$Content)
@@ -316,7 +319,7 @@ function Get-HtmlTags {
 
     $tags = [System.Collections.Generic.List[object]]::new()
     foreach ($match in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
-        if ($match.Groups['comment'].Success) {
+        if ($match.Groups['comment'].Success -or $match.Groups['endtag'].Success) {
             continue
         }
 
@@ -337,6 +340,35 @@ function Get-HtmlTags {
     return $tags
 }
 
+# Content of these elements is not part of the document as the checks need it: <template> content is inert, and
+# <svg> and <math> are foreign content, so a <head>, <meta> or theme script inside them has no document effect.
+$inertContainerElements = @('svg', 'math', 'template')
+
+function Test-SelfClosingTag {
+    param([System.Text.RegularExpressions.Match]$Token)
+
+    # A trailing slash marks a self-closing tag only outside an attribute value: HTML reads <svg data-x=foo/> as an
+    # open <svg> whose unquoted value is "foo/".
+    $text = $Token.Groups['attributes'].Value.TrimEnd()
+    return $text.EndsWith('/') -and $text -notmatch '=\s*[^\s"''=<>`]+$'
+}
+
+# HTML ignores the self-closing slash on <template>, so it always opens inert content; a self-closing <svg/> or
+# <math/> opens nothing.
+function Test-OpensInertContainer {
+    param([System.Text.RegularExpressions.Match]$Token)
+
+    if (-not $Token.Groups['tag'].Success) {
+        return $false
+    }
+
+    $name = $Token.Groups['name'].Value.ToLowerInvariant()
+    return $name -in $inertContainerElements -and ($name -eq 'template' -or -not (Test-SelfClosingTag $Token))
+}
+
+# Start tags the HTML parser keeps in <head>; any other start tag, or non-whitespace text, ends the head.
+$headContentElements = @('base', 'basefont', 'bgsound', 'link', 'meta', 'noframes', 'noscript', 'script', 'style', 'template', 'title', 'html', 'head')
+
 function Test-ContentSecurityPolicyPlacement {
     param([string]$Content, [string]$Name, [System.Collections.Generic.List[string]]$Errors)
 
@@ -347,14 +379,78 @@ function Test-ContentSecurityPolicyPlacement {
     $policyCount = 0
     $firstResource = $null
     $previousToken = $null
+    $headOpen = $false
+    $headClosed = $false
+    $policyInHead = $false
+    # Open <svg>, <math> and <template> elements, innermost last. Only a matching end tag closes the innermost one; an
+    # unmatched end tag inside inert content is ignored, as the HTML parser does.
+    $inertStack = [System.Collections.Generic.List[string]]::new()
+    $textStart = 0
     foreach ($token in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
+        # Non-whitespace text in or before the head ends it: before <head>, the parser implies the head and then
+        # leaves it for the body, so a later <head> tag is ignored. A doctype, a processing instruction or a template
+        # Mustache tag is not text.
+        if ($inertStack.Count -eq 0 -and -not $headClosed) {
+            $text = $Content.Substring($textStart, $token.Index - $textStart)
+            $text = [regex]::Replace($text, '<[!?][^>]*>|\{\{[\s\S]*?\}\}', '')
+            # Only ASCII whitespace is whitespace to the HTML parser; a no-break space is text.
+            if ($text -match '[^\t\n\f\r ]') {
+                $headClosed = $true
+            }
+        }
+
+        $textStart = $token.Index + $token.Length
         if ($token.Groups['comment'].Success) {
+            continue
+        }
+
+        if ($token.Groups['endtag'].Success) {
+            $endName = $token.Groups['endname'].Value.ToLowerInvariant()
+            if ($inertStack.Count -gt 0) {
+                if ($endName -eq $inertStack[$inertStack.Count - 1]) {
+                    $inertStack.RemoveAt($inertStack.Count - 1)
+                }
+            }
+            elseif ($endName -eq 'head') {
+                $headClosed = $true
+            }
+
+            $previousToken = $token
             continue
         }
 
         $tokenName = if ($token.Groups['script'].Success) { 'script' }
             elseif ($token.Groups['text'].Success) { $token.Groups['textname'].Value.ToLowerInvariant() }
             else { $token.Groups['name'].Value.ToLowerInvariant() }
+
+        # Inside <svg>, <math> or <template>, nothing affects the document head, its policy or its resources. An <svg>
+        # or <math> start tag, self-closing or not, also ends the head, as a browser moves to the body for it.
+        $isContainer = $tokenName -in $inertContainerElements -and $token.Groups['tag'].Success
+        if ($inertStack.Count -gt 0 -or $isContainer) {
+            if ($inertStack.Count -eq 0 -and $isContainer -and $tokenName -ne 'template') {
+                $headClosed = $true
+            }
+
+            if (Test-OpensInertContainer $token) {
+                $inertStack.Add($tokenName)
+            }
+
+            $previousToken = $token
+            continue
+        }
+
+        # Any start tag that is not head content ends the head, as the parser reprocesses it in the body. Before an
+        # explicit <head>, such a tag makes the parser imply the head and body, so a later <head> tag is ignored.
+        if ($tokenName -notin $headContentElements) {
+            $headClosed = $true
+        }
+
+        if ($tokenName -eq 'head' -and -not $headClosed) {
+            $headOpen = $true
+        }
+        elseif ($tokenName -eq 'body') {
+            $headClosed = $true
+        }
 
         if ($null -eq $firstResource -and $tokenName -in @('script', 'style', 'link')) {
             $firstResource = $token
@@ -367,6 +463,7 @@ function Test-ContentSecurityPolicyPlacement {
                 if ($null -eq $policyToken) {
                     $policyToken = $token
                     $tokenBeforePolicy = $previousToken
+                    $policyInHead = $headOpen -and -not $headClosed
                 }
             }
         }
@@ -399,6 +496,11 @@ function Test-ContentSecurityPolicyPlacement {
     if ($null -ne $firstResource -and $firstResource.Index -lt $policyToken.Index) {
         $Errors.Add("$Name must place the Content Security Policy element before the first <script, <style or <link.")
     }
+
+    # Browsers ignore a Content-Security-Policy meta element outside <head>.
+    if (-not $policyInHead) {
+        $Errors.Add("$Name must place the Content Security Policy element inside <head>, before </head> or <body>.")
+    }
 }
 
 function Get-InlineScriptHash {
@@ -412,13 +514,29 @@ function Get-InlineScriptHash {
 function Test-SameOriginScriptSource {
     param([string]$Source)
 
-    $trimmed = $Source.Trim()
-    if ($trimmed.StartsWith('https://asibackbone.github.io/', [StringComparison]::OrdinalIgnoreCase)) {
+    # As the URL parser does: drop leading and trailing C0 controls and spaces, and remove tabs and newlines anywhere.
+    # A decoded "&#x1f;https://..." still loads from that host, while a space inside the host makes the URL invalid.
+    $trimmed = [regex]::Replace($Source, '[\t\n\r]', '').Trim([char[]](0..32))
+    if ($trimmed.Length -eq 0) {
+        return $false
+    }
+
+    # A relative path (no scheme, not protocol-relative) stays on the page's own origin.
+    $hasScheme = $trimmed -match '^[A-Za-z][A-Za-z0-9+.-]*:'
+    $protocolRelative = $trimmed -match '^[/\\]{2}'
+    if (-not $hasScheme -and -not $protocolRelative) {
         return $true
     }
 
-    # No scheme (javascript:, data:, https:) and not protocol-relative.
-    return $trimmed.Length -gt 0 -and $trimmed -notmatch '^[A-Za-z][A-Za-z0-9+.-]*:' -and $trimmed -notmatch '^[/\\]{2}'
+    # Otherwise compare the parsed origin, so a query-only path or an explicit :443 is accepted and userinfo such as
+    # "https://asibackbone.github.io@evil.example/" is not. Browsers treat '\' as '/' in http(s) URLs.
+    $absolute = if ($protocolRelative) { 'https:' + $trimmed } else { $trimmed }
+    $uri = $null
+    if (-not [Uri]::TryCreate($absolute.Replace('\', '/'), [UriKind]::Absolute, [ref]$uri)) {
+        return $false
+    }
+
+    return $uri.Scheme -eq 'https' -and $uri.Host -eq 'asibackbone.github.io' -and $uri.Port -eq 443 -and $uri.UserInfo.Length -eq 0
 }
 
 # The HTML standard's JavaScript MIME type essences. A script whose type is one of these, empty or absent runs as a
@@ -454,6 +572,13 @@ function Test-PolicyGovernedScript {
     $essence = $type.Split(';')[0].Trim()
     return $essence.Length -eq 0 -or $essence -in $policyGovernedScriptTypes
 }
+
+# HTML attributes whose value is a URL a browser may navigate to or load, including legacy and SVG forms. A
+# javascript: value in any of them is a script the policy blocks.
+$urlValuedAttributes = @(
+    'action', 'background', 'cite', 'classid', 'codebase', 'data', 'dynsrc', 'formaction', 'href', 'icon',
+    'longdesc', 'lowsrc', 'manifest', 'ping', 'poster', 'profile', 'src', 'usemap', 'xlink:href'
+)
 
 # Every inline script the policy governs must be allowed by a policy hash; data blocks such as JSON-LD are skipped.
 function Test-InlineScriptHashes {
@@ -491,7 +616,13 @@ function Test-InlineScriptHashes {
                 $Errors.Add("$Name has an inline '$($attribute.Key)' event handler on <$($tag.Name)>, which the Content Security Policy blocks.")
             }
 
-            # Browsers decode character references and ignore ASCII whitespace and control characters in a URL scheme.
+            # Only attributes whose value a browser treats as a URL can carry a javascript: URL; text such as
+            # data-example="javascript:..." or an aria-label is not navigated to. Browsers decode character references
+            # and ignore ASCII whitespace and control characters in a URL scheme.
+            if ($attribute.Key -notin $urlValuedAttributes) {
+                continue
+            }
+
             $url = [regex]::Replace($attribute.Value, '[\x00-\x20]', '')
             if ($url.StartsWith('javascript:', [StringComparison]::OrdinalIgnoreCase)) {
                 $Errors.Add("$Name has a javascript: URL in the '$($attribute.Key)' attribute of <$($tag.Name)>, which the Content Security Policy blocks.")
@@ -503,8 +634,31 @@ function Test-InlineScriptHashes {
 function Test-BuiltThemeScript {
     param([string]$Content, [System.Collections.Generic.List[string]]$Errors)
 
-    $themeScript = [regex]::Match($Content, '<script>(?<body>[^<]*' + [regex]::Escape($themeScriptMarker) + '[^<]*)</script>')
-    if (-not $themeScript.Success) {
+    # Taken from the tokenizer's real script elements, so a copy in a comment, a <textarea>, an inert <template> or
+    # foreign <svg> or <math> content does not count.
+    $themeScript = $null
+    $inertStack = [System.Collections.Generic.List[string]]::new()
+    foreach ($token in [regex]::Matches($Content, $htmlRawTextPattern, $regexIgnoreCase)) {
+        if (Test-OpensInertContainer $token) {
+            $inertStack.Add($token.Groups['name'].Value.ToLowerInvariant())
+            continue
+        }
+
+        # Only a matching end tag closes the innermost open container; an unmatched one is ignored.
+        if ($token.Groups['endtag'].Success -and $inertStack.Count -gt 0 -and
+            $token.Groups['endname'].Value.ToLowerInvariant() -eq $inertStack[$inertStack.Count - 1]) {
+            $inertStack.RemoveAt($inertStack.Count - 1)
+            continue
+        }
+
+        if ($inertStack.Count -eq 0 -and $token.Groups['script'].Success -and $token.Groups['attributes'].Value.Trim().Length -eq 0 -and
+            $token.Groups['body'].Value.Contains($themeScriptMarker, [StringComparison]::Ordinal)) {
+            $themeScript = $token
+            break
+        }
+    }
+
+    if ($null -eq $themeScript) {
         $Errors.Add('built index.html does not render the DocFX inline theme script.')
         return
     }
@@ -690,7 +844,7 @@ function Invoke-SelfTest {
     ) + $requiredBuiltSectionIds + $requiredAuthorityContent + $designPhilosophyStatement + '</main>') -join "`n"
     $validDocFx = (@('"template": [ "default", "modern", "templates" ],') + $requiredDocFxMetadata) -join ",`n"
     $validFrontMatter = "---`ntitle: `"Production-Oriented ASP.NET Core Baseline`"`ndescription: A concise homepage description.`n_disableAffix: true`n_disableToc: true`n---`n`n# Home"
-    $validLayout = (@('{{!This file is based on the DocFX modern template v2.81.0.}}', '<meta charset="utf-8">', "    $contentSecurityPolicyElement") + $requiredLayoutContent) -join "`n"
+    $validLayout = (@('{{!This file is based on the DocFX modern template v2.81.0.}}', '<head>', '<meta charset="utf-8">', "    $contentSecurityPolicyElement") + $requiredLayoutContent) -join "`n"
     $policyAfterLink = $validLayout.Replace("<meta charset=`"utf-8`">`n    $contentSecurityPolicyElement", '<meta charset="utf-8">').Replace('<link rel="canonical" href="{{_canonicalUrl}}">{{/_canonicalUrl}}', "<link rel=`"canonical`" href=`"{{_canonicalUrl}}`">{{/_canonicalUrl}}`n$contentSecurityPolicyElement")
     $reorderedPolicy = $validLayout.Replace("object-src 'none'; base-uri 'self'", "base-uri 'self'; object-src 'none'")
 
@@ -821,6 +975,51 @@ function Invoke-SelfTest {
         @{ Name = 'built page with comment opener in a title before a second policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace('<title>Page</title>', "<title>a <!-- b</title>`n<meta http-equiv=`"Content-Security-Policy`" content=`"default-src *`">") 'page' $e }; Pass = $false }
         @{ Name = 'built page with script markup as textarea text'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><textarea><script>alert(1)</script></textarea>') 'page' $e }; Pass = $true }
         @{ Name = 'built page with event handler on a textarea'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><textarea onfocus="x()">text</textarea>') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with same-origin query-only script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"https://asibackbone.github.io?bundle=1`"></script>`n</head>") 'page' $e }; Pass = $true }
+        @{ Name = 'built page with same-origin script on explicit port 443'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"https://ASIBACKBONE.github.io:443/AsiBackbone/public/x.js`"></script>`n</head>") 'page' $e }; Pass = $true }
+        @{ Name = 'built page with same-origin protocol-relative script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"//asibackbone.github.io/AsiBackbone/public/x.js`"></script>`n</head>") 'page' $e }; Pass = $true }
+        @{ Name = 'built page with userinfo-disguised third-party script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"https://asibackbone.github.io@evil.example/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with lookalike-host script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"https://asibackbone.github.io.evil.example/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with same-host script on another port'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"https://asibackbone.github.io:8443/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with same-host plain-http script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"http://asibackbone.github.io/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with an inline script after an abrupt empty comment'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><!--><script>alert(1)</script><!-- later -->') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with an inline script after a dash empty comment'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><!---><script>alert(1)</script><!-- later -->') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with an inline script after a bang-terminated comment'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><!-- note --!><script>alert(1)</script><!-- later -->') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with an inline script inside a normal comment'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><!-- <script>alert(1)</script> -->') 'page' $e }; Pass = $true }
+        @{ Name = 'built page with text before the head tag'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<head>`n", "stray text`n<head>`n") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with a no-break space before the head tag'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<head>`n", "$([char]0x00A0)`n<head>`n") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with a doctype and template tags before the head'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace('<html lang="en">', "{{!a template note}}`n<html lang=`"en`">") 'page' $e }; Pass = $true }
+        @{ Name = 'built page with body content before the head tag'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<head>`n", "<div></div>`n<head>`n") 'page' $e }; Pass = $false }
+        @{ Name = 'built theme script after an unmatched svg end tag inside a template'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<template><div></svg><script>$themeScriptBody</script></template>") $e }; Pass = $false }
+        @{ Name = 'built page with a policy after an unmatched end tag inside a head template'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<template></math><meta charset=`"utf-8`">`n$contentSecurityPolicyElement</template>") 'page' $e }; Pass = $false }
+        @{ Name = 'built theme script after nested containers close'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<template><svg></svg></template><script>$themeScriptBody</script>") $e }; Pass = $true }
+        @{ Name = 'built page with a policy after a template whose unquoted value ends in a slash'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<template data-x=foo/><meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
+        @{ Name = 'built theme script after an svg whose unquoted value ends in a slash'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<svg data-x=foo/><script>$themeScriptBody</script>") $e }; Pass = $false }
+        @{ Name = 'built theme script after a self-closing svg with a spaced slash'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<svg width=10 /><script>$themeScriptBody</script>") $e }; Pass = $true }
+        @{ Name = 'built theme script after a self-closing svg with a quoted value'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<svg data-x=`"foo`"/><script>$themeScriptBody</script>") $e }; Pass = $true }
+        @{ Name = 'built page with body content in the head before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<div></div>`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with text in the head before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "stray text`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with a self-closing svg in the head before the policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<svg/>`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with head elements before the charset'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<head>`n", "<head>`n<base href=`"/`"><noscript></noscript>`n") 'page' $e }; Pass = $true }
+        @{ Name = 'built theme script after a self-closing template'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<template/><script>$themeScriptBody</script>") $e }; Pass = $false }
+        @{ Name = 'built theme script only inside svg'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<svg><script>$themeScriptBody</script></svg>") $e }; Pass = $false }
+        @{ Name = 'built theme script only inside math'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<math><script>$themeScriptBody</script></math>") $e }; Pass = $false }
+        @{ Name = 'built theme script after a self-closing svg'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<svg/><script>$themeScriptBody</script>") $e }; Pass = $true }
+        @{ Name = 'built page whose charset and policy are both inside a head template'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<template><meta charset=`"utf-8`">`n$contentSecurityPolicyElement</template>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page whose only policy is in an svg head'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement`n", '').Replace('<body><main>', "<body><svg><head><meta charset=`"utf-8`">$contentSecurityPolicyElement</head></svg><main>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page whose policy is inside a template in the head'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<meta charset=`"utf-8`">`n<template>$contentSecurityPolicyElement</template>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with an inert policy copy in a body template'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace('<body><main>', "<body><template><meta http-equiv=`"Content-Security-Policy`" content=`"default-src *`"></template><main>") 'page' $e }; Pass = $true }
+        @{ Name = 'built page with a self-closing svg in the body'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace('<body><main>', '<body><svg/><main>') 'page' $e }; Pass = $true }
+        @{ Name = 'built theme script only inside a template'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<template><script>$themeScriptBody</script></template>") $e }; Pass = $false }
+        @{ Name = 'built page with a space inside a same-origin script host'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"https://asibackbone.github.io /x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with a tab inside a same-origin script path'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`" https://asibackbone.github.io/Asi`tBackbone/x.js `"></script>`n</head>") 'page' $e }; Pass = $true }
+        @{ Name = 'built page with charset and policy in the body'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement`n", '').Replace('<body><main>', "<body><meta charset=`"utf-8`">`n$contentSecurityPolicyElement`n<main>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with charset and policy after the head end tag'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<head>`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<head></head>`n<meta charset=`"utf-8`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
+        @{ Name = 'built page without a head element'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<head>`n", '').Replace('</head>', '') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with a control-prefixed third-party script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"&#x1f;https://cdn.example.com/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with a tab-split protocol-relative script'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script src=`"/`t/cdn.example.com/x.js`"></script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built theme script only inside a comment'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", "<!-- <script>$themeScriptBody</script> -->") $e }; Pass = $false }
+        @{ Name = 'built theme script only as textarea text'; Check = { param($e) Test-BuiltThemeScript $validPolicyPage.Replace("<script>$themeScriptBody</script>", '').Replace('<main>', "<main><textarea><script>$themeScriptBody</script></textarea>") $e }; Pass = $false }
         @{ Name = 'built page with an inert policy copy in a title and the real policy after a link'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<title><meta charset=`"utf-8`">$contentSecurityPolicyElement</title>`n<meta charset=`"utf-8`">`n<link rel=`"stylesheet`" href=`"x.css`">`n$contentSecurityPolicyElement") 'page' $e }; Pass = $false }
         @{ Name = 'built page with an inert policy copy in a textarea only'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace($contentSecurityPolicyElement, "<textarea>$contentSecurityPolicyElement</textarea>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with a comment between charset and policy'; Check = { param($e) Test-ContentSecurityPolicyPlacement $validPolicyPage.Replace("<meta charset=`"utf-8`">`n$contentSecurityPolicyElement", "<meta charset=`"utf-8`"><!-- policy -->`n$contentSecurityPolicyElement") 'page' $e }; Pass = $true }
@@ -834,6 +1033,10 @@ function Invoke-SelfTest {
         @{ Name = 'built page with language attribute carrying trailing whitespace'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script language=`"javascript `">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with whitespace-only type'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script type=`"  `">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
         @{ Name = 'built page with javascript language attribute'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('</head>', "<script language=`"javascript`">alert(1)</script>`n</head>") 'page' $e }; Pass = $false }
+        @{ Name = 'built page with javascript: text in a data attribute'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main data-example="javascript:example">') 'page' $e }; Pass = $true }
+        @{ Name = 'built page with javascript: text in an aria-label'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main aria-label="javascript: tips">') 'page' $e }; Pass = $true }
+        @{ Name = 'built page with javascript poster'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><video poster="javascript:x()"></video>') 'page' $e }; Pass = $false }
+        @{ Name = 'built page with javascript xlink:href'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><svg><a xlink:href="javascript:x()">x</a></svg>') 'page' $e }; Pass = $false }
         @{ Name = 'built page with javascript URL outside href/src/action'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main><object data="javascript:alert(1)"></object>') 'page' $e }; Pass = $false }
         @{ Name = 'built page with mixed-case event handler'; Check = { param($e) Test-InlineScriptHashes $validPolicyPage.Replace('<main>', '<main OnClick="x()">') 'page' $e }; Pass = $false }
     )
