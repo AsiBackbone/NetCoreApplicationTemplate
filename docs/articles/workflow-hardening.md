@@ -30,6 +30,8 @@ The baseline applies Harden-Runner to:
 
 - `build-validation`, because it restores packages, executes repository build
   scripts, runs tests, restores local tools, and invokes third-party actions;
+- `build-repeatability`, because it clones, restores, builds, and packs the
+  repository twice;
 - every `template-smoke-test` operating-system leg, because those jobs install
   the produced template, restore generated projects, and on Linux build and run
   containers;
@@ -96,6 +98,7 @@ operation, registry call, or release step cannot consume a runner indefinitely.
 | Job | Timeout | Rationale |
 | --- | ---: | --- |
 | `build-validation` | 30 minutes | Allows cold restore, build, tests, tooling restore, and coverage generation with headroom. |
+| `build-repeatability` | 30 minutes | Allows two cold locked restores into separate empty package caches, two solution builds, and two template packs. |
 | `template-smoke-test` | 45 minutes | Cross-platform template generation plus Linux Docker build/start/health validation can be substantially slower on a cold runner. |
 | `template-option-matrix` | 20 minutes | Existing bounded budget for one generated option combination. |
 | `pack-template` | 25 minutes | Covers locked restore, solution build, package creation, SBOM generation, and artifact upload. |

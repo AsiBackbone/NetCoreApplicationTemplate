@@ -29,10 +29,11 @@ GitHub repository, branch-protection, security-analysis, and environment setting
 
 ## Required Status Check Baseline
 
-The `main` branch requires the following 12 check contexts. The authoritative list is [`main-branch-ruleset.json`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/eng/repository-controls/main-branch-ruleset.json). The first three are repository-wide build and security controls:
+The `main` branch requires the following 13 check contexts. The authoritative list is [`main-branch-ruleset.json`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/eng/repository-controls/main-branch-ruleset.json). The first four are repository-wide build and security controls:
 
 - `CodeQL analysis`
 - `Build validation`
+- `Build repeatability` ([build repeatability verification](build-quality.md#build-repeatability-verification))
 - `Dependency review`
 
 The remaining nine checks validate the template's cross-platform and generated-option surface and must not be removed when the shared controls change:
