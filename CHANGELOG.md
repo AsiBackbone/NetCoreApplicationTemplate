@@ -6,6 +6,16 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ## Unreleased
 
+### Added
+
+* Added a `Build repeatability` CI job for the OpenSSF Best Practices `build_repeatable` criterion. It makes two
+  independent clean builds of the commit, each from a fresh clone and an empty NuGet cache in locked mode. It fails
+  unless every project-owned assembly is bit-for-bit identical, the template package entries match after normalizing
+  NuGet's random packaging values, and both builds used the same SDK version and lock files. It publishes a JSON and
+  Markdown verification report, and tagged releases now require the check before publishing. Raw `.nupkg` bytes are
+  reported but not gated, and the expected differences, including the build-path dependency of the Razor and xunit.v3
+  generated sources, are documented in Build Quality and Reproducibility (#777).
+
 ### Security
 
 * The documentation landing-page validator now requires the Content Security Policy element inside `<head>`

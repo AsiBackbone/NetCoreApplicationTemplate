@@ -80,6 +80,53 @@ The build policy enables deterministic output where appropriate:
 
 CI also passes `/p:ContinuousIntegrationBuild=true` during release builds, template packing, scaffolded output validation, documentation builds, and container publish builds.
 
+## Build Repeatability Verification
+
+The `Build repeatability` CI job checks that these settings actually produce repeatable output. It provides the evidence for the OpenSSF Best Practices [`build_repeatable`](https://www.bestpractices.dev/en/criteria/1) criterion. The job runs `eng/Test-BuildRepeatability.ps1`, which makes two independent clean builds of the commit under test:
+
+1. Clone the commit into a fresh directory. Each build has its own clone and never reuses the other's `bin/` or `obj/` output.
+2. Restore the solution and the template project with `--locked-mode` into an empty NuGet package cache that only that build uses.
+3. Build the solution in `Release` with `/p:ContinuousIntegrationBuild=true` and `--disable-build-servers`, then pack the template package.
+4. Hash the outputs with SHA-256, then move the clone aside so the second build starts from a fresh clone at the same path.
+
+Both builds use the same .NET SDK version, which comes from `global.json` and is recorded for each build, plus the same runner operating system and architecture, build configuration, lock files and build path. The job fails when anything within the scope below differs or is missing, or when either build used a different SDK version or lock file.
+
+### Reproducibility Scope
+
+| Output | Comparison | Gated |
+|:---|:---|:---|
+| Project-owned assemblies: `ProjectTemplate.Infrastructure.dll`, `ProjectTemplate.Web.dll` and `ProjectTemplate.Web.Tests.dll`, wherever they appear under `src/**/bin/Release` and `tests/**/bin/Release` | Bit for bit. Debug symbols are embedded, so the PDB is covered too. | Yes |
+| Template package (`NetCoreApplicationTemplate.*.nupkg`) contents | Every entry path and entry content, after normalizing the random core-properties part name and relationship IDs | Yes |
+| `packages.lock.json` files | Bit for bit | Yes |
+| Raw template package bytes | SHA-256 of the whole `.nupkg` | No: reported only |
+
+The job writes `build-repeatability-report.json` and `build-repeatability-report.md`, publishes both as the `build-repeatability-report` artifact, and adds the Markdown report to the job summary. The report records the commit, SDK version, operating system, architecture, build path, every compared hash and every expected difference.
+
+A tagged release cannot publish unless `Build repeatability` passed for the tagged commit, because the template publishing workflow requires that check run alongside `Build validation`.
+
+### Expected Differences
+
+These differences are expected, and they are outside the gated scope:
+
+- **Raw `.nupkg` bytes.** NuGet copies each zip entry's last-write time from the checked-out file, and every pack gets a randomly named core-properties part (`package/services/metadata/core-properties/<random>.psmdcp`) and random relationship IDs in `_rels/.rels`. Two clean packs therefore differ as archives even when every entry is identical. The verifier normalizes those two values and compares entry contents. Zip timestamps are archive metadata and are not part of any entry's content.
+- **The build path.** `ProjectTemplate.Web.dll` embeds Razor-generated C# that contains the absolute path of each `.cshtml` file in `#line` and `#pragma checksum` directives. Roslyn embeds generated sources in the PDB, and `DebugType=embedded` places the PDB inside the assembly. `PathMap` and `ContinuousIntegrationBuild` remap the PDB's document paths but not that embedded source text. xunit.v3 also derives the namespace of the generated test entry point in `ProjectTemplate.Web.Tests.dll` from the project path. A rebuild at a different path therefore produces different bytes for those two assemblies, so both builds use the same build path, which is part of the declared environment. `ProjectTemplate.Infrastructure.dll` is identical even when the build path differs.
+- **Release processing.** Package signing, Sigstore bundles, SBOMs, container images and release provenance are produced after the build by the release workflows. They contain signing times, certificates and transparency-log entries, so they are not build outputs and are not compared.
+- **Third-party assemblies.** Assemblies copied from NuGet packages are not compiled by this repository. Their exact versions are pinned and compared through the lock files.
+- **Non-distributed output.** Build logs, `obj/` intermediates and test results are not compared.
+
+### Running It Locally
+
+The verifier builds committed content only, so commit your changes first. Then run:
+
+```powershell
+./eng/Test-BuildRepeatability.ps1 -SelfTest
+./eng/Test-BuildRepeatability.ps1 -WorkRoot D:\repeat
+```
+
+`-WorkRoot` must not exist or must be empty. Without it, the script uses a new directory under the system temporary folder. On Windows, use a short `-WorkRoot`, because the NuGet package cache sits inside it and deep paths can exceed the Windows path-length limit. The reports go to `artifacts/build-repeatability/` unless `-OutputRoot` says otherwise. Pass `-KeepWorkRoot` to keep both clones, their package caches and both packages for inspection.
+
+Hashes from different operating systems, architectures or SDK patch versions are not expected to match. The guarantee is that one declared environment always produces the same output.
+
 ## Source Link
 
 Source Link support is configured with repository metadata and the `Microsoft.SourceLink.GitHub` package.
@@ -202,7 +249,7 @@ CI hardens the build, smoke-test and option-matrix jobs with [Harden-Runner](htt
 
 | Variable | Used by | Covers |
 |:---|:---|:---|
-| `ALLOWED_ENDPOINTS_DOTNET` | Build validation, template option matrix | GitHub Actions infrastructure, the .NET SDK installer, and NuGet restore |
+| `ALLOWED_ENDPOINTS_DOTNET` | Build validation, build repeatability, template option matrix | GitHub Actions infrastructure, the .NET SDK installer, and NuGet restore |
 | `ALLOWED_ENDPOINTS_SMOKE` | Template smoke test | The same endpoints, plus `aka.ms` (the `dotnet-install` channel redirect used on Windows and macOS), the container registries used by the scaffolded Docker build and Compose run, and GitHub Container Registry for the pinned OWASP ZAP image ([Dynamic Application Security Testing](dynamic-application-security-testing.md)) |
 
 Harden-Runner ignores `allowed-endpoints` while the policy is `audit`, so the lists are inert until block mode is used.

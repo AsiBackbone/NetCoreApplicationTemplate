@@ -252,6 +252,52 @@ jobs:
         shell: pwsh
         run: ./eng/Assert-SecurityCriticalCoverage.ps1 -CoverageFile "./artifacts/coverage-report/Cobertura.xml" -ConfigFile "./eng/security-critical-coverage.json" -RepositoryLineCoverageThreshold ([double]$env:COVERAGE_THRESHOLD)
 
+  build-repeatability:
+    name: Build repeatability
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: ${{ env.EGRESS_POLICY }}
+          allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_DOTNET }}
+
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Test build repeatability verifier
+        shell: pwsh
+        run: ./eng/Test-BuildRepeatability.ps1 -SelfTest
+
+      # Two independent clean builds of this commit (fresh clone and empty NuGet cache each) must produce bit-for-bit
+      # identical project-owned assemblies and identical normalized template package contents. See
+      # docs/articles/build-quality.md#build-repeatability-verification.
+      - name: Verify bit-for-bit build repeatability
+        shell: pwsh
+        run: >
+          ./eng/Test-BuildRepeatability.ps1
+          -WorkRoot "${{ runner.temp }}/build-repeatability"
+          -OutputRoot "${{ github.workspace }}/artifacts/build-repeatability"
+          -Configuration "$env:CONFIGURATION"
+
+      - name: Publish build repeatability report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: build-repeatability-report
+          path: ./artifacts/build-repeatability
+          if-no-files-found: warn
+
   template-smoke-test:
     name: Template smoke test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

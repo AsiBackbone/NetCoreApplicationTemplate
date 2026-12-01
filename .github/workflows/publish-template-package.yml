@@ -55,6 +55,7 @@ jobs:
           set -euo pipefail
           required=(
             "Build validation"
+            "Build repeatability"
             "Template smoke test (ubuntu-latest)"
             "Template smoke test (windows-latest)"
             "Template smoke test (macos-latest)"
