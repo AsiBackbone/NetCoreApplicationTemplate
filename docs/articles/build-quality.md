@@ -89,7 +89,7 @@ The `Build repeatability` CI job checks that these settings actually produce rep
 3. Build the solution in `Release` with `/p:ContinuousIntegrationBuild=true` and `--disable-build-servers`, then pack the template package.
 4. Hash the outputs with SHA-256, then move the clone aside so the second build starts from a fresh clone at the same path.
 
-Both builds use the same .NET SDK version, which comes from `global.json` and is recorded for each build, plus the same runner operating system and architecture, build configuration, lock files and build path. The job fails when anything within the scope below differs or is missing, or when either build used a different SDK version or lock file.
+Both builds use the same .NET SDK version, which comes from `global.json` and is recorded for each build, plus the same runner operating system and architecture, build configuration, lock files and build path. The job fails when anything within the scope below differs or is missing, or when either build used a different SDK version or lock file. It also fails when a project under `src/` or `tests/` produced no assembly in its own `bin/Release` directory in either build, so a project dropped from the solution cannot pass unnoticed. The clones use the repository's `origin` URL for Source Link with any user name, password or token removed, and logged commands mask URL credentials.
 
 ### Reproducibility Scope
 

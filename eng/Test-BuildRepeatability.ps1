@@ -70,12 +70,12 @@ function ConvertTo-RelativePath {
     [System.IO.Path]::GetRelativePath($Root, $Path).Replace('\', '/')
 }
 
-function Get-ProjectAssemblyNames {
-    # Returns the assembly name of every project under src/ and tests/. An explicit <AssemblyName> wins over the
-    # project file name, matching the SDK default.
+function Get-OwnedProjects {
+    # Returns every project under src/ and tests/ with its assembly name and project directory (relative to $Root). An
+    # explicit <AssemblyName> wins over the project file name, matching the SDK default.
     param([Parameter(Mandatory = $true)][string]$Root)
 
-    $names = [System.Collections.Generic.SortedSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $projects = [System.Collections.Generic.List[object]]::new()
     foreach ($folder in @('src', 'tests')) {
         $folderPath = Join-Path $Root $folder
         if (-not (Test-Path -LiteralPath $folderPath -PathType Container)) {
@@ -96,11 +96,78 @@ function Get-ProjectAssemblyNames {
                 }
             }
 
-            [void]$names.Add($assemblyName)
+            $projects.Add([pscustomobject]@{
+                    AssemblyName = $assemblyName
+                    Directory    = ConvertTo-RelativePath -Root $Root -Path $project.DirectoryName
+                })
         }
     }
 
+    , $projects
+}
+
+function Get-ProjectAssemblyNames {
+    param([Parameter(Mandatory = $true)][string]$Root)
+
+    $names = [System.Collections.Generic.SortedSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $projects = Get-OwnedProjects -Root $Root
+    foreach ($project in $projects) {
+        [void]$names.Add($project.AssemblyName)
+    }
+
     , $names
+}
+
+function Get-MissingProjectOutputs {
+    # Returns one entry for each project under src/ and tests/ whose own bin/<Configuration> directory holds no
+    # assembly of its name in $Inventory. Without this check, a project that neither build produced (for example, one
+    # left out of the solution) would have no inventory record and could not fail the comparison.
+    param(
+        [Parameter(Mandatory = $true)][string]$Root,
+        [Parameter(Mandatory = $true)][string]$Configuration,
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][System.Collections.IDictionary]$Inventory
+    )
+
+    $missing = [System.Collections.Generic.List[string]]::new()
+    $projects = Get-OwnedProjects -Root $Root
+    foreach ($project in $projects) {
+        $prefix = "$($project.Directory)/bin/$Configuration/"
+        $suffix = "/$($project.AssemblyName).dll"
+        $found = $false
+        foreach ($path in @($Inventory.Keys)) {
+            $text = [string]$path
+            if ($text.StartsWith($prefix, [System.StringComparison]::Ordinal) -and
+                $text.EndsWith($suffix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                $found = $true
+                break
+            }
+        }
+
+        if (-not $found) {
+            $missing.Add("$prefix**/$($project.AssemblyName).dll")
+        }
+    }
+
+    , $missing
+}
+
+function Get-SanitizedRemoteUrl {
+    # Removes user-info (user names, passwords, tokens) from a URL-style remote, so credentials never reach logs or the
+    # Source Link data embedded in assemblies. SCP-style remotes (git@host:path) carry no secret and are left alone.
+    param([AllowEmptyString()][string]$Url)
+
+    if ([string]::IsNullOrWhiteSpace($Url)) {
+        return ''
+    }
+
+    [regex]::Replace($Url.Trim(), '^(?<scheme>[A-Za-z][A-Za-z0-9+.-]*://)[^/@]*@', '${scheme}')
+}
+
+function Get-RedactedText {
+    # Masks user-info in any URL inside $Text before it is logged or thrown.
+    param([AllowEmptyString()][string]$Text)
+
+    [regex]::Replace($Text, '(?<scheme>[A-Za-z][A-Za-z0-9+.-]*://)[^/@\s]*@', '${scheme}***@')
 }
 
 function Get-OwnedAssemblyInventory {
@@ -259,6 +326,16 @@ function Get-RepeatabilityFailures {
         $failures.Add("The builds used different .NET SDK versions: '$($Report.builds[0].sdkVersion)' and '$($Report.builds[1].sdkVersion)'.")
     }
 
+    foreach ($build in @($Report.builds)) {
+        if ($null -eq $build.PSObject.Properties['missingProjectOutputs']) {
+            continue
+        }
+
+        foreach ($missing in @($build.missingProjectOutputs)) {
+            $failures.Add("Build '$($build.name)' produced no project-owned assembly at '$missing'.")
+        }
+    }
+
     $sections = @(
         @{ Name = 'lock file'; Records = @($Report.lockFiles) },
         @{ Name = 'project-owned assembly'; Records = @($Report.assemblies.artifacts) },
@@ -287,10 +364,11 @@ function Invoke-CheckedCommand {
         [Parameter(Mandatory = $true)][string[]]$Arguments
     )
 
-    Write-Host "> $FilePath $($Arguments -join ' ')"
+    $display = Get-RedactedText -Text "$FilePath $($Arguments -join ' ')"
+    Write-Host "> $display"
     & $FilePath @Arguments | Out-Host
     if ($LASTEXITCODE -ne 0) {
-        throw "'$FilePath $($Arguments -join ' ')' failed with exit code $LASTEXITCODE."
+        throw "'$display' failed with exit code $LASTEXITCODE."
     }
 }
 
@@ -367,14 +445,16 @@ function Invoke-IndependentBuild {
         throw "Build '$Name' produced $($packages.Count) template package(s) in '$packageOutput'; expected exactly one."
     }
 
+    $assemblyInventory = Get-OwnedAssemblyInventory -Root $checkout -Configuration $Configuration
     $result = [pscustomobject]@{
-        Name              = $Name
-        Checkout          = $checkout
-        SdkVersion        = $sdkVersion
-        PackagePath       = $packages[0].FullName
-        AssemblyInventory = Get-OwnedAssemblyInventory -Root $checkout -Configuration $Configuration
-        LockFileInventory = Get-LockFileInventory -Root $checkout
-        PackageInventory  = Get-NormalizedPackageInventory -PackagePath $packages[0].FullName
+        Name                  = $Name
+        Checkout              = $checkout
+        SdkVersion            = $sdkVersion
+        PackagePath           = $packages[0].FullName
+        AssemblyInventory     = $assemblyInventory
+        MissingProjectOutputs = Get-MissingProjectOutputs -Root $checkout -Configuration $Configuration -Inventory $assemblyInventory
+        LockFileInventory     = Get-LockFileInventory -Root $checkout
+        PackageInventory      = Get-NormalizedPackageInventory -PackagePath $packages[0].FullName
     }
 
     Move-Item -LiteralPath $checkout -Destination (Join-Path $EvidenceRoot 'checkout')
@@ -516,6 +596,23 @@ function Invoke-SelfTest {
             'tests/Foo.Tests/bin/Release/net10.0/Foo.Tests.dll',
             'tests/Foo.Tests/bin/Release/net10.0/Foo.dll')
         Assert-SelfTest ((@($owned.Keys) -join '|') -eq ($expected -join '|')) "Owned assemblies were '$(@($owned.Keys) -join ', ')'; expected '$($expected -join ', ')'."
+        $noneMissing = Get-MissingProjectOutputs -Root $tree -Configuration 'Release' -Inventory $owned
+        Assert-SelfTest ($noneMissing.Count -eq 0) "No project output should be missing; found '$($noneMissing -join ', ')'."
+
+        # A project that no build produced must be reported, even when another project's bin holds a copy of it.
+        New-TestFile (Join-Path $tree 'src/Omitted/Omitted.csproj') '<Project Sdk="Microsoft.NET.Sdk"></Project>'
+        New-TestFile (Join-Path $tree 'tests/Foo.Tests/bin/Release/net10.0/Omitted.dll') 'stale-copy'
+        $ownedWithOmitted = Get-OwnedAssemblyInventory -Root $tree -Configuration 'Release'
+        $missingOutputs = Get-MissingProjectOutputs -Root $tree -Configuration 'Release' -Inventory $ownedWithOmitted
+        Assert-SelfTest (($missingOutputs -join '|') -eq 'src/Omitted/bin/Release/**/Omitted.dll') "A project without its own output must be missing; found '$($missingOutputs -join ', ')'."
+
+        # Credentials in remote URLs never reach Source Link or logs.
+        Assert-SelfTest ((Get-SanitizedRemoteUrl 'https://user:ghp_secret@github.com/AsiBackbone/Repo.git') -eq 'https://github.com/AsiBackbone/Repo.git') 'User-info must be removed from an HTTPS remote.'
+        Assert-SelfTest ((Get-SanitizedRemoteUrl 'https://x-access-token@github.com/AsiBackbone/Repo') -eq 'https://github.com/AsiBackbone/Repo') 'A bare token must be removed from an HTTPS remote.'
+        Assert-SelfTest ((Get-SanitizedRemoteUrl 'https://github.com/AsiBackbone/Repo') -eq 'https://github.com/AsiBackbone/Repo') 'A remote without user-info must be unchanged.'
+        Assert-SelfTest ((Get-SanitizedRemoteUrl 'git@github.com:AsiBackbone/Repo.git') -eq 'git@github.com:AsiBackbone/Repo.git') 'An SCP-style remote must be unchanged.'
+        $redacted = Get-RedactedText 'git -C c remote set-url origin https://user:ghp_secret@github.com/AsiBackbone/Repo'
+        Assert-SelfTest (($redacted -notmatch 'ghp_secret') -and ($redacted -match 'https://\*\*\*@github\.com')) "Logged commands must mask user-info; got '$redacted'."
 
         # Package normalization: random core-properties names, relationship Ids and timestamps are not differences.
         $packageA = Join-Path $root 'a/Example.1.0.0.nupkg'
@@ -557,6 +654,12 @@ function Invoke-SelfTest {
         $missingPackageEntry = $passingReport.PSObject.Copy()
         $missingPackageEntry.package = [pscustomobject]@{ entries = @([pscustomobject]@{ path = 'content/x'; status = 'MissingFromSecond' }) }
         Assert-SelfTest ((Get-RepeatabilityFailures -Report $missingPackageEntry).Count -eq 1) 'A missing package entry must fail.'
+
+        $missingProject = $passingReport.PSObject.Copy()
+        $missingProject.builds = @(
+            [pscustomobject]@{ name = 'first'; sdkVersion = '10.0.400'; missingProjectOutputs = @('src/Omitted/bin/Release/**/Omitted.dll') },
+            [pscustomobject]@{ name = 'second'; sdkVersion = '10.0.400'; missingProjectOutputs = @('src/Omitted/bin/Release/**/Omitted.dll') })
+        Assert-SelfTest ((Get-RepeatabilityFailures -Report $missingProject).Count -eq 2) 'A project output missing from both builds must fail even when every compared assembly is identical.'
     }
     finally {
         if (Test-Path -LiteralPath $root) {
@@ -593,6 +696,9 @@ $originUrl = (& git -C $RepositoryRoot remote get-url origin 2>$null)
 if ($LASTEXITCODE -ne 0) {
     $originUrl = ''
 }
+
+# Source Link embeds the origin URL in every assembly, so strip any credentials before the clones use it.
+$originUrl = Get-SanitizedRemoteUrl -Url $originUrl
 
 if ([string]::IsNullOrWhiteSpace($OutputRoot)) {
     $OutputRoot = Join-Path $RepositoryRoot 'artifacts/build-repeatability'
@@ -647,8 +753,9 @@ try {
         builds              = @(
             foreach ($build in @($firstBuild, $secondBuild)) {
                 [pscustomobject][ordered]@{
-                    name        = $build.Name
-                    sdkVersion  = $build.SdkVersion
+                    name                  = $build.Name
+                    sdkVersion            = $build.SdkVersion
+                    missingProjectOutputs = @($build.MissingProjectOutputs)
                     packageFile = [System.IO.Path]::GetFileName($build.PackagePath)
                 }
             }
