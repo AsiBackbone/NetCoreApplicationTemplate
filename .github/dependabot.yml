@@ -15,8 +15,9 @@ updates:
     commit-message:
       prefix: "chore"
       include: "scope"
-    # Keep framework-coupled packages on .NET 10 until a deliberate .NET 11
-    # migration is scheduled and validated. Servicing updates remain enabled.
+    # Keep framework-coupled packages on .NET 11 during the isolated 3.0
+    # validation cycle. Servicing updates remain enabled; .NET 12 requires a
+    # separate deliberate migration.
     ignore:
       - dependency-name: "Microsoft.AspNetCore.*"
         update-types:
@@ -43,6 +44,12 @@ updates:
       microsoft-entity-framework-core:
         patterns:
           - "Microsoft.EntityFrameworkCore*"
+      microsoft-dotnet-runtime:
+        patterns:
+          - "Microsoft.Extensions.*"
+          - "Microsoft.SourceLink.*"
+          - "System.Drawing.Common"
+          - "System.Security.Cryptography.Pkcs"
       serilog:
         patterns:
           - "Serilog*"

@@ -11,9 +11,10 @@ AI coding agents working in this repository should treat the project as a reusab
 * Treat `global.json`, `Directory.Build.props`, and
   `eng/NetCoreApplicationTemplate.Template.csproj` as the authoritative SDK,
   target-framework, language, and template-package baselines.
-* The current branch remains on .NET 10.0. Coordinate any .NET 11 change with
-  migration tracker [#748](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/748);
-  do not advance the baseline as incidental maintenance.
+* The `release/3.0.0` branch is the isolated .NET 11 baseline coordinated by
+  migration tracker [#748](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/748).
+  The `main` branch remains the independently serviceable .NET 10/2.x line
+  until maintainers approve the major release.
 * Preserve ASP.NET Core conventions already used in the project.
 * Preserve existing GitHub Actions, NuGet packaging, DocFX documentation, and template scaffolding behavior unless the issue explicitly requests changes.
 * Prefer existing project patterns over introducing new dependencies or architectural styles.

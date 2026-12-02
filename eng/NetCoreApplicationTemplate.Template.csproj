@@ -2,7 +2,6 @@
 
   <PropertyGroup>
     <TemplateRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</TemplateRepositoryRoot>
-    <TargetFramework>net10.0</TargetFramework>
     <PackageId>NetCoreApplicationTemplate</PackageId>
     <Title>.NET Core Application Template</Title>
     <Authors>Christopher D. Cavell</Authors>
@@ -14,10 +13,7 @@
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>PACKAGE-README.md</PackageReadmeFile>
     <PackageIcon>PACKAGE-ICON.png</PackageIcon>
-    <PackageReleaseNotes>Patch 2.11.12 keeps the template on .NET 10 while applying upstream SAML authentication security fixes, updating test tooling, refreshing .NET 10 container image digests, and strengthening repository assurance, package-boundary, and release validation. The template targets net10.0.</PackageReleaseNotes>
-    <VersionPrefix>2.11.12</VersionPrefix>
-    <VersionSuffix></VersionSuffix>
-    <Version>$(VersionPrefix)</Version>
+    <PackageReleaseNotes>Preview 3.0.0 establishes the isolated .NET 11 baseline for compatibility and release-assurance work. It is not approved for stable release; the supported 2.x/.NET 10 line remains independently serviceable.</PackageReleaseNotes>
     <PackageType>Template</PackageType>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeContentInPack>true</IncludeContentInPack>

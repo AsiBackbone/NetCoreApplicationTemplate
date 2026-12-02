@@ -24,5 +24,5 @@ public sealed class ApplicationClaimsTransformationOptions
     /// Gets or sets provider-specific claim mappings keyed by authentication provider scheme or authentication type.
     /// </summary>
     public Dictionary<string, ApplicationClaimMappingOptions> ProviderMappings { get; set; } =
-        new(StringComparer.OrdinalIgnoreCase);
+        [with(StringComparer.OrdinalIgnoreCase)];
 }

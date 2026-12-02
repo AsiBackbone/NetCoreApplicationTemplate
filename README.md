@@ -8,14 +8,14 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/AsiBackbone/NetCoreApplicationTemplate/badge)](https://scorecard.dev/viewer/?uri=github.com/AsiBackbone/NetCoreApplicationTemplate)
 [![Documentation](https://github.com/AsiBackbone/NetCoreApplicationTemplate/actions/workflows/publish-docs.yml/badge.svg)](https://github.com/AsiBackbone/NetCoreApplicationTemplate/actions/workflows/publish-docs.yml)
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://asibackbone.github.io/NetCoreApplicationTemplate/)
-[![.NET](https://img.shields.io/badge/.NET-10.0-purple)](https://dotnet.microsoft.com/)
+[![.NET](https://img.shields.io/badge/.NET-11.0-purple)](https://dotnet.microsoft.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE.txt)
 [![GitHub Release](https://img.shields.io/github/v/release/AsiBackbone/NetCoreApplicationTemplate?display_name=tag)](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/latest)
 [![NuGet](https://img.shields.io/nuget/v/NetCoreApplicationTemplate?label=NuGet)](https://www.nuget.org/packages/NetCoreApplicationTemplate)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/NetCoreApplicationTemplate?label=downloads)](https://www.nuget.org/packages/NetCoreApplicationTemplate)
 [![Zenodo DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.20373042-blue)](https://doi.org/10.5281/zenodo.20373042)
 
-A reusable, production-oriented ASP.NET Core baseline for .NET 10, distributed
+A reusable, production-oriented ASP.NET Core baseline for .NET 11, distributed
 as a `dotnet new` template. Routed endpoints require an authenticated user by
 default, anonymous access is explicit and regression-tested, and the generated
 scaffold ships with structured logging, security headers, forwarded-header
@@ -30,7 +30,7 @@ and the [Security Policy](SECURITY.md).
 
 ## Try the Generated App in Five Minutes
 
-Evaluating whether this ASP.NET Core baseline fits your application? Scaffold a disposable app from the published template package and see its secure defaults without cloning or building this repository. You need the .NET 10 SDK (10.0.400 or a later 10.0.4xx patch).
+Evaluating whether this ASP.NET Core baseline fits your application? Scaffold a disposable app from the published 2.x template package and see its secure defaults without cloning or building this repository. The published package needs the .NET 10 SDK (10.0.400 or a later 10.0.4xx patch); the isolated 3.0 preview branch needs .NET SDK 11.0.100 or a later 11.0.1xx patch.
 
 ```bash
 dotnet new install NetCoreApplicationTemplate
@@ -77,6 +77,11 @@ The `2.x` line is feature-complete. NCAT is actively maintained for security
 fixes, dependency servicing, and documentation corrections. New template
 options, configuration surfaces, and runtime capabilities are out of scope for
 this line.
+
+The isolated `release/3.0.0` branch is an unreleased .NET 11 validation line.
+It does not replace the supported 2.x/.NET 10 line and must not be tagged or
+published until the remaining migration and assurance gates are complete and a
+maintainer approves the release.
 
 Generated projects are not modified by later releases. Applications scaffolded
 from any `2.x` version continue to build and run independently of the template's
@@ -143,7 +148,7 @@ dotnet new install NetCoreApplicationTemplate::2.11.12
 For local package validation, install the packed package directly:
 
 ```powershell
-dotnet new install ./artifacts/template-package/NetCoreApplicationTemplate.2.11.12.nupkg
+dotnet new install ./artifacts/template-package/NetCoreApplicationTemplate.3.0.0-preview.1.nupkg
 ```
 
 Generate the default cookie-authenticated scaffold:

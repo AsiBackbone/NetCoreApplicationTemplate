@@ -6,6 +6,26 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ## Unreleased
 
+## 3.0.0-preview.1 - 2026-12-02
+
+### Changed
+
+* Established the reversible `release/3.0.0` baseline on .NET SDK 11.0.100,
+  `net11.0`, C# 15, .NET 11 framework-coupled packages, and digest-pinned .NET
+  11 SDK and ASP.NET Core container images.
+* Kept dependency versions in `Directory.Packages.props` and shared build,
+  language, framework, version, restore, analyzer, and Source Link parameters in
+  root `Directory.Build.props`; project files inherit those values.
+* Updated Dependabot grouping and major-version boundaries for the .NET 11
+  validation line while leaving unrelated package versions unchanged.
+
+### Compatibility
+
+* This is an unreleased validation baseline, not an approved stable release.
+  The 2.x/.NET 10 line remains independently serviceable on `main`. Existing
+  generated applications are unchanged, and rollback consists of abandoning
+  this branch or regenerating from the latest published 2.x package.
+
 ### Added
 
 * Added a `Build repeatability` CI job for the OpenSSF Best Practices `build_repeatable` criterion. It makes two

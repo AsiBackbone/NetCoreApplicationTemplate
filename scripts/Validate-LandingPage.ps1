@@ -46,7 +46,7 @@ $requiredHomepageContent = $requiredAuthorityContent + @(
     'When this may be unnecessary'
     'Not every application needs every feature the template provides.'
     'Neither related project is a dependency of the template.'
-    '| Supported platform | .NET 10.0 |'
+    '| Supported platform | .NET 10.0 (current 2.x release); .NET 11.0 (`release/3.0.0` preview) |'
     '| Template short name | `netcoreapp-template` |'
     '| Default authentication | Cookie authentication with authenticated-by-default routed endpoints |'
     '| Default data provider | SQLite for local development |'

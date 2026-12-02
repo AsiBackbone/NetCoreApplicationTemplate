@@ -48,6 +48,7 @@ This section is the task-oriented implementation reference for the .NET Core App
 
 ## Release & Compatibility
 
+- [.NET 11 Baseline and Release Isolation](dotnet-11-baseline.md)
 - [Documentation Currency Review (2026-11-18)](documentation-currency-review-2026-11-18.md)
 - [Build Quality and Reproducibility](build-quality.md)
 - [Container Release Publishing](container-publish.md)

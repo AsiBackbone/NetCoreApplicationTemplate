@@ -11,7 +11,7 @@ Current policy:
 ```json
 {
   "sdk": {
-    "version": "10.0.400",
+    "version": "11.0.100",
     "rollForward": "latestPatch",
     "allowPrerelease": false
   },
@@ -57,7 +57,7 @@ Common build settings live in `Directory.Build.props`.
 
 The shared policy includes:
 
-- `TargetFramework` set to `net10.0`.
+- `TargetFramework` set to `net11.0`.
 - Nullable reference types enabled.
 - Implicit usings enabled.
 - Centralized version metadata.

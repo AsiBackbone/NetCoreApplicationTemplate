@@ -77,6 +77,8 @@
 
 - name: Release & Compatibility
   items:
+    - name: .NET 11 Baseline and Release Isolation
+      href: dotnet-11-baseline.md
     - name: 2.11.12 Release Notes
       href: release-notes-21112.md
     - name: 2.11.11 Release Notes

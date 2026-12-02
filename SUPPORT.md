@@ -24,6 +24,12 @@ Security fixes that change default behavior remain possible. Where one is requir
 
 Generated projects are not modified by later releases. Applications scaffolded from any `2.x` version continue to build and run independently of the template's release cadence.
 
+The isolated `release/3.0.0` branch is a pre-release .NET 11 validation line.
+It does not supersede the current stable line. Work remains confined to that
+branch until the migration tracker is complete and a maintainer authorizes a
+3.0 release; rollback is therefore branch-level and does not require rewriting
+the independently serviceable 2.x history.
+
 ## Support Channels
 
 Use [AsiBackbone organization Discussions](https://github.com/orgs/AsiBackbone/discussions) for:
@@ -70,6 +76,7 @@ Users should not expect:
 | Version line | Support expectation |
 |:---|:---|
 | `2.x` | Current stable line; latest release `2.11.12`. Feature-complete from `2.10.0` onward. Supported for security fixes, dependency servicing, reproducible defects, and documentation fixes. |
+| `3.0.0-preview.*` | Isolated .NET 11 validation line on `release/3.0.0`; not approved for production release or publication. |
 | `1.0.x` | Legacy stable line under the previous NuGet package identity. Best effort unless a release note states otherwise. |
 | Pre-1.0 releases | Best effort only. Consumers should upgrade to the current stable release when practical. |
 | Older stable releases after a newer minor or major release | Best effort unless a release note states otherwise. |

@@ -276,6 +276,51 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
+    /// Verifies that dependency versions and shared build parameters have one repository-root authority.
+    /// </summary>
+    [Fact]
+    public void Projects_InheritCentralDependencyVersionsAndBuildParameters()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string[] centrallyManagedProperties =
+        [
+            "TargetFramework",
+            "Nullable",
+            "ImplicitUsings",
+            "LangVersion",
+            "VersionPrefix",
+            "VersionSuffix",
+            "Version",
+            "PackageVersion",
+            "AssemblyVersion",
+            "FileVersion",
+            "RestorePackagesWithLockFile",
+            "TreatWarningsAsErrors"
+        ];
+
+        Assert.True(File.Exists(Path.Combine(solutionRoot, "Directory.Build.props")));
+        Assert.True(File.Exists(Path.Combine(solutionRoot, "Directory.Packages.props")));
+
+        foreach (string projectPath in Directory.EnumerateFiles(solutionRoot, "*.csproj", SearchOption.AllDirectories)
+                     .Where(path => !path.Split(Path.DirectorySeparatorChar).Contains("obj", StringComparer.OrdinalIgnoreCase)))
+        {
+            var project = System.Xml.Linq.XDocument.Load(projectPath);
+
+            foreach (string propertyName in centrallyManagedProperties)
+            {
+                Assert.Empty(
+                    project.Descendants(propertyName));
+            }
+
+            foreach (System.Xml.Linq.XElement packageReference in project.Descendants("PackageReference"))
+            {
+                Assert.Null(packageReference.Attribute("Version"));
+                Assert.Empty(packageReference.Elements("Version"));
+            }
+        }
+    }
+
+    /// <summary>
     /// Verifies that the built application reports a well-formed informational version.
     /// </summary>
     /// <remarks>

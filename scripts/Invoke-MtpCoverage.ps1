@@ -64,7 +64,7 @@ function Invoke-TestProjectCoverage {
     $projectName = [System.IO.Path]::GetFileNameWithoutExtension($Path)
     New-Item -ItemType Directory -Path $ResultsDirectory -Force | Out-Null
 
-    # .NET 10 MTP argument parsing on Unix can misclassify rooted option values
+    # MTP argument parsing on Unix can misclassify rooted option values
     # as switch-like tokens. Invoke from the repository root and pass relative
     # paths so the same command line is portable across Windows and Linux.
     $projectArgument = [System.IO.Path]::GetRelativePath($RepositoryRoot, $Path)

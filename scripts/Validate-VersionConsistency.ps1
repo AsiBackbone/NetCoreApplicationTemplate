@@ -140,26 +140,10 @@ Assert-Equal (Get-ProjectProperty 'Directory.Build.props' 'AssemblyVersion') "$d
 Assert-Equal (Get-ProjectProperty 'Directory.Build.props' 'FileVersion') "$directoryVersionPrefix.0" 'Directory.Build.props FileVersion'
 
 $templateProjectPath = 'eng/NetCoreApplicationTemplate.Template.csproj'
-$templateVersionPrefix = Get-ProjectProperty $templateProjectPath 'VersionPrefix'
-$templateVersionSuffix = Get-ProjectProperty $templateProjectPath 'VersionSuffix' $false
-$templateVersionSuffix = if ($null -eq $templateVersionSuffix) { '' } else { $templateVersionSuffix }
-$templateResolvedVersion = Resolve-Version $templateVersionPrefix $templateVersionSuffix
-
-Assert-Equal $templateResolvedVersion $ExpectedVersion "$templateProjectPath resolved package version"
-
-$templateVersion = Get-ProjectProperty $templateProjectPath 'Version' $false
-if (-not [string]::IsNullOrWhiteSpace($templateVersion)) {
-    $allowedVersionValues = @($ExpectedVersion, '$(VersionPrefix)', '$(Version)')
-    if ($allowedVersionValues -notcontains $templateVersion) {
-        Add-Failure "$templateProjectPath Version should be '$ExpectedVersion' or derive from VersionPrefix, but found '$templateVersion'."
-    }
-}
-
-$templatePackageVersion = Get-ProjectProperty $templateProjectPath 'PackageVersion' $false
-if (-not [string]::IsNullOrWhiteSpace($templatePackageVersion)) {
-    $allowedPackageVersionValues = @($ExpectedVersion, '$(VersionPrefix)', '$(Version)')
-    if ($allowedPackageVersionValues -notcontains $templatePackageVersion) {
-        Add-Failure "$templateProjectPath PackageVersion should be '$ExpectedVersion' or derive from VersionPrefix, but found '$templatePackageVersion'."
+foreach ($centralProperty in @('TargetFramework', 'VersionPrefix', 'VersionSuffix', 'Version', 'PackageVersion', 'AssemblyVersion', 'FileVersion')) {
+    $localValue = Get-ProjectProperty $templateProjectPath $centralProperty $false
+    if ($null -ne $localValue) {
+        Add-Failure "$templateProjectPath must inherit '$centralProperty' from Directory.Build.props instead of declaring '$localValue'."
     }
 }
 
@@ -287,7 +271,13 @@ if ($null -ne $publishedReleaseVersion) {
 }
 
 Assert-Matches $readme "$escapedPackageId\.$escapedVersion\.nupkg" 'README package install example'
-Assert-Matches $readme "Version $escapedVersion\. Zenodo\. MIT License\." 'README citation version'
+$citationExpectedVersion = if ($ExpectedVersion.Contains('-') -and $null -ne $publishedReleaseVersion) {
+    $publishedReleaseVersion
+}
+else {
+    $ExpectedVersion
+}
+Assert-Matches $readme "Version $([regex]::Escape($citationExpectedVersion))\. Zenodo\. MIT License\." 'README citation version'
 
 $packageReadme = Get-RequiredFileText 'PACKAGE-README.md'
 Assert-Matches $packageReadme "$escapedPackageId\.$escapedVersion\.nupkg" 'PACKAGE-README package install example'
@@ -295,7 +285,7 @@ Assert-Matches $packageReadme "$escapedPackageId\.$escapedVersion\.nupkg" 'PACKA
 $citation = Get-RequiredFileText 'CITATION.cff'
 $citationVersion = Get-RegexGroupValue $citation '(?m)^version:\s*["'']?(?<version>[^"''\r\n]+)["'']?\s*$' 'version' 'CITATION.cff version metadata'
 if ($null -ne $citationVersion) {
-    Assert-Equal $citationVersion $ExpectedVersion 'CITATION.cff version metadata'
+    Assert-Equal $citationVersion $citationExpectedVersion 'CITATION.cff version metadata'
 }
 
 $changelog = Get-RequiredFileText 'CHANGELOG.md'

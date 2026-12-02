@@ -18,8 +18,8 @@ docker build -t projecttemplate-web:dev .
 
 The Dockerfile uses a multi-stage build:
 
-- `mcr.microsoft.com/dotnet/sdk:10.0` for restore and publish.
-- `mcr.microsoft.com/dotnet/aspnet:10.0` for the runtime image.
+- `mcr.microsoft.com/dotnet/sdk:11.0.100` for restore and publish.
+- `mcr.microsoft.com/dotnet/aspnet:11.0` for the runtime image.
 
 The runtime image runs as the built-in non-root .NET container user and exposes port `8080`.
 
