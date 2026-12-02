@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 
 $resolvedRoot = (Resolve-Path -LiteralPath $Root).Path
 $packagePattern = '^(Microsoft\.OpenApi|Microsoft\.AspNetCore\.OpenApi|Asp\.Versioning\.OpenApi|Swashbuckle|NSwag|Scalar\.AspNetCore)(\.|$)'
-$registrationPattern = '\b(AddOpenApi|MapOpenApi|AddSwaggerGen|UseSwagger|UseSwaggerUI|AddOpenApiDocument|AddSwaggerDocument|UseOpenApi|UseSwaggerUi3?|AddDocumentTransformer|AddOperationTransformer|AddSchemaTransformer|IOpenApiDocumentTransformer|IOpenApiOperationTransformer|IOpenApiSchemaTransformer|MapScalarApiReference)\b'
+$registrationPattern = '\b(AddSwaggerGen|UseSwagger|UseSwaggerUI|AddOpenApiDocument|AddSwaggerDocument|UseOpenApi|UseSwaggerUi3?|MapScalarApiReference)\b'
 
 $projects = @(
     foreach ($directory in @('src', 'tests')) {
@@ -27,6 +27,13 @@ if ($projects.Count -eq 0) {
 
 $violations = [System.Collections.Generic.List[string]]::new()
 $versioningFound = $false
+$approvedOpenApi = @{
+    'Microsoft.AspNetCore.OpenApi' = '^11\.'
+    'Microsoft.OpenApi' = '^3\.'
+    'Asp.Versioning.Mvc.ApiExplorer' = '^10\.'
+}
+$packagePattern = $packagePattern.Replace('Asp\.Versioning\.OpenApi', 'Asp\.Versioning\.(OpenApi|Mvc\.ApiExplorer)')
+$found = @{}
 foreach ($project in $projects) {
     $assetsPath = Join-Path $project.DirectoryName 'obj/project.assets.json'
     if (-not (Test-Path -LiteralPath $assetsPath -PathType Leaf)) {
@@ -45,7 +52,14 @@ foreach ($project in $projects) {
         }
         $packageId = ($library.Key -split '/', 2)[0]
         if ($packageId -match $packagePattern) {
-            $violations.Add("$relativeProject resolves unreviewed OpenAPI dependency '$($library.Key)'.")
+            $version = ($library.Key -split '/', 2)[1]
+            if (-not $approvedOpenApi.ContainsKey($packageId) -or $version -notmatch $approvedOpenApi[$packageId]) {
+                $violations.Add("$relativeProject resolves unreviewed OpenAPI dependency '$($library.Key)'.")
+            }
+            else {
+                $found[$packageId] = $true
+                Write-Host "$relativeProject resolves $($library.Key)"
+            }
         }
         if ($packageId -match '^Asp\.Versioning\.') {
             Write-Host "$relativeProject resolves $($library.Key)"
@@ -59,11 +73,20 @@ if (-not $versioningFound) {
     $violations.Add('Asp.Versioning.Mvc is missing from the restored application/test dependency graph.')
 }
 
+foreach ($id in $approvedOpenApi.Keys) {
+    if (-not $found.ContainsKey($id)) {
+        $violations.Add("Required OpenAPI dependency '$id' was not restored.")
+    }
+}
+
 # A central declaration is also a deliberate feature/dependency decision, even if not yet restored.
 [xml]$central = Get-Content -LiteralPath (Join-Path $resolvedRoot 'Directory.Packages.props') -Raw
 foreach ($entry in $central.SelectNodes('//PackageVersion')) {
-    if ($entry.GetAttribute('Include') -match $packagePattern -or $entry.GetAttribute('Update') -match $packagePattern) {
-        $violations.Add("Unreviewed central OpenAPI package declaration: $($entry.OuterXml)")
+    foreach ($id in @($entry.GetAttribute('Include'), $entry.GetAttribute('Update'))) {
+        if ($id -match $packagePattern -and
+            (-not $approvedOpenApi.ContainsKey($id) -or $entry.GetAttribute('Version') -notmatch $approvedOpenApi[$id])) {
+            $violations.Add("Unreviewed central OpenAPI package declaration: $($entry.OuterXml)")
+        }
     }
 }
 
@@ -72,6 +95,13 @@ foreach ($file in Get-ChildItem -LiteralPath (Join-Path $resolvedRoot 'src') -Fi
     $segments = $relativePath -split '[/\\]'
     if ('bin' -in $segments -or 'obj' -in $segments) {
         continue
+    }
+    # Keep native registrations and transformers in the reviewed integration files.
+    $nativePattern = '\b(AddOpenApi|MapOpenApi|AddDocumentTransformer|AddOperationTransformer|AddSchemaTransformer|IOpenApiDocumentTransformer|IOpenApiOperationTransformer|IOpenApiSchemaTransformer)\b'
+    if ($file.Name -notin @('OpenApiServiceExtensions.cs', 'OpenApiEndpointExtensions.cs')) {
+        foreach ($match in Select-String -LiteralPath $file.FullName -Pattern $nativePattern) {
+            $violations.Add("$($relativePath):$($match.LineNumber) contains an unreviewed native OpenAPI registration/transformer marker.")
+        }
     }
     # Conservative source tripwire, not a general-purpose C# parser or endpoint inventory.
     foreach ($match in Select-String -LiteralPath $file.FullName -Pattern $registrationPattern) {

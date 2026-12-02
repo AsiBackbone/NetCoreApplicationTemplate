@@ -30,6 +30,7 @@ try
     // on ambient (cookie) credentials.
     builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
     builder.Services.AddApplicationApiVersioning(builder.Configuration);
+    builder.Services.AddApplicationOpenApi(builder.Configuration, builder.Environment);
     builder.Services.AddRazorPages();
     builder.Services.AddApplicationHealthChecks();
     builder.Services.AddApplicationForwardedHeaders(builder.Configuration);
@@ -48,6 +49,7 @@ try
 
     Log.Information("Configuring pipeline for ProjectTemplate.Web application");
     app.UseApplicationPipeline();
+    app.MapApplicationOpenApi();
     app.MapApplicationHealthChecks();
     app.LogApplicationSecurityPosture();
 

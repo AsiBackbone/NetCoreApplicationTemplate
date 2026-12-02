@@ -22,6 +22,12 @@ updates:
       - dependency-name: "Microsoft.AspNetCore.*"
         update-types:
           - "version-update:semver-major"
+      - dependency-name: "Microsoft.OpenApi"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "Asp.Versioning.*"
+        update-types:
+          - "version-update:semver-major"
       - dependency-name: "Microsoft.EntityFrameworkCore*"
         update-types:
           - "version-update:semver-major"
@@ -41,6 +47,10 @@ updates:
       microsoft-aspnetcore:
         patterns:
           - "Microsoft.AspNetCore.*"
+          - "Microsoft.OpenApi"
+      api-versioning:
+        patterns:
+          - "Asp.Versioning.*"
       microsoft-entity-framework-core:
         patterns:
           - "Microsoft.EntityFrameworkCore*"

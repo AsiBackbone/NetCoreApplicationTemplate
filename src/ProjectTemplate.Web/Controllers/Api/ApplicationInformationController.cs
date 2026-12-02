@@ -27,6 +27,7 @@ public sealed class ApplicationInformationController(
     /// </summary>
     /// <returns>Application API version information.</returns>
     [HttpGet]
+    [ProducesResponseType<ApplicationInformationResponse>(StatusCodes.Status200OK)]
     public ActionResult<ApplicationInformationResponse> Get()
     {
         ApiVersion requestedVersion = HttpContext.Features

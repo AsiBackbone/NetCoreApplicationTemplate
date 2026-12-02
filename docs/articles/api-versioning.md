@@ -87,6 +87,9 @@ See [ADR-0003: Record Release Surface and Distribution Strategy](../adr/0003-rec
 
 ## .NET 11 Compatibility
 
+The following is the historical pre-OpenAPI baseline. Issue #779 introduces
+native document generation; see the section below for the new boundary.
+
 Issue [#744](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/744)
 reviews the OpenAPI 3.x migration against the isolated `release/3.0.0` baseline.
 API versioning and OpenAPI document generation are different capabilities.
@@ -139,6 +142,30 @@ deprecation and configured/unconfigured Sunset behavior.
 
 The new guard and expanded contract tests must pass on `release/3.0.0` before
 closing #744; the earlier baseline CI run is not evidence of these new checks.
+
+## Native OpenAPI (issue #779)
+
+The native Microsoft generator produces OpenAPI 3.1 documents at
+`/openapi/v1.json` and `/openapi/v0.9.json`. No Swagger UI is bundled.
+The versioned API Explorer supplies version-specific route descriptions;
+`Asp.Versioning.OpenApi` is not required by this design.
+
+`ProjectTemplate:OpenApi:Enabled` defaults to false, with a Development
+appsettings override to true. Missing configuration disables mapping. Changes
+require restart. Environment variable `ProjectTemplate__OpenApi__Enabled`
+can override the setting. Development retains the existing fallback policy;
+other environments require enabled authentication and the administrator policy.
+A document is descriptive, not an execution grant.
+
+Only reviewed versioned controllers in the application API namespace are
+included. The initial document names match the sample API versions. Consumers
+adding API versions must register and test the corresponding document names.
+Server addresses are not inferred from request headers; consumers configure
+trusted deployment addresses or resolve the application base explicitly.
+Build-time export is deferred until startup side effects and repeatability are
+validated. ReferenceApplication should review its dependency baseline and
+contract exposure during its next NCAT refresh; no downstream changes are
+part of this issue.
 
 ## Production Guidance
 

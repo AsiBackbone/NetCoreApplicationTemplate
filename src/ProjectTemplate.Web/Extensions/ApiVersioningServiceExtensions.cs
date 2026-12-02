@@ -54,7 +54,12 @@ public static class ApiVersioningServiceExtensions
                 options.ReportApiVersions = apiVersioningOptions.ReportApiVersions;
                 options.ApiVersionReader = ApiVersionReader.Combine(readers);
             })
-            .AddMvc();
+            .AddMvc()
+            .AddApiExplorer(options =>
+            {
+                options.GroupNameFormat = "'v'VVV";
+                options.SubstituteApiVersionInUrl = true;
+            });
 
         return services;
     }

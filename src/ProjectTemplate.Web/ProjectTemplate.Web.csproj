@@ -2,6 +2,11 @@
 
   <PropertyGroup>
     <UserSecretsId>projecttemplate-web-development</UserSecretsId>
+
+    <!-- Native OpenAPI uses explicitly registered version-specific documents
+       rather than the Asp.Versioning.OpenApi adapter.
+       AV0029 also occurs in Microsoft's generated OpenAPI source. -->
+    <NoWarn>$(NoWarn);AV0029</NoWarn>
   </PropertyGroup>
   
   <ItemGroup>
@@ -10,10 +15,12 @@
 
   <ItemGroup>
     <PackageReference Include="Asp.Versioning.Mvc" />
+    <PackageReference Include="Asp.Versioning.Mvc.ApiExplorer" />
     <PackageReference Include="AspNet.Security.OAuth.GitHub" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.MicrosoftAccount" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

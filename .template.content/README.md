@@ -167,6 +167,16 @@ The generated `appsettings.json` includes baseline configuration for:
 - Data access.
 - API versioning.
 
+### OpenAPI
+
+Native OpenAPI 3.1 JSON contracts are available at `/openapi/v1.json` and
+`/openapi/v0.9.json` when `ProjectTemplate:OpenApi:Enabled` is true. Development
+configuration enables exposure by default; other environments default to off.
+Outside Development, enabling exposure requires application authentication and
+administrator authorization. Development retains the existing fallback policy.
+Restart after changing the setting. Swagger UI is not included. Documents do
+not grant access to the operations they describe.
+
 ### Authentication and authorization terminology
 
 - **Authentication** establishes the caller's identity.

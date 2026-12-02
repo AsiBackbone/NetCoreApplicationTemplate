@@ -63,7 +63,9 @@ Asp.Versioning.Mvc 10.2.1, Sustainsys.Saml2.AspNetCore2 2.11.1, OpenTelemetry
 1.21.0, the test stack, SQLitePCLRaw and the remaining Serilog packages were not
 changed merely because the framework major changed. Locked restore, compilation
 and generated tests provide compatibility evidence for those retained versions.
-No OpenAPI package was added because the dependency graph does not require one.
+The original #744 baseline did not include OpenAPI. Issue #779 deliberately
+introduces native OpenAPI; its own locked restore, runtime and generated
+contract evidence is required before release approval.
 The [API versioning compatibility review](api-versioning.md#net-11-compatibility)
 records the scope and regression gates for issue #744.
 
