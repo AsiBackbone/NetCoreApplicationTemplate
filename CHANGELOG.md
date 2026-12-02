@@ -38,6 +38,12 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Security
 
+* External login persistence now uses exact ordinal equality for the provider
+  name and provider user ID pair. A length-prefixed binary identity key makes
+  uniqueness independent of SQLite and SQL Server text collations, while the
+  existing normalized provider name remains administrative lookup data only.
+  The migration backfills existing links from their authoritative stored pair,
+  and scheme selection remains a separate allowlisted operation (#740).
 * The documentation landing-page validator now requires the Content Security Policy element inside `<head>`
   (browsers ignore one elsewhere), classifies a script's `src` only after removing control characters and spaces as
   URL parsing does (so `&#x1f;https://...` is no longer treated as relative), and finds the DocFX theme script

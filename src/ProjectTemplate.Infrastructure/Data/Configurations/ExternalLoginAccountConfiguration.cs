@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ProjectTemplate.Infrastructure.Data.Entities;
+using ProjectTemplate.Infrastructure.Data.ExternalLogins;
 
 namespace ProjectTemplate.Infrastructure.Data.Configurations;
 
@@ -34,6 +35,10 @@ public sealed class ExternalLoginAccountConfiguration : IEntityTypeConfiguration
             .HasMaxLength(256)
             .IsRequired();
 
+        builder.Property<byte[]>(ExternalLoginIdentityKey.PropertyName)
+            .HasMaxLength(ExternalLoginIdentityKey.MaximumSqlServerKeyLength)
+            .IsRequired();
+
         builder.Property(x => x.DisplayName)
             .HasMaxLength(200);
 
@@ -46,8 +51,10 @@ public sealed class ExternalLoginAccountConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.CreatedOnUtc)
             .IsRequired();
 
-        builder.HasIndex(x => new { x.NormalizedProviderName, x.ProviderUserId })
+        builder.HasIndex(ExternalLoginIdentityKey.PropertyName)
             .IsUnique();
+
+        builder.HasIndex(x => x.NormalizedProviderName);
 
         builder.HasIndex(x => x.LocalUserId);
 

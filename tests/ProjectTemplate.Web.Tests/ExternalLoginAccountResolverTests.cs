@@ -108,11 +108,11 @@ public sealed class ExternalLoginAccountResolverTests
     }
 
     /// <summary>
-    /// Verifies that lookup values are trimmed before provider/user key matching.
+    /// Verifies that whitespace is an exact part of the persisted provider/user identity.
     /// </summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Fact]
-    public async Task FindByProviderUserIdAsync_TrimmedLookupValues_ReturnsLinkedAccount()
+    public async Task FindByProviderUserIdAsync_WhitespaceVariant_ReturnsNull()
     {
         await using SqliteConnection connection = await CreateOpenConnectionAsync();
 
@@ -139,8 +139,7 @@ public sealed class ExternalLoginAccountResolverTests
             " microsoft-user-123 ",
             TestContext.Current.CancellationToken);
 
-        Assert.NotNull(result);
-        Assert.Equal(account.Id, result.Id);
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -260,6 +259,55 @@ public sealed class ExternalLoginAccountResolverTests
 
         await Assert.ThrowsAnyAsync<DbUpdateException>(
             async () => await context.SaveChangesAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// Verifies that identities which differ only by ordinal casing remain distinct persisted links.
+    /// </summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Fact]
+    public async Task ExternalLoginAccounts_OrdinalCaseVariants_ArePersistedSeparately()
+    {
+        await using SqliteConnection connection = await CreateOpenConnectionAsync();
+
+        await using ApplicationDbContext context = CreateContext(connection);
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+
+        await context.ExternalLoginAccounts.AddRangeAsync(
+            [
+                new ExternalLoginAccount
+                {
+                    LocalUserId = Guid.NewGuid(),
+                    ProviderName = "GitHub",
+                    ProviderUserId = "CaseSensitiveUser",
+                    CreatedOnUtc = DateTime.UtcNow
+                },
+                new ExternalLoginAccount
+                {
+                    LocalUserId = Guid.NewGuid(),
+                    ProviderName = "github",
+                    ProviderUserId = "casesensitiveuser",
+                    CreatedOnUtc = DateTime.UtcNow
+                }
+            ],
+            TestContext.Current.CancellationToken);
+
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        EfCoreExternalLoginAccountResolver resolver = new(context);
+
+        ExternalLoginAccount? first = await resolver.FindByProviderUserIdAsync(
+            "GitHub",
+            "CaseSensitiveUser",
+            TestContext.Current.CancellationToken);
+        ExternalLoginAccount? second = await resolver.FindByProviderUserIdAsync(
+            "github",
+            "casesensitiveuser",
+            TestContext.Current.CancellationToken);
+
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        Assert.NotEqual(first.Id, second.Id);
     }
 
     /// <summary>

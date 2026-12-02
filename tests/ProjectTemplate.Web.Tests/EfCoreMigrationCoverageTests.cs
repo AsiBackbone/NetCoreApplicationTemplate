@@ -23,16 +23,18 @@ public sealed class EfCoreMigrationCoverageTests
         { nameof(AddDataEntityConcurrencyStamp), 2, 2 },
         { nameof(AddExternalLoginAccountNormalizedLookupColumns), 5, 5 },
         { nameof(StandardizeTimestampPersistence), 0, 0 },
-        { nameof(AddAuditAccountabilityContext), 16, 16 }
+        { nameof(AddAuditAccountabilityContext), 16, 16 },
+        { nameof(_20261202224228_EnforceOrdinalExternalLoginIdentity), 6, 4 }
     };
 
-    public static TheoryData<string, bool, bool, int?> MigrationModelCases => new()
+    public static TheoryData<string, bool, bool, bool, int?> MigrationModelCases => new()
     {
-        { nameof(InitialCreate), false, false, null },
-        { nameof(AddDataEntityConcurrencyStamp), true, false, null },
-        { nameof(AddExternalLoginAccountNormalizedLookupColumns), true, true, null },
-        { nameof(StandardizeTimestampPersistence), true, true, 3 },
-        { nameof(AddAuditAccountabilityContext), true, true, 3 }
+        { nameof(InitialCreate), false, false, false, null },
+        { nameof(AddDataEntityConcurrencyStamp), true, false, false, null },
+        { nameof(AddExternalLoginAccountNormalizedLookupColumns), true, true, false, null },
+        { nameof(StandardizeTimestampPersistence), true, true, false, 3 },
+        { nameof(AddAuditAccountabilityContext), true, true, false, 3 },
+        { nameof(_20261202224228_EnforceOrdinalExternalLoginIdentity), true, true, true, 3 }
     };
 
     [Theory]
@@ -63,6 +65,7 @@ public sealed class EfCoreMigrationCoverageTests
         string migrationName,
         bool expectsConcurrencyStamp,
         bool expectsNormalizedLookupColumns,
+        bool expectsOrdinalIdentityKey,
         int? expectedTimestampPrecision)
     {
         Migration migration = CreateMigration(migrationName);
@@ -90,6 +93,10 @@ public sealed class EfCoreMigrationCoverageTests
         Assert.Equal(
             expectsNormalizedLookupColumns,
             externalLoginAccount.FindProperty("NormalizedProviderName") is not null);
+
+        Assert.Equal(
+            expectsOrdinalIdentityKey,
+            externalLoginAccount.FindProperty("ProviderIdentityKey") is not null);
 
         IProperty? createdOnUtc = externalLoginAccount.FindProperty("CreatedOnUtc");
         IProperty? modifiedOnUtc = auditRecord.FindProperty("ModifiedOnUtc");
@@ -167,20 +174,21 @@ public sealed class EfCoreMigrationCoverageTests
         Assert.NotNull(externalLoginAccount!.FindProperty("ConcurrencyStamp"));
         Assert.NotNull(externalLoginAccount.FindProperty("NormalizedEmail"));
         Assert.NotNull(externalLoginAccount.FindProperty("NormalizedProviderName"));
+        Assert.NotNull(externalLoginAccount.FindProperty("ProviderIdentityKey"));
 
         Assert.Equal(3, auditRecord.FindProperty("ModifiedOnUtc")!.GetPrecision());
         Assert.Equal(3, externalLoginAccount.FindProperty("CreatedOnUtc")!.GetPrecision());
         Assert.Equal(3, externalLoginAccount.FindProperty("UpdatedOnUtc")!.GetPrecision());
         Assert.Equal(3, externalLoginAccount.FindProperty("LastLoginOnUtc")!.GetPrecision());
 
-        IIndex? normalizedProviderIndex = externalLoginAccount
+        IIndex? ordinalIdentityIndex = externalLoginAccount
             .GetIndexes()
             .SingleOrDefault(index =>
                 index.Properties.Select(property => property.Name)
-                    .SequenceEqual(["NormalizedProviderName", "ProviderUserId"]));
+                    .SequenceEqual(["ProviderIdentityKey"]));
 
-        Assert.NotNull(normalizedProviderIndex);
-        Assert.True(normalizedProviderIndex!.IsUnique);
+        Assert.NotNull(ordinalIdentityIndex);
+        Assert.True(ordinalIdentityIndex!.IsUnique);
     }
 
     private static void InvokeMigrationMethod(
@@ -206,6 +214,8 @@ public sealed class EfCoreMigrationCoverageTests
             nameof(AddExternalLoginAccountNormalizedLookupColumns) => new AddExternalLoginAccountNormalizedLookupColumns(),
             nameof(StandardizeTimestampPersistence) => new StandardizeTimestampPersistence(),
             nameof(AddAuditAccountabilityContext) => new AddAuditAccountabilityContext(),
+            nameof(_20261202224228_EnforceOrdinalExternalLoginIdentity) =>
+                new _20261202224228_EnforceOrdinalExternalLoginIdentity(),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(migrationName),
                 migrationName,

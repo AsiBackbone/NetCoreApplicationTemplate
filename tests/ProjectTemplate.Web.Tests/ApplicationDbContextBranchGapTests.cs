@@ -43,9 +43,9 @@ public sealed class ApplicationDbContextBranchGapTests
         Assert.Equal(1, result);
         Assert.False(string.IsNullOrWhiteSpace(account.ConcurrencyStamp));
         Assert.Equal(32, account.ConcurrencyStamp.Length);
-        Assert.Equal("Git&Hub", account.ProviderName);
+        Assert.Equal(" Git&amp;Hub ", account.ProviderName);
         Assert.Equal("GIT&HUB", account.NormalizedProviderName);
-        Assert.Equal("external-user'sync", account.ProviderUserId);
+        Assert.Equal(" external-user&amp;#39;sync ", account.ProviderUserId);
         Assert.Equal("Sync & User", account.DisplayName);
         Assert.Equal("Sync.User@Example.com", account.Email);
         Assert.Equal("SYNC.USER@EXAMPLE.COM", account.NormalizedEmail);

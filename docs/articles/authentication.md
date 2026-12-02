@@ -249,6 +249,14 @@ The application provides minimal account and external authentication endpoints:
 
 Return URLs are validated as local URLs before redirecting to avoid open redirect vulnerabilities. Unknown provider schemes are rejected safely. Provider secrets, tokens, cookies, and sensitive query-string values should not be logged.
 
+Authentication scheme selection and persisted external identity resolution are
+separate contracts. The challenge endpoint resolves the registered scheme and
+applies its selectable-scheme allowlist. Once a provider has authenticated a
+subject, the persisted provider name and provider user ID pair uses exact ordinal
+equality: casing, whitespace, and Unicode normalization differences identify a
+different link. Database text collation and the administrative
+`NormalizedProviderName` field do not participate in identity resolution.
+
 ## Current External Provider Implementation
 
 NCAT currently uses provider-specific ASP.NET Core authentication handlers for Microsoft, Google, and GitHub, plus dedicated OpenID Connect and SAML2 integrations. They register only when enabled and pass the startup-validation boundary above. Replacing them with a different client architecture would be an NCAT implementation change and is outside this current-behavior contract.

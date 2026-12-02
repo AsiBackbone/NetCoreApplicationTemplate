@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Options;
 using ProjectTemplate.Infrastructure.Data.Auditing;
 using ProjectTemplate.Infrastructure.Data.Entities;
+using ProjectTemplate.Infrastructure.Data.ExternalLogins;
 using ProjectTemplate.Infrastructure.Data.Options;
 
 namespace ProjectTemplate.Infrastructure.Data;
@@ -67,7 +68,7 @@ public sealed class ApplicationSaveChangesPipeline :
         }
 
         ApplyPersistedStringCanonicalization(entries);
-        ApplyLookupStringNormalization(entries);
+        ApplyLookupStringNormalization(dbContext, entries);
         ApplyTimestampNormalization(entries);
         ApplyConcurrencyStamps(entries);
 
@@ -95,7 +96,7 @@ public sealed class ApplicationSaveChangesPipeline :
         }
 
         ApplyPersistedStringCanonicalization(entries);
-        ApplyLookupStringNormalization(entries);
+        ApplyLookupStringNormalization(dbContext, entries);
         ApplyTimestampNormalization(entries);
         ApplyConcurrencyStamps(entries);
 
@@ -183,6 +184,7 @@ public sealed class ApplicationSaveChangesPipeline :
                 if (property.Metadata.ClrType != typeof(string) ||
                     property.Metadata.IsPrimaryKey() ||
                     property.Metadata.IsConcurrencyToken ||
+                    IsExternalLoginIdentityProperty(entry, property) ||
                     (entry.State == EntityState.Modified && !property.IsModified) ||
                     property.CurrentValue is not string currentValue)
                 {
@@ -198,7 +200,9 @@ public sealed class ApplicationSaveChangesPipeline :
         }
     }
 
-    private static void ApplyLookupStringNormalization(IEnumerable<EntityEntry> entries)
+    private static void ApplyLookupStringNormalization(
+        ApplicationDbContext dbContext,
+        IEnumerable<EntityEntry> entries)
     {
         foreach (EntityEntry entry in entries)
         {
@@ -208,12 +212,14 @@ public sealed class ApplicationSaveChangesPipeline :
                 continue;
             }
 
-            SetPropertyCurrentValue(entry, nameof(ExternalLoginAccount.ProviderName),
-                PersistenceStringComparisonNormalizer.NormalizeRequiredDisplayValue(account.ProviderName));
             SetPropertyCurrentValue(entry, nameof(ExternalLoginAccount.NormalizedProviderName),
-                PersistenceStringComparisonNormalizer.NormalizeRequiredLookupValue(account.ProviderName));
-            SetPropertyCurrentValue(entry, nameof(ExternalLoginAccount.ProviderUserId),
-                PersistenceStringComparisonNormalizer.NormalizeRequiredDisplayValue(account.ProviderUserId));
+                PersistenceStringComparisonNormalizer.NormalizeRequiredLookupValue(
+                    PersistenceStringCanonicalizer.Canonicalize(account.ProviderName)));
+            SetPropertyCurrentValue(entry, ExternalLoginIdentityKey.PropertyName,
+                ExternalLoginIdentityKey.Create(
+                    dbContext.Database.ProviderName,
+                    account.ProviderName,
+                    account.ProviderUserId));
             SetPropertyCurrentValue(entry, nameof(ExternalLoginAccount.DisplayName),
                 PersistenceStringComparisonNormalizer.NormalizeOptionalDisplayValue(account.DisplayName));
             SetPropertyCurrentValue(entry, nameof(ExternalLoginAccount.Email),
@@ -221,6 +227,13 @@ public sealed class ApplicationSaveChangesPipeline :
             SetPropertyCurrentValue(entry, nameof(ExternalLoginAccount.NormalizedEmail),
                 PersistenceStringComparisonNormalizer.NormalizeOptionalLookupValue(account.Email));
         }
+    }
+
+    private static bool IsExternalLoginIdentityProperty(EntityEntry entry, PropertyEntry property)
+    {
+        return entry.Entity is ExternalLoginAccount &&
+            property.Metadata.Name is nameof(ExternalLoginAccount.ProviderName)
+                or nameof(ExternalLoginAccount.ProviderUserId);
     }
 
     private static void ApplyTimestampNormalization(IEnumerable<EntityEntry> entries)

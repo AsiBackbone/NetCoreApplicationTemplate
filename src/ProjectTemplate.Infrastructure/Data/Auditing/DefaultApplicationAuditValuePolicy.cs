@@ -1,9 +1,10 @@
 using ProjectTemplate.Infrastructure.Data.Entities;
+using ProjectTemplate.Infrastructure.Data.ExternalLogins;
 
 namespace ProjectTemplate.Infrastructure.Data.Auditing;
 
 /// <summary>
-/// Includes audited values unchanged except for the personal fields the template ships, which are masked.
+/// Includes audited values unchanged except for personal fields, which are masked, and internal derived keys, which are omitted.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -14,7 +15,8 @@ namespace ProjectTemplate.Infrastructure.Data.Auditing;
 /// trail keeps its accountability value without carrying the value itself.
 /// </para>
 /// <para>
-/// Every other property is included unchanged. Applications that add entities carrying personal data should replace
+/// The internal external-login identity key is omitted because it is derived from already audited identity fields and
+/// adds no accountability value. Every other property is included unchanged. Applications that add entities carrying personal data should replace
 /// this policy rather than extend it, since the fields worth protecting depend on the application's own model. See
 /// the audit accountability documentation for the replacement seam.
 /// </para>
@@ -29,9 +31,12 @@ public sealed class DefaultApplicationAuditValuePolicy : IApplicationAuditValueP
         ArgumentNullException.ThrowIfNull(entityType);
         ArgumentException.ThrowIfNullOrWhiteSpace(propertyName);
 
-        return IsMaskedExternalLoginAccountProperty(entityType, propertyName)
-            ? ApplicationAuditValueDecision.Mask
-            : ApplicationAuditValueDecision.Include;
+        return entityType == typeof(ExternalLoginAccount) &&
+            propertyName == ExternalLoginIdentityKey.PropertyName
+            ? new(ApplicationAuditValueDisposition.Omit)
+            : IsMaskedExternalLoginAccountProperty(entityType, propertyName)
+                ? ApplicationAuditValueDecision.Mask
+                : ApplicationAuditValueDecision.Include;
     }
 
     private static bool IsMaskedExternalLoginAccountProperty(Type entityType, string propertyName)

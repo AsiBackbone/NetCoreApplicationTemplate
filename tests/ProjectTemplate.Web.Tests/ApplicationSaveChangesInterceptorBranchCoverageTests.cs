@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using ProjectTemplate.Infrastructure.Data;
 using ProjectTemplate.Infrastructure.Data.Entities;
+using ProjectTemplate.Infrastructure.Data.ExternalLogins;
 
 namespace ProjectTemplate.Web.Tests;
 
@@ -85,7 +86,7 @@ public sealed class ApplicationSaveChangesInterceptorBranchCoverageTests
 
         _ = context.Database.EnsureCreated();
 
-        context.ExternalLoginAccounts.Add(CreatePersistableAccount("after-save-sync-user"));
+        AddPersistableAccount(context, "after-save-sync-user");
 
         int result = context.SaveChanges();
 
@@ -109,9 +110,7 @@ public sealed class ApplicationSaveChangesInterceptorBranchCoverageTests
 
         _ = await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
-        await context.ExternalLoginAccounts.AddAsync(
-            CreatePersistableAccount("after-save-async-user"),
-            TestContext.Current.CancellationToken);
+        AddPersistableAccount(context, "after-save-async-user");
 
         int result = await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
@@ -160,6 +159,20 @@ public sealed class ApplicationSaveChangesInterceptorBranchCoverageTests
             NormalizedEmail = "INTERCEPTOR.BRANCH@EXAMPLE.COM",
             CreatedOnUtc = new DateTime(2026, 6, 29, 12, 0, 0, DateTimeKind.Utc)
         };
+    }
+
+    private static void AddPersistableAccount(
+        ApplicationDbContext context,
+        string providerUserId)
+    {
+        ExternalLoginAccount account = CreatePersistableAccount(providerUserId);
+        context.ExternalLoginAccounts.Add(account);
+        context.Entry(account)
+            .Property<byte[]>(ExternalLoginIdentityKey.PropertyName)
+            .CurrentValue = ExternalLoginIdentityKey.Create(
+                context.Database.ProviderName,
+                account.ProviderName,
+                account.ProviderUserId);
     }
 
     private sealed class BranchTrackingSaveChangesPipeline(

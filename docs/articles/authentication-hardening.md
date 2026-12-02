@@ -37,11 +37,19 @@ form-post, and SAML response validation with the actual configured handlers.
 A callback is not exempt from protocol security because it originates cross-site.
 Do not infer successful callback validation from registration-only tests.
 
-The existing external login resolver normalizes provider names case-insensitively
-and trims/Unicode-normalizes provider user IDs. This is not raw ordinal pair
-equality. Database collation can also affect persisted comparisons. Reconcile the
-identity contract and existing stored records before changing normalization or
-unique indexes; do not conflate authentication scheme lookup with identity keys.
+Persisted external identities use exact ordinal equality for the provider name
+and provider user ID pair. Casing, whitespace, and Unicode normalization forms
+are identity-significant and are preserved. A provider-neutral binary identity
+key enforces the same contract on SQLite and SQL Server without inheriting the
+database's text collation. The migration derives that key from each record's
+existing persisted pair, which remains authoritative; it does not guess at
+pre-persistence input that earlier versions normalized.
+
+Authentication scheme lookup remains a separate operation governed by the
+registered handler names and the selectable-scheme allowlist. Never reuse or
+infer that lookup behavior when comparing persisted external identities.
+`NormalizedProviderName` remains available only for administrative lookup and
+is not an authentication or uniqueness key.
 
 References: [ASP.NET Core antiforgery](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-11.0),
 [OIDC authentication freshness](https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/openid-connect-max-age-validates-auth-time).
