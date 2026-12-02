@@ -167,6 +167,32 @@ validated. ReferenceApplication should review its dependency baseline and
 contract exposure during its next NCAT refresh; no downstream changes are
 part of this issue.
 
+### Security and deployment assurance
+
+Non-development exposure is an explicit opt-in and requires the existing
+administrator authorization policy even when fallback authorization is disabled.
+Authentication-disabled deployments cannot opt into non-development exposure.
+Development uses the normal application authorization posture. Document access
+is distinct from authorization of the described operations.
+
+The native documents deliberately omit request-derived server addresses, even
+behind a trusted reverse proxy. Paths are relative to the application base;
+consumers must supply a trusted deployment base URL, including any hosting
+prefix. Configure `AllowedHosts`, trusted proxy addresses/networks, and allowed
+forwarded hosts for the actual deployment. Enable `XForwardedPrefix` only when
+an explicitly trusted proxy supplies the application prefix. Do not use client
+headers as a source of deployment configuration. The sample deprecated API's
+successor Link includes the effective `PathBase` without using the request host.
+
+Regression tests exercise default environment exposure, disabled-authentication
+startup rejection, administrator versus ordinary/anonymous document access,
+security headers, trusted/untrusted forwarding, and a prefixed successor link.
+They use synthetic proxy addresses and credentials, not live services.
+No interactive documentation, middleware reordering or authorization bypass is
+introduced. Existing global rate limiting, HTTPS and antiforgery protections
+remain applicable according to their existing configuration; OpenAPI documents
+do not grant permission to invoke API operations.
+
 ### Reviewed application-information contract
 
 The two documents distinguish the URL-segment and header-negotiated forms

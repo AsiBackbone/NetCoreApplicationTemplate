@@ -57,7 +57,9 @@ public sealed class ApplicationInformationController(
     private void AppendDeprecationHeaders()
     {
         Response.Headers[_deprecationHeaderName] = "true";
-        Response.Headers.Link = "</api/v1/application-information>; rel=\"successor-version\"";
+        // Preserve a trusted hosting/proxy PathBase without advertising a request-derived host.
+        string successorPath = Request.PathBase.Add("/api/v1/application-information").ToUriComponent();
+        Response.Headers.Link = $"<{successorPath}>; rel=\"successor-version\"";
 
         // Sunset is advertised only when the application has configured a real removal date. A template cannot
         // supply one: a shipped date is arbitrary until it passes, and misleading afterwards.

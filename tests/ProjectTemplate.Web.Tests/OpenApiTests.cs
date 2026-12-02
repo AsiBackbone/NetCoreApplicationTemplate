@@ -4,9 +4,12 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using ProjectTemplate.Web.Authentication.Options;
+using ProjectTemplate.Web.Options;
 using ProjectTemplate.Web.Tests.Extensions;
 using ProjectTemplate.Web.Tests.Infrastructure;
 
@@ -185,5 +188,176 @@ public sealed class OpenApiTests
         using HttpResponseMessage response = await client.GetAsync(
             "/openapi/v1.json", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Testing")]
+    [InlineData("Staging")]
+    [InlineData("Production")]
+    public async Task NonDevelopmentDefault_DoesNotExposeDocuments(string environment)
+    {
+        using var baseline = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess(
+            new Dictionary<string, string?> { ["ProjectTemplate:Authentication:Enabled"] = "false" });
+        using WebApplicationFactory<Program> factory = baseline.WithWebHostBuilder(builder => builder.UseEnvironment(environment));
+        using HttpClient client = factory.CreateHttpsClient();
+        using HttpResponseMessage response = await client.GetAsync(
+            "/openapi/v1.json", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DevelopmentDefault_AllowsDocumentsWithAuthenticationDisabled()
+    {
+        using var baseline = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess(
+            new Dictionary<string, string?> { ["ProjectTemplate:Authentication:Enabled"] = "false" });
+        using WebApplicationFactory<Program> factory = baseline.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using HttpClient client = factory.CreateHttpsClient();
+        using HttpResponseMessage response = await client.GetAsync(
+            "/openapi/v1.json", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.StartsWith("3.1.", document.RootElement.GetProperty("openapi").GetString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Staging")]
+    [InlineData("Production")]
+    public void NonDevelopmentExposure_RejectsDisabledAuthentication(string environment)
+    {
+        using var baseline = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess(
+            new Dictionary<string, string?>
+            {
+                ["ProjectTemplate:OpenApi:Enabled"] = "true",
+                ["ProjectTemplate:Authentication:Enabled"] = "false"
+            });
+        using WebApplicationFactory<Program> factory = baseline.WithWebHostBuilder(builder => builder.UseEnvironment(environment));
+        Exception? exception = Record.Exception(() =>
+        {
+            _ = factory.Services.GetRequiredService<IOptions<ApplicationOpenApiOptions>>().Value;
+        });
+        Assert.NotNull(exception);
+        OptionsValidationException validation = Assert.IsType<OptionsValidationException>(exception.GetBaseException());
+        Assert.Contains("OpenAPI exposure outside Development requires enabled application authentication.", validation.Failures);
+    }
+
+    [Theory]
+    [InlineData("v1", "anonymous")]
+    [InlineData("v1", "member")]
+    [InlineData("v1", "administrator")]
+    [InlineData("v0.9", "anonymous")]
+    [InlineData("v0.9", "member")]
+    [InlineData("v0.9", "administrator")]
+    public async Task ProductionDocument_EnforcesAdministratorPolicy(string documentName, string caller)
+    {
+        using var baseline = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess(
+            new Dictionary<string, string?>
+            {
+                ["ProjectTemplate:OpenApi:Enabled"] = "true",
+                ["ProjectTemplate:Authentication:Enabled"] = "true",
+                ["ProjectTemplate:Authentication:Cookie:Enabled"] = "true"
+            });
+        using WebApplicationFactory<Program> factory = baseline.WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using HttpClient client = factory.CreateHttpsClient();
+        using HttpRequestMessage request = new(HttpMethod.Get, $"/openapi/{documentName}.json");
+        if (caller != "anonymous")
+        {
+            CookieAuthenticationOptions cookie = factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+            ApplicationAuthorizationOptions authorization = factory.Services
+                .GetRequiredService<IOptions<ApplicationAuthorizationOptions>>().Value;
+            string role = caller == "administrator" ? authorization.AdministratorRoles[0] : "openapi-contract-nonadministrator";
+            var identity = new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, "openapi-security-test"), new Claim(authorization.RoleClaimType, role)],
+                CookieAuthenticationDefaults.AuthenticationScheme);
+            var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), CookieAuthenticationDefaults.AuthenticationScheme);
+            request.Headers.Add("Cookie", $"{cookie.Cookie.Name}={cookie.TicketDataFormat.Protect(ticket)}");
+        }
+
+        using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        string body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        if (caller == "administrator")
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var document = JsonDocument.Parse(body);
+            Assert.StartsWith("3.1.", document.RootElement.GetProperty("openapi").GetString(), StringComparison.Ordinal);
+            Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+            Assert.True(response.Headers.Contains("Content-Security-Policy"));
+        }
+        else
+        {
+            if (caller == "anonymous")
+            {
+                Assert.Contains(response.StatusCode, new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Redirect });
+            }
+            else
+            {
+                Assert.Contains(response.StatusCode, new[] { HttpStatusCode.Forbidden, HttpStatusCode.Redirect });
+            }
+            Assert.DoesNotContain("\"openapi\"", body, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ForwardedRequest_DoesNotAdvertiseRequestDerivedServers(bool trusted)
+    {
+        const string secret = "phase3-secret-not-for-export";
+        using var baseline = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess(
+            new Dictionary<string, string?>
+            {
+                ["ProjectTemplate:OpenApi:Enabled"] = "true",
+                ["ProjectTemplate:Authentication:Enabled"] = "false",
+                ["ProjectTemplate:Authentication:Providers:GitHub:ClientSecret"] = secret,
+                ["ProjectTemplate:ForwardedHeaders:ClearKnownNetworksAndProxies"] = "true",
+                ["ProjectTemplate:ForwardedHeaders:KnownProxies:0"] = "203.0.113.10",
+                ["ProjectTemplate:ForwardedHeaders:Headers:0"] = "XForwardedFor",
+                ["ProjectTemplate:ForwardedHeaders:Headers:1"] = "XForwardedProto",
+                ["ProjectTemplate:ForwardedHeaders:Headers:2"] = "XForwardedHost",
+                ["ProjectTemplate:ForwardedHeaders:Headers:3"] = "XForwardedPrefix",
+                ["ProjectTemplate:ForwardedHeaders:AllowedHosts:0"] = "public.example.test"
+            });
+        using WebApplicationFactory<Program> factory = baseline.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        HttpContext result = await factory.Server.SendAsync(context =>
+        {
+            context.Connection.RemoteIpAddress = IPAddress.Parse(trusted ? "203.0.113.10" : "203.0.113.99");
+            context.Request.Method = HttpMethods.Get;
+            context.Request.Scheme = trusted ? "http" : "https";
+            context.Request.Host = new("origin.example.test");
+            context.Request.Path = "/openapi/v0.9.json";
+            context.Request.Headers["X-Forwarded-For"] = "198.51.100.20";
+            context.Request.Headers["X-Forwarded-Proto"] = trusted ? "https" : "http";
+            context.Request.Headers["X-Forwarded-Host"] = "public.example.test";
+            context.Request.Headers["X-Forwarded-Prefix"] = "/gateway";
+        }, TestContext.Current.CancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, result.Response.StatusCode);
+        Assert.Equal("https", result.Request.Scheme);
+        Assert.Equal(trusted ? "public.example.test" : "origin.example.test", result.Request.Host.Value);
+        Assert.Equal(trusted ? "/gateway" : string.Empty, result.Request.PathBase.Value ?? string.Empty);
+        using Stream body = result.Response.Body;
+        using JsonDocument document = await JsonDocument.ParseAsync(body, cancellationToken: TestContext.Current.CancellationToken);
+        JsonElement root = document.RootElement;
+        Assert.False(root.TryGetProperty("servers", out JsonElement servers) && servers.GetArrayLength() > 0);
+        Assert.True(root.GetProperty("paths").TryGetProperty("/api/v0.9/application-information", out _));
+        Assert.DoesNotContain("public.example.test", root.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("origin.example.test", root.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, root.GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DeprecatedApi_WithPathBase_AdvertisesPrefixedSuccessor()
+    {
+        using var factory = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess();
+        HttpContext result = await factory.Server.SendAsync(context =>
+        {
+            context.Request.Method = HttpMethods.Get;
+            context.Request.Scheme = "https";
+            context.Request.Host = new("localhost");
+            context.Request.PathBase = "/gateway";
+            context.Request.Path = "/api/v0.9/application-information";
+        }, TestContext.Current.CancellationToken);
+        using Stream body = result.Response.Body;
+        Assert.Equal(StatusCodes.Status200OK, result.Response.StatusCode);
+        Assert.Equal("</gateway/api/v1/application-information>; rel=\"successor-version\"", result.Response.Headers.Link.ToString());
     }
 }
