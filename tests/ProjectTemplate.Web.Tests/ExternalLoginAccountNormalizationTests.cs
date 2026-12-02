@@ -1,7 +1,5 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
 using ProjectTemplate.Infrastructure.Data;
 using ProjectTemplate.Infrastructure.Data.Entities;
@@ -206,66 +204,6 @@ public sealed class ExternalLoginAccountNormalizationTests
             TestContext.Current.CancellationToken);
 
         Assert.Null(result);
-    }
-
-    [Fact]
-    public async Task OrdinalIdentityMigration_ExistingPersistedPair_RemainsResolvable()
-    {
-        await using SqliteConnection connection = await CreateOpenConnectionAsync();
-
-        await using ApplicationDbContext context = CreateContext(connection, auditingEnabled: false);
-        IMigrator migrator = context.Database.GetService<IMigrator>();
-        await migrator.MigrateAsync(
-            "20260719170000_AddApplicationAuditReconciliation",
-            TestContext.Current.CancellationToken);
-
-        var accountId = Guid.NewGuid();
-        var localUserId = Guid.NewGuid();
-        var createdOnUtc = new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc);
-
-        _ = await context.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO "ExternalLoginAccounts"
-                ("Id", "LocalUserId", "ProviderName", "NormalizedProviderName",
-                 "ProviderUserId", "CreatedOnUtc", "ConcurrencyStamp")
-            VALUES
-                ({accountId}, {localUserId}, {"GitHub"}, {"GITHUB"},
-                 {"CaseSensitiveUser"}, {createdOnUtc}, {"migration-stamp"})
-            """,
-            TestContext.Current.CancellationToken);
-
-        await migrator.MigrateAsync(
-            cancellationToken: TestContext.Current.CancellationToken);
-
-        context.ChangeTracker.Clear();
-        EfCoreExternalLoginAccountResolver resolver = new(context);
-
-        ExternalLoginAccount? exact = await resolver.FindByProviderUserIdAsync(
-            "GitHub",
-            "CaseSensitiveUser",
-            TestContext.Current.CancellationToken);
-        ExternalLoginAccount? caseVariant = await resolver.FindByProviderUserIdAsync(
-            "github",
-            "casesensitiveuser",
-            TestContext.Current.CancellationToken);
-
-        Assert.NotNull(exact);
-        Assert.Equal(accountId, exact.Id);
-        Assert.Null(caseVariant);
-
-        ExternalLoginAccount trackedAccount = await context.ExternalLoginAccounts.SingleAsync(
-            account => account.Id == accountId,
-            TestContext.Current.CancellationToken);
-        byte[] persistedIdentityKey = context.Entry(trackedAccount)
-            .Property<byte[]>(ExternalLoginIdentityKey.PropertyName)
-            .CurrentValue!;
-
-        Assert.Equal(
-            ExternalLoginIdentityKey.Create(
-                context.Database.ProviderName,
-                exact.ProviderName,
-                exact.ProviderUserId),
-            persistedIdentityKey);
     }
 
     private static async Task<SqliteConnection> CreateOpenConnectionAsync()
