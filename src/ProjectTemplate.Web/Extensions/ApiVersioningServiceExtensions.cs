@@ -39,20 +39,24 @@ public static class ApiVersioningServiceExtensions
                 "ProjectTemplate:ApiVersioning:HeaderName is required when header versioning is enabled.")
             .ValidateOnStart();
 
-        IApiVersionReader[] readers = CreateApiVersionReaders(apiVersioningOptions);
-
         services
             .AddApiVersioning(options =>
             {
+                // Resolve the effective configuration when versioning options are created, not when
+                // services are registered. The host can add configuration sources after registration.
+                ApplicationApiVersioningOptions effectiveOptions = new();
+                configuration.GetSection(ApplicationApiVersioningOptions.SectionName).Bind(effectiveOptions);
+                ValidateApiVersioningOptions(effectiveOptions);
+
                 options.DefaultApiVersion = new ApiVersion(
-                    apiVersioningOptions.DefaultMajorVersion,
-                    apiVersioningOptions.DefaultMinorVersion);
+                    effectiveOptions.DefaultMajorVersion,
+                    effectiveOptions.DefaultMinorVersion);
 
                 options.AssumeDefaultVersionWhenUnspecified =
-                    apiVersioningOptions.AssumeDefaultVersionWhenUnspecified;
+                    effectiveOptions.AssumeDefaultVersionWhenUnspecified;
 
-                options.ReportApiVersions = apiVersioningOptions.ReportApiVersions;
-                options.ApiVersionReader = ApiVersionReader.Combine(readers);
+                options.ReportApiVersions = effectiveOptions.ReportApiVersions;
+                options.ApiVersionReader = ApiVersionReader.Combine(CreateApiVersionReaders(effectiveOptions));
             })
             .AddMvc()
             .AddApiExplorer(options =>

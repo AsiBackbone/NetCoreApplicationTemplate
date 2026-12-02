@@ -167,6 +167,52 @@ validated. ReferenceApplication should review its dependency baseline and
 contract exposure during its next NCAT refresh; no downstream changes are
 part of this issue.
 
+### Reviewed application-information contract
+
+The two documents distinguish the URL-segment and header-negotiated forms
+with stable, version-specific operation identifiers. The version header uses
+the configured name and is required on the header route unless omission selects
+this document's configured default version. On the URL route the header is
+optional and, when supplied, must agree with the URL version.
+
+Successful responses describe version-reporting headers when enabled,
+deprecation and successor links for deprecated versions, and Sunset only when
+a removal date is configured. The cookie-authenticated baseline advertises the
+actual session cookie name rather than bearer authentication. When the sample
+endpoint is anonymous, no cookie requirement is advertised. The metadata is
+not an authorization grant. New controllers require their own contract and
+security metadata review; these sample-specific additions are not a general
+policy-to-OpenAPI translator.
+
+### Independent specification validation
+
+To export the actual runtime documents from the integration tests without
+mapping a production endpoint, run the following from the repository root
+in PowerShell. Use a fresh output directory for each validation run:
+
+```powershell
+$env:NCAT_OPENAPI_CONTRACT_EXPORT = Join-Path (Get-Location) 'artifacts/openapi-contracts'
+dotnet test --solution NetCoreApplicationTemplate.slnx --configuration Release --no-build --no-restore
+Remove-Item Env:NCAT_OPENAPI_CONTRACT_EXPORT
+```
+
+The tests export four documents (anonymous and cookie postures, each for v1
+and v0.9). In an isolated Python environment install a reviewed version of
+[openapi-spec-validator](https://pypi.org/project/openapi-spec-validator/) and
+validate each exported document:
+
+```powershell
+Get-ChildItem artifacts/openapi-contracts/*.json | ForEach-Object {
+    python -m openapi_spec_validator $_.FullName
+    if ($LASTEXITCODE -ne 0) { throw "OpenAPI validation failed: $($_.Name)" }
+}
+```
+
+Record the validator version and results. This is a separate maintainer
+validation step, not a new consumer dependency or an automated CI gate yet.
+Specification validation complements, but does not replace, runtime contract
+tests. No parser or gateway interoperability is asserted without evidence.
+
 ## Production Guidance
 
 For production APIs:

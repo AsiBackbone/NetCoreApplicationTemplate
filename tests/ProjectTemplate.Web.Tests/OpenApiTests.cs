@@ -1,7 +1,12 @@
 using System.Net;
+using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using ProjectTemplate.Web.Tests.Extensions;
 using ProjectTemplate.Web.Tests.Infrastructure;
 
@@ -32,6 +37,124 @@ public sealed class OpenApiTests
         Assert.True(operation.GetProperty("responses").TryGetProperty("200", out _));
         Assert.True(paths.TryGetProperty("/api/application-information", out _));
         Assert.False(paths.TryGetProperty("/health", out _));
+        Assert.False(paths.TryGetProperty(deprecated ? "/api/v1/application-information" : "/api/v0.9/application-information", out _));
+        JsonElement headerOperation = paths.GetProperty("/api/application-information").GetProperty("get");
+        Assert.NotEqual(operation.GetProperty("operationId").GetString(), headerOperation.GetProperty("operationId").GetString());
+        AssertVersionHeader(operation, "X-API-Version", version, false);
+        AssertVersionHeader(headerOperation, "X-API-Version", version, deprecated);
+        JsonElement success = operation.GetProperty("responses").GetProperty("200");
+        JsonElement headers = success.GetProperty("headers");
+        Assert.True(headers.TryGetProperty("api-supported-versions", out _));
+        Assert.True(headers.TryGetProperty("api-deprecated-versions", out _));
+        Assert.Equal(deprecated, headers.TryGetProperty("Deprecation", out _));
+        Assert.Equal(deprecated, headers.TryGetProperty("Link", out _));
+        Assert.False(headers.TryGetProperty("Sunset", out _));
+        Assert.False(operation.TryGetProperty("security", out JsonElement security) && security.GetArrayLength() > 0);
+
+        JsonElement schema = success.GetProperty("content").GetProperty("application/json").GetProperty("schema");
+        if (schema.TryGetProperty("$ref", out JsonElement reference))
+        {
+            string schemaName = reference.GetString()!.Split('/')[^1];
+            schema = root.GetProperty("components").GetProperty("schemas").GetProperty(schemaName);
+        }
+        JsonElement properties = schema.GetProperty("properties");
+        foreach (string property in new[] { "applicationName", "apiVersion", "message" })
+        {
+            Assert.Equal("string", properties.GetProperty(property).GetProperty("type").GetString());
+        }
+
+        await ExportDocumentAsync(documentName, "anonymous", root);
+    }
+
+    [Theory]
+    [InlineData("v1", "1.0", false)]
+    [InlineData("v0.9", "0.9", true)]
+    public async Task Document_ReflectsConfiguredHeaderAndSunset(string documentName, string version, bool deprecated)
+    {
+        using var baseline = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess(
+            new Dictionary<string, string?>
+            {
+                ["ProjectTemplate:OpenApi:Enabled"] = "true",
+                ["ProjectTemplate:ApiVersioning:HeaderName"] = "X-Contract-Version",
+                ["ProjectTemplate:ApiVersioning:AssumeDefaultVersionWhenUnspecified"] = "false",
+                ["ProjectTemplate:ApiVersioning:ReportApiVersions"] = "false",
+                ["ProjectTemplate:ApiVersioning:DeprecatedVersionSunset"] = "2099-06-30T23:59:59+00:00"
+            });
+        using WebApplicationFactory<Program> factory = baseline.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using HttpClient client = factory.CreateHttpsClient();
+        using HttpResponseMessage response = await client.GetAsync(
+            $"/openapi/{documentName}.json", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        JsonElement operation = document.RootElement.GetProperty("paths").GetProperty("/api/application-information").GetProperty("get");
+        AssertVersionHeader(operation, "X-Contract-Version", version, true);
+        JsonElement success = operation.GetProperty("responses").GetProperty("200");
+        bool hasHeaders = success.TryGetProperty("headers", out JsonElement headers);
+        Assert.False(hasHeaders && headers.TryGetProperty("api-supported-versions", out _));
+        Assert.False(hasHeaders && headers.TryGetProperty("api-deprecated-versions", out _));
+        Assert.Equal(deprecated, hasHeaders && headers.TryGetProperty("Sunset", out _));
+
+        using HttpRequestMessage request = new(HttpMethod.Get, "/api/application-information");
+        request.Headers.Add("X-Contract-Version", version);
+        using HttpResponseMessage actual = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, actual.StatusCode);
+        Assert.Equal(deprecated, actual.Headers.Contains("Sunset"));
+        Assert.False(actual.Headers.Contains("api-supported-versions"));
+    }
+
+    [Theory]
+    [InlineData("v1")]
+    [InlineData("v0.9")]
+    public async Task Document_DescribesActualCookieAuthentication(string documentName)
+    {
+        using var baseline = new ApplicationWebApplicationFactory(new Dictionary<string, string?>
+        {
+            ["ProjectTemplate:OpenApi:Enabled"] = "true",
+            ["ProjectTemplate:Authentication:Enabled"] = "true",
+            ["ProjectTemplate:Authentication:Cookie:Enabled"] = "true",
+            ["ProjectTemplate:Authorization:RequireAuthenticatedUserByDefault"] = "true"
+        });
+        using WebApplicationFactory<Program> factory = baseline.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using HttpClient client = factory.CreateHttpsClient();
+        CookieAuthenticationOptions options = factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "openapi-contract-test")], CookieAuthenticationDefaults.AuthenticationScheme);
+        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), CookieAuthenticationDefaults.AuthenticationScheme);
+        using HttpRequestMessage request = new(HttpMethod.Get, $"/openapi/{documentName}.json");
+        request.Headers.Add("Cookie", $"{options.Cookie.Name}={options.TicketDataFormat.Protect(ticket)}");
+        using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        JsonElement root = document.RootElement;
+        JsonElement scheme = root.GetProperty("components").GetProperty("securitySchemes").GetProperty("applicationCookie");
+        Assert.Equal("apiKey", scheme.GetProperty("type").GetString());
+        Assert.Equal("cookie", scheme.GetProperty("in").GetString());
+        Assert.Equal(options.Cookie.Name, scheme.GetProperty("name").GetString());
+        JsonElement operation = root.GetProperty("paths").GetProperty("/api/application-information").GetProperty("get");
+        Assert.Equal(0, operation.GetProperty("security")[0].GetProperty("applicationCookie").GetArrayLength());
+        Assert.True(operation.GetProperty("responses").TryGetProperty("401", out _));
+        await ExportDocumentAsync(documentName, "cookie", root);
+    }
+
+    private static void AssertVersionHeader(JsonElement operation, string name, string version, bool required)
+    {
+        JsonElement parameter = Assert.Single(operation.GetProperty("parameters").EnumerateArray(),
+            item => item.GetProperty("in").GetString() == "header" && item.GetProperty("name").GetString() == name);
+        Assert.Equal(required, parameter.TryGetProperty("required", out JsonElement value) && value.GetBoolean());
+        Assert.Equal(version, parameter.GetProperty("schema").GetProperty("enum")[0].GetString());
+    }
+
+    private static async Task ExportDocumentAsync(string documentName, string posture, JsonElement root)
+    {
+        string? directory = Environment.GetEnvironmentVariable("NCAT_OPENAPI_CONTRACT_EXPORT");
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(Path.Combine(directory, $"{posture}-{documentName}.json"),
+            root.GetRawText(), TestContext.Current.CancellationToken);
     }
 
     [Fact]
