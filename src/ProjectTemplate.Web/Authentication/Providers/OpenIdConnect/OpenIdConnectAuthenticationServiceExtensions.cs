@@ -34,7 +34,15 @@ public static class OpenIdConnectAuthenticationServiceExtensions
             openIdConnectOptions.ClientSecret = options.ClientSecret;
             openIdConnectOptions.CallbackPath = options.CallbackPath;
             openIdConnectOptions.ResponseType = options.ResponseType;
+            openIdConnectOptions.MaxAge = options.MaxAgeSeconds is int maxAgeSeconds
+                ? TimeSpan.FromSeconds(maxAgeSeconds)
+                : null;
             openIdConnectOptions.SaveTokens = options.SaveTokens;
+
+            // Compensate for the missing native freshness check in the validated .NET 11 baseline.
+            openIdConnectOptions.Events.OnRedirectToIdentityProvider = OpenIdConnectAuthenticationFreshness.CaptureAsync;
+            openIdConnectOptions.Events.OnPushAuthorization = OpenIdConnectAuthenticationFreshness.CheckPushAsync;
+            openIdConnectOptions.Events.OnTokenValidated = OpenIdConnectAuthenticationFreshness.ValidateAsync;
 
             openIdConnectOptions.Scope.Clear();
 

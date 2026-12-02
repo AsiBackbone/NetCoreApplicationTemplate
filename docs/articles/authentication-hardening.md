@@ -132,6 +132,18 @@ Do not wire raw external claims directly into application authorization without 
 
 The fallback authorization policy establishes an authenticated-user floor. Named role, permission, claim, and custom policies must still be applied where stronger authorization is required.
 
+## .NET 11 external authentication transaction boundaries
+
+- External challenge selection remains restricted to the exact selectable scheme name and a local return URL. A scheme lookup is not an external account identity comparison.
+- `ProjectTemplate:Authentication:Providers:OpenIdConnect:MaxAgeSeconds` is optional. Omit it to leave `max_age` unspecified; zero requests fresh authentication. Negative values are rejected when the provider is enabled.
+- NCAT temporarily enforces authentication freshness because the validated ASP.NET Core 11.0.0 baseline did not reject invalid authentication times in integration tests. NCAT records the requested age in protected transaction state and checks the validated ID token for exactly one nonnegative integral JSON `auth_time` within the supported Unix timestamp range. Missing, invalid, stale or excessively future-dated values fail authentication. The check respects token-validation clock skew and does not change local session lifetime.
+- Freshness is supported for the authorization-code flow and the ID-token-only flow. Hybrid flows with `max_age` fail closed until both ID tokens can be verified. Preserve the NCAT redirect, pushed-authorization and token-validation event handlers when customizing provider events; do not change `max_age` after protected state is created. Revalidate native enforcement before removing this temporary control.
+- Keep state, nonce, correlation, signature, audience and issuer validation enabled. Do not add a global antiforgery exemption for identity provider callbacks. The registered remote authentication handler owns its protocol callback; normal MVC unsafe actions retain their token requirements.
+- Retain `SaveTokens=false` unless the consumer has an explicit token-storage strategy. Do not use a process-wide freshness compatibility switch to conceal incompatible provider behavior.
+- Test each deployed provider with its actual callback URL, response mode, cookies, proxy configuration and trust material. Offline handler tests do not replace live OAuth code redemption or signed SAML assertion validation.
+
+See [Microsoft's max_age migration guidance](https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/openid-connect-max-age-validates-auth-time).
+
 ## Provider Credentials and Tokens
 
 - Keep provider credentials and signing material outside committed configuration.

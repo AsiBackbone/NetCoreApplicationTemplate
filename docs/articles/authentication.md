@@ -1,5 +1,9 @@
 # Authentication
 
+## OpenID Connect authentication freshness
+
+The optional `ProjectTemplate:Authentication:Providers:OpenIdConnect:MaxAgeSeconds` setting maps to native `OpenIdConnectOptions.MaxAge`. Omit it to preserve the existing behavior; a nonnegative integer specifies seconds (zero requests fresh authentication). NCAT temporarily validates the signed authentication time against the protected request and configured token-validation clock skew because the tested .NET 11.0.0 handler did not enforce it. Freshness supports code and ID-token-only flows; hybrid flows requesting freshness are rejected. The default code flow and `SaveTokens=false` are unchanged. See [authentication hardening](authentication-hardening.md#net-11-external-authentication-transaction-boundaries) for callback and provider validation requirements.
+
 ## .NET 11 migration boundary
 
 Keep the global MVC antiforgery token filter and the explicit token requirements
