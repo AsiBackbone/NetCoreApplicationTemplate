@@ -239,6 +239,54 @@ validation step, not a new consumer dependency or an automated CI gate yet.
 Specification validation complements, but does not replace, runtime contract
 tests. No parser or gateway interoperability is asserted without evidence.
 
+### Final compatibility assurance
+
+The sample contract describes conditional global rate limiting with a 429
+response, optional Retry-After header, Problem Details and plain-text fallback.
+The Problem Details schema permits additional fields and does not require
+optional tracing fields. Version selection errors and unmatched routes retain
+their existing status descriptions; error bodies depend on negotiation and
+middleware, so no universal error-body schema is promised.
+The new tests exercise the document endpoint itself under the global limiter,
+HTTPS redirection with an explicit HTTPS port, and direct Host rejection with
+an explicit `AllowedHosts` configuration. Permissive host configurations are
+not claimed to reject arbitrary hosts.
+
+The AV0029 Web-project exception covers both the explicit native registration
+and Microsoft's generated XML-comment support. The AV0030 suppression is local
+to `MapOpenApi()`: named v1 and v0.9 documents are registered separately and
+filtered by API Explorer group, rather than using the optional versioning
+adapter. The upstream [AV0030 guidance](https://dotnet.github.io/aspnet-api-versioning/diagnostic/av0030.html)
+addresses a single-document design; NCAT's separate-document exception is
+instead justified by its contract tests. Revisit both exceptions when upgrading
+API Versioning or OpenAPI; do not expand the suppressions or disable analyzers.
+
+Build-time application startup for contract generation remains deferred. The
+host registers data access, authentication providers and hosted services;
+there is no established side-effect-free build startup path. The existing
+opt-in test export is the supported validation route, not a build artifact
+contract. Run it in a fresh directory, verify exactly the four expected files
+and validate each with an independently installed, reviewed validator. Record
+its version, exit results and the implementation commit in issue #779.
+
+ReferenceApplication review: its main branch currently targets net10.0 with
+SDK 10.0.400 and centrally manages AsiBackbone 7.5.6 and Asp.Versioning.Mvc
+10.2.1. NCAT 3.0's net11.0 scaffold and native OpenAPI dependencies are a
+baseline refresh, not an in-place package update. Follow its documented
+[refresh procedure](https://asibackbone.github.io/ReferenceApplication/walkthrough/refresh-ncat-baseline.html)
+using identical scaffold inputs, preserve host-owned governance changes,
+review dependency resolution and lock files, and run the downstream tests.
+Review its actual versioned controllers and authorization metadata before
+exposing documents. No downstream repository was modified or runtime
+compatibility established by this review.
+
+Release assurance requires successful locked restore, repository tests,
+format verification, six generated variants, coverage, security gates and
+repeatability. Routine CI may omit macOS under the conditional matrix; run
+full cross-platform CI with `include_macos=true` before release and retain
+PR-only dependency review evidence separately. Record the exact commit and
+workflow results; successful routine CI alone is not full release assurance.
+
 ## Production Guidance
 
 For production APIs:

@@ -65,6 +65,12 @@ public static class OpenApiServiceExtensions
                     ApplicationApiVersioningOptions versioning = context.ApplicationServices
                         .GetRequiredService<IOptions<ApplicationApiVersioningOptions>>().Value;
                     DescribeApplicationInformation(operation, context.Description, versioning, version);
+                    ApplicationRateLimitingOptions rateLimiting = context.ApplicationServices
+                        .GetRequiredService<IOptions<ApplicationRateLimitingOptions>>().Value;
+                    if (rateLimiting.Enabled && rateLimiting.UseGlobalLimiter)
+                    {
+                        DescribeRateLimitResponse(operation);
+                    }
 
                     ApplicationAuthenticationOptions authentication = context.ApplicationServices
                         .GetRequiredService<IOptions<ApplicationAuthenticationOptions>>().Value;
@@ -156,6 +162,45 @@ public static class OpenApiServiceExtensions
         operation.Responses.TryAdd("404", new OpenApiResponse
         {
             Description = "No endpoint matches the requested URL segment version (where applicable)."
+        });
+    }
+
+    private static void DescribeRateLimitResponse(OpenApiOperation operation)
+    {
+        operation.Responses ??= [];
+        operation.Responses.TryAdd("429", new OpenApiResponse
+        {
+            Description = "The configured global rate limit was exceeded. Problem Details is returned when accepted; otherwise a plain-text response is possible.",
+            Headers = new Dictionary<string, IOpenApiHeader>(StringComparer.Ordinal)
+            {
+                ["Retry-After"] = StringHeader("Retry delay in seconds, when supplied by the limiter.")
+            },
+            Content = new Dictionary<string, IOpenApiMediaType>(StringComparer.Ordinal)
+            {
+                ["application/problem+json"] = new OpenApiMediaType
+                {
+                    Schema = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        Properties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal)
+                        {
+                            ["type"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                            ["title"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                            ["status"] = new OpenApiSchema { Type = JsonSchemaType.Integer },
+                            ["detail"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                            ["instance"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                            ["traceId"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                            ["spanId"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                            ["requestId"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                            ["correlationId"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                        }
+                    }
+                },
+                ["text/plain"] = new OpenApiMediaType
+                {
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String }
+                }
+            }
         });
     }
 

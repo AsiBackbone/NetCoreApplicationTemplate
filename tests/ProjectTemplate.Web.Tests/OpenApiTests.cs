@@ -344,6 +344,124 @@ public sealed class OpenApiTests
         Assert.DoesNotContain(secret, root.GetRawText(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("v1")]
+    [InlineData("v0.9")]
+    public async Task Document_RespectsGlobalRateLimit(string documentName)
+    {
+        using var baseline = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess(
+            new Dictionary<string, string?>
+            {
+                ["ProjectTemplate:Authentication:Enabled"] = "false",
+                ["ProjectTemplate:OpenApi:Enabled"] = "true",
+                ["ProjectTemplate:RateLimiting:Enabled"] = "true",
+                ["ProjectTemplate:RateLimiting:UseGlobalLimiter"] = "true",
+                ["ProjectTemplate:RateLimiting:UseSharedUnknownClientPartition"] = "true",
+                ["ProjectTemplate:RateLimiting:GlobalFixedWindow:PermitLimit"] = "1",
+                ["ProjectTemplate:RateLimiting:GlobalFixedWindow:WindowSeconds"] = "60",
+                ["ProjectTemplate:RateLimiting:GlobalFixedWindow:QueueLimit"] = "0"
+            });
+        using WebApplicationFactory<Program> factory = baseline.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using HttpClient client = factory.CreateHttpsClient();
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        using HttpResponseMessage first = await client.GetAsync($"/openapi/{documentName}.json", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        using var document = JsonDocument.Parse(await first.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        JsonElement rejection = document.RootElement.GetProperty("paths").GetProperty("/api/application-information")
+            .GetProperty("get").GetProperty("responses").GetProperty("429");
+        Assert.True(rejection.GetProperty("headers").TryGetProperty("Retry-After", out _));
+        JsonElement schema = rejection.GetProperty("content").GetProperty("application/problem+json").GetProperty("schema");
+        Assert.Equal("integer", schema.GetProperty("properties").GetProperty("status").GetProperty("type").GetString());
+        using HttpResponseMessage rejected = await client.GetAsync($"/openapi/{documentName}.json", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
+        Assert.NotNull(rejected.Headers.RetryAfter);
+        Assert.Equal("application/problem+json", rejected.Content.Headers.ContentType?.MediaType);
+        using var error = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(429, error.RootElement.GetProperty("status").GetInt32());
+        Assert.True(error.RootElement.TryGetProperty("requestId", out _));
+        Assert.False(error.RootElement.TryGetProperty("openapi", out _));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ApiRateLimitContract_MatchesConfiguredRuntime(bool enabled)
+    {
+        using var baseline = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess(
+            new Dictionary<string, string?>
+            {
+                ["ProjectTemplate:Authentication:Enabled"] = "false",
+                ["ProjectTemplate:OpenApi:Enabled"] = "true",
+                ["ProjectTemplate:RateLimiting:Enabled"] = "true",
+                ["ProjectTemplate:RateLimiting:UseGlobalLimiter"] = enabled ? "true" : "false",
+                ["ProjectTemplate:RateLimiting:UseSharedUnknownClientPartition"] = "true",
+                ["ProjectTemplate:RateLimiting:GlobalFixedWindow:PermitLimit"] = "2",
+                ["ProjectTemplate:RateLimiting:GlobalFixedWindow:WindowSeconds"] = "60",
+                ["ProjectTemplate:RateLimiting:GlobalFixedWindow:QueueLimit"] = "0"
+            });
+        using WebApplicationFactory<Program> factory = baseline.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using HttpClient client = factory.CreateHttpsClient();
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        using HttpResponseMessage contract = await client.GetAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, contract.StatusCode);
+        using var document = JsonDocument.Parse(await contract.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        JsonElement responses = document.RootElement.GetProperty("paths").GetProperty("/api/v1/application-information")
+            .GetProperty("get").GetProperty("responses");
+        Assert.Equal(enabled, responses.TryGetProperty("429", out _));
+        using HttpResponseMessage first = await client.GetAsync("/api/v1/application-information", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        using HttpResponseMessage second = await client.GetAsync("/api/v1/application-information", TestContext.Current.CancellationToken);
+        Assert.Equal(enabled ? HttpStatusCode.TooManyRequests : HttpStatusCode.OK, second.StatusCode);
+        if (enabled)
+        {
+            Assert.Equal("application/problem+json", second.Content.Headers.ContentType?.MediaType);
+            using var error = JsonDocument.Parse(await second.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            Assert.Equal(429, error.RootElement.GetProperty("status").GetInt32());
+        }
+    }
+
+    [Fact]
+    public async Task Document_RejectsHostOutsideConfiguredAllowList()
+    {
+        using var baseline = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess(
+            new Dictionary<string, string?>
+            {
+                ["ProjectTemplate:Authentication:Enabled"] = "false",
+                ["ProjectTemplate:OpenApi:Enabled"] = "true",
+                ["AllowedHosts"] = "localhost"
+            });
+        using WebApplicationFactory<Program> factory = baseline.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using HttpClient client = factory.CreateHttpsClient();
+        using HttpResponseMessage allowed = await client.GetAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        using HttpRequestMessage request = new(HttpMethod.Get, "/openapi/v1.json");
+        request.Headers.Host = "untrusted.example.test";
+        using HttpResponseMessage rejected = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.DoesNotContain("\"openapi\"", await rejected.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Document_HttpRequestRedirectsToHttps()
+    {
+        using var baseline = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess(
+            new Dictionary<string, string?>
+            {
+                ["ProjectTemplate:Authentication:Enabled"] = "false",
+                ["ProjectTemplate:OpenApi:Enabled"] = "true"
+            });
+        using WebApplicationFactory<Program> factory = baseline.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureServices(services => services.Configure<Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionOptions>(options => options.HttpsPort = 443));
+        });
+        using HttpClient client = factory.CreateHttpsClient();
+        using HttpResponseMessage response = await client.GetAsync(new Uri("http://localhost/openapi/v1.json"), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.TemporaryRedirect, response.StatusCode);
+        Assert.Equal("https://localhost/openapi/v1.json", response.Headers.Location?.AbsoluteUri);
+        Assert.DoesNotContain("\"openapi\"", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task DeprecatedApi_WithPathBase_AdvertisesPrefixedSuccessor()
     {
