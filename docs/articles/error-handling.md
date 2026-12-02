@@ -1,5 +1,13 @@
 # Error Handling
 
+## .NET 11 antiforgery rejection boundary
+
+An unsafe MVC request rejected by antiforgery validation is expected to return
+HTTP 400 without executing the action. Do not infer a universal Problem Details
+body from the status: routing, content negotiation and status-code processing
+can affect the representation. Authentication challenges and rate limiting may
+reject earlier in the pipeline. See [authentication hardening](authentication-hardening.md).
+
 > **Scope:** This article is the NCAT implementation reference for generated behavior. Broader architectural rationale, alternatives, and tradeoffs live in [ASI Backbone Learning](https://asibackbone.github.io/Learning/); Learning is educational guidance, not a dependency of NCAT behavior.
 
 The application includes centralized error handling for both unhandled exceptions and HTTP status code responses.

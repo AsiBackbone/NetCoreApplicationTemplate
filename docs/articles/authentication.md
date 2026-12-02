@@ -1,5 +1,14 @@
 # Authentication
 
+## .NET 11 migration boundary
+
+Keep the global MVC antiforgery token filter and the explicit token requirements
+on unsafe account actions. The framework's automatic origin check is additive
+in scope, not a replacement for the template's token policy. JSON clients using
+cookie authentication must send the paired request token. See the
+[authentication hardening checklist](authentication-hardening.md) for callback,
+origin, and identity-key migration requirements.
+
 > **Scope:** This article is the NCAT implementation reference for generated behavior. Broader architectural rationale, alternatives, and tradeoffs live in [ASI Backbone Learning](https://asibackbone.github.io/Learning/); Learning is educational guidance, not a dependency of NCAT behavior.
 
 

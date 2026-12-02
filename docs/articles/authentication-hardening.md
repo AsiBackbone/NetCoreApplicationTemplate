@@ -1,5 +1,51 @@
 # Production Authentication Hardening Checklist
 
+## .NET 11 CSRF and external authentication review (#740)
+
+Retain the global MVC `AutoValidateAntiforgeryTokenAttribute` and explicit
+login/logout token requirements. Do not set `DisableCsrfProtection` or disable
+tokens globally. The automatic framework check evaluates browser origin metadata;
+its verdict is enforced by participating consumers, not universally by every
+endpoint. The token and metadata defenses share framework infrastructure, so
+independent double rejection must not be assumed.
+
+| Endpoint | Required baseline |
+| --- | --- |
+| Safe GET/HEAD/OPTIONS | No state changes; no token requirement solely for the method. |
+| MVC/Razor form writes | Keep token validation, including browsers without Fetch Metadata. |
+| Cookie-authenticated JSON writes | Require the paired cookie and request token header; do not rely on content type or CORS alone. |
+| Authentication-disabled scaffold | Keep the MVC token filter; disabling authentication does not remove all browser-driven mutation risks. |
+| Future bearer-only API | A narrow exemption may be reviewed only after proving cookies and other ambient credentials cannot authorize the operation. No bearer handler is shipped by this baseline. |
+| Additional-data/compliance requirements | Preserve token issuance and validation, including any custom `IAntiforgeryAdditionalDataProvider`. |
+| External authentication callback | Use provider-specific protocol validation; do not add broad MVC or middleware exemptions. |
+
+A credentialed CORS allowlist can affect the automatic origin verdict but is not
+an NCAT token exemption. Review same-site sibling origins as separate trust
+boundaries. Test missing and malformed metadata, invalid/missing tokens, valid
+same-origin tokens, and whether rejected handlers actually mutate state.
+
+For OIDC, .NET 11 validates signed `auth_time` when an effective `max_age` was
+requested. Validate missing, malformed, stale and future values with the selected
+provider and configured clock skew; do not enable the process-wide
+`Microsoft.AspNetCore.Authentication.OpenIdConnect.DisableMaxAgeValidation`
+compatibility switch. The current NCAT provider options do not expose MaxAge;
+consumer customization and a controlled signed-token callback fixture require
+separate validation. Retain `SaveTokens=false` by default.
+
+Review external challenge allowlists, OAuth state/correlation, OIDC nonce and
+form-post, and SAML response validation with the actual configured handlers.
+A callback is not exempt from protocol security because it originates cross-site.
+Do not infer successful callback validation from registration-only tests.
+
+The existing external login resolver normalizes provider names case-insensitively
+and trims/Unicode-normalizes provider user IDs. This is not raw ordinal pair
+equality. Database collation can also affect persisted comparisons. Reconcile the
+identity contract and existing stored records before changing normalization or
+unique indexes; do not conflate authentication scheme lookup with identity keys.
+
+References: [ASP.NET Core antiforgery](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-11.0),
+[OIDC authentication freshness](https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/openid-connect-max-age-validates-auth-time).
+
 The template enables a local cookie session handler in the default scaffold and provides starter configuration for optional external providers. It does not include local user accounts, a credential form, a seeded user, or an enabled sign-in provider. Production authentication remains provider-specific and environment-specific.
 
 Authentication establishes identity. Authorization determines whether that identity may access an endpoint or operation. The default scaffold also requires authentication for unannotated routed endpoints through the fallback authorization policy, but neither that policy nor starter provider configuration completes a production security model.
