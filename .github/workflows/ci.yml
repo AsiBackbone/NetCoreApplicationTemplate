@@ -149,6 +149,8 @@ jobs:
         run: |
           ./eng/Test-PackageLockFiles.ps1
           dotnet restore $env:SOLUTION_FILE --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./eng/Test-ApiVersioningBaseline.ps1
 
       - name: Build solution
         run: dotnet build ${{ env.SOLUTION_FILE }} --configuration ${{ env.CONFIGURATION }} --no-restore /p:ContinuousIntegrationBuild=true
@@ -386,7 +388,12 @@ jobs:
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
         run: |
           dotnet restore ./ContosoSecurityPortal.slnx --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build ./ContosoSecurityPortal.slnx --configuration $env:CONFIGURATION --no-restore /p:ContinuousIntegrationBuild=true
+
+      - name: Verify restored API versioning and OpenAPI baseline
+        shell: pwsh
+        run: ./eng/Test-ApiVersioningBaseline.ps1 -Root ./artifacts/scaffold/ContosoSecurityPortal
 
       - name: Test scaffolded output
         shell: pwsh
@@ -648,7 +655,12 @@ jobs:
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
         run: |
           dotnet restore ./ContosoSecurityPortal.slnx --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build ./ContosoSecurityPortal.slnx --configuration $env:CONFIGURATION --no-restore /p:ContinuousIntegrationBuild=true
+
+      - name: Verify restored API versioning and OpenAPI baseline
+        shell: pwsh
+        run: ./eng/Test-ApiVersioningBaseline.ps1 -Root ./artifacts/scaffold/ContosoSecurityPortal
 
       - name: Test option combination
         shell: pwsh

@@ -34,19 +34,41 @@ public sealed class ApiVersioningTests
         Assert.Equal("1.0", body.ApiVersion);
     }
 
-    [Fact]
-    public async Task HeaderVersionedEndpoint_ReturnsOk()
+    [Theory]
+    [InlineData("1.0", "1.0")]
+    [InlineData("0.9", "0.9")]
+    [InlineData(null, "1.0")]
+    public async Task HeaderOrDefaultVersionedEndpoint_ReturnsNegotiatedVersion(
+        string? requestedVersion,
+        string expectedVersion)
     {
         using ApplicationWebApplicationFactory factory = CreateFactory();
         using HttpClient client = factory.CreateHttpsClient();
 
         using HttpRequestMessage request = new(HttpMethod.Get, "/api/application-information");
-        request.Headers.Add("X-API-Version", "1.0");
+        if (requestedVersion is not null)
+        {
+            request.Headers.Add("X-API-Version", requestedVersion);
+        }
 
         using HttpResponseMessage response =
             await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("1.0", response.Headers.GetValues("api-supported-versions"));
+        Assert.Contains("0.9", response.Headers.GetValues("api-deprecated-versions"));
+        Assert.Equal(expectedVersion == "0.9", response.Headers.Contains("Deprecation"));
+        Assert.Equal(expectedVersion == "0.9", response.Headers.Contains("Link"));
+        Assert.False(response.Headers.Contains("Sunset"));
+
+        ApplicationInformationResponse? body =
+            await response.Content.ReadFromJsonAsync<ApplicationInformationResponse>(
+                cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.NotNull(body);
+        Assert.Equal("ProjectTemplate.Web", body.ApplicationName);
+        Assert.Equal(expectedVersion, body.ApiVersion);
+        Assert.Equal("API versioning foundation active.", body.Message);
     }
 
     [Fact]
