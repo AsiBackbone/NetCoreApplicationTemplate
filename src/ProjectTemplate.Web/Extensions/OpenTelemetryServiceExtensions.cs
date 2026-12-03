@@ -76,7 +76,7 @@ public static class OpenTelemetryServiceExtensions
 
                 if (options.Otlp.Enabled)
                 {
-                    tracing.AddOtlpExporter(exporterOptions => ConfigureOtlpExporter(exporterOptions, options.Otlp));
+                    tracing.AddOtlpExporter(exporterOptions => ConfigureSignalOtlpExporter(exporterOptions, options.Otlp, "traces"));
                 }
             });
         }
@@ -97,7 +97,7 @@ public static class OpenTelemetryServiceExtensions
 
                 if (options.Otlp.Enabled)
                 {
-                    metrics.AddOtlpExporter(exporterOptions => ConfigureOtlpExporter(exporterOptions, options.Otlp));
+                    metrics.AddOtlpExporter(exporterOptions => ConfigureSignalOtlpExporter(exporterOptions, options.Otlp, "metrics"));
                 }
             });
         }
@@ -140,6 +140,34 @@ public static class OpenTelemetryServiceExtensions
             StringComparison.OrdinalIgnoreCase)
             ? OtlpExportProtocol.HttpProtobuf
             : OtlpExportProtocol.Grpc;
+    }
+
+    private static void ConfigureSignalOtlpExporter(
+        OtlpExporterOptions exporterOptions,
+        ApplicationOtlpExporterOptions options,
+        string signal)
+    {
+        ConfigureOtlpExporter(exporterOptions, options);
+        if (exporterOptions.Protocol != OtlpExportProtocol.HttpProtobuf)
+        {
+            return;
+        }
+
+        // Signal-specific AddOtlpExporter registrations require the complete HTTP URL.
+        // Interpret the shared configuration as a collector base URI, including any proxy prefix.
+        UriBuilder endpoint = new(exporterOptions.Endpoint);
+        string path = endpoint.Path.TrimEnd('/');
+        if (path.EndsWith("/v1/traces", StringComparison.Ordinal))
+        {
+            path = path[..^"/v1/traces".Length];
+        }
+        else if (path.EndsWith("/v1/metrics", StringComparison.Ordinal))
+        {
+            path = path[..^"/v1/metrics".Length];
+        }
+
+        endpoint.Path = $"{path}/v1/{signal}";
+        exporterOptions.Endpoint = endpoint.Uri;
     }
 
     private static string ResolveServiceVersion(ApplicationOpenTelemetryOptions options)

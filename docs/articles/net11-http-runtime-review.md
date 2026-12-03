@@ -128,10 +128,59 @@ No runtime modifications are proposed by this review.
 
 ## Release sign-off
 
-- [ ] Relevant middleware, parse and conversion searches repeated against the recorded release commit
+- [x] Relevant middleware, parse and conversion searches repeated against commit `207549b3` (developer-provided inventory output)
 - [ ] Exported traces **and metrics** captured with .NET 11 and privacy/cardinality reviewed
 - [ ] Real Kestrel malformed/proxy/error/security/compression matrix captured
-- [ ] Relevant parsing and numeric changes tested; non-applicable cases documented
+- [x] Applicable parsing and numeric candidates reviewed; provider/audit validation tracked in #742/#743
 - [ ] Existing test, security and coverage gates passed without lowering thresholds
 
-**Current status (2026-12-03):** SDK-boundary HTTP telemetry regression tests and privacy hardening passed (commit `ff63988d`); nine real Kestrel regression cases and the 767-test web suite passed (commit `207549b3`, developer-reported results). The complete release-ref inventory, serialized OTLP trace/metric payload inspection and final release gates remain to be evidenced. Issue #745 remains open.
+**Current status (2026-12-03):** SDK-boundary HTTP telemetry regression tests and privacy hardening passed (commit `ff63988d`); nine real Kestrel regression cases and the 767-test web suite passed (commit `207549b3`, developer-reported results). The release-ref inventory was subsequently supplied by the developer. Serialized OTLP trace/metric payload inspection and final release gates remain to be evidenced. Issue #745 remains open.
+
+
+## Phase 6: final release assurance
+
+The developer supplied release-ref inventory output for `207549b3`, SDK
+11.0.100 and ASP.NET Core runtime 11.0.0 (Windows x64). No legacy concurrency
+middleware or DateOnly/TimeOnly parsing call was identified in the displayed
+results. DateTimeStyles appears in the dependency-suppression validation
+script; Round appears in coverage reporting, which retains its existing gates.
+The displayed conversions involve provider validation (#742), audit encoding,
+retry timing (#743), authentication duration comparisons and integer IPv6
+masking; no additional affected application conversion was identified.
+
+`HttpOtlpWireRegressionTests` uses actual configured HTTP/Protobuf exporters
+and a loopback receiver with separate signal paths. It inspects serialized
+payloads for synthetic canaries, counts the probe's client/server spans,
+checks parent linkage, route and status attributes, and checks the cumulative
+request-duration histogram counts and dimensions for successful and 503
+responses. The receiver supports gzip decoding. This is not an external
+collector certification, a gRPC transport test, or an exhaustive privacy test
+of arbitrary application-generated exception events, baggage or enrichers.
+
+For `HttpProtobuf`, configure `ProjectTemplate:OpenTelemetry:Otlp:Endpoint`
+as the collector base URL (for example `http://localhost:4318`), optionally
+with a reverse-proxy prefix. The registration appends `/v1/traces` and
+`/v1/metrics` separately; an existing terminal standard signal suffix is
+normalized to its base before routing. gRPC retains the configured URI.
+Custom shared HTTP ingestion paths must be adapted to the signal-specific
+paths. External export remains disabled by default.
+
+The default `appsettings.json` sets Microsoft/ASP.NET Core logging to Warning
+and disables request-query, username and remote-IP inclusion. Raw paths are
+still part of the request logging contract; trace minimization is not log
+redaction. Do not place credentials or sensitive identifiers in paths. Review
+deployment overrides and custom sinks independently. The dedicated Kestrel
+probe's informational framework logs do not establish a production log leak.
+
+### Final verification (execute locally or in release CI)
+
+```powershell
+dotnet test --project tests/ProjectTemplate.Web.Tests/ProjectTemplate.Web.Tests.csproj -c Release -- --filter-class "*HttpOtlpWireRegressionTests"
+```
+
+Then run the repository's existing full build, test, generated-template,
+security and coverage gates unchanged. Record the tested commit and actual
+results. Do not mark the serialized export gate passed until the wire tests
+succeed. Confirm production logging overrides and retain existing rate-limiter
+partition/rejection tests. Issue closure requires the remaining evidence, not
+merely application of this patch.
