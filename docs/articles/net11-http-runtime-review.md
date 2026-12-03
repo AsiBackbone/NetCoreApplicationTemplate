@@ -52,6 +52,80 @@ The .NET 11 DateOnly/TimeOnly change concerns `TryParse` overloads receiving **i
 
 For numeric code, audit conversions and midpoint rounding in application code, JSON serialization, model binding, EF value converters, data migrations and audit projections. Capture a known expected numeric contract before altering behavior. Coordinate ownership with the EF/audit contract issue to avoid conflicting fixes.
 
+## Phase 5: parsing and numeric applicability review (2026-12-03)
+
+The indexed default-branch search returned no `DateOnly`, `TimeOnly`,
+`DateTimeStyles` C# usage, `Math.Round`, `MathF`, `BigInteger`,
+`MidpointRounding`, or `ConvertToInteger` matches. The `DateTimeStyles`
+search did identify `eng/Validate-DependencyCheckSuppressions.ps1`, which
+requires separate inspection; it is not evidence of a DateOnly/TimeOnly call.
+These search results are preliminary, not a complete release-ref inventory.
+
+### Runtime changes and disposition
+
+| Change | Applicability / disposition |
+| --- | --- |
+| [DateOnly/TimeOnly TryParse arguments](https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/dateonly-timeonly-tryparse-argumentexception) | Invalid style or format arguments now throw `ArgumentException`. Valid formats with nonmatching input still return false. No affected application call site identified in the indexed search. Verify the release ref before recording not applicable; do not add a framework-only test. |
+| [Math.Round / MathF.Round with digits](https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/math-round-digits) | Binary floating-point rounding with a digits argument now rounds the exact input to the nearest representable result under the selected rounding mode. No such call identified in the indexed search. This also affects numeric interface entry points delegating to those methods. |
+| [Decimal and BigInteger floating-point conversions](https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/decimal-biginteger-floating-point-conversions) | Correctly rounded conversions can change persisted or serialized values and bit patterns. Keep existing audit vectors unchanged unless a deliberate, versioned contract change is required. |
+| [Floating-point to small integer conversions](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/fp-to-small-integer) | Unchecked conversions to byte, sbyte, short, ushort and char now saturate on affected runtimes. Inspect explicit and generic conversions; do not assume all integer conversions are affected. |
+
+### Reviewed release-branch paths
+
+- `RateLimitingServiceExtensions.cs`: `Math.Ceiling(retryAfterValue.TotalSeconds)`
+  followed by invariant-culture string formatting is not the changed
+  `Round(value, digits)` API or a small-integer conversion. Preserve the
+  existing Retry-After contract and rate-limiter tests.
+- `BackgroundServiceRetryDelay.cs`: multiplies interval ticks by a bounded
+  power of two, caps the result and converts to `long`. This is not the
+  .NET 11 small-integer conversion change. Existing retry semantics belong
+  to issue #743; no change proposed here.
+- `ApplicationDbContextDecimalPrecisionTests.cs`: checks precision/scale
+  metadata for decimal model properties. It does not by itself establish
+  provider rounding equivalence.
+- `AuditCompletionContractVectorTests.cs`: compares generated contract
+  bytes with the committed v1 fixture. Issue #742 explicitly owns numeric
+  rounding/conversion, real provider materialization and canonicalization;
+  its acceptance checklist is marked complete. Issue #743 owns worker
+  retry/recovery and preservation of the contract vectors. Do not regenerate
+  the vectors to conceal drift or duplicate the provider tests under #745.
+
+### Complete the release-ref inventory locally
+
+Run from the repository root in PowerShell. The explicit tree-ish searches
+tracked files from the remote release ref, independent of local modifications.
+A grep exit code of 1 means no matches; any other nonzero code is a failure.
+Review all hits, including aliases, generic numeric calls, generated template
+content, casts, PowerShell scripts, serializers and provider converters.
+Searches identify candidates; they do not establish semantic applicability.
+
+```powershell
+git fetch origin release/3.0.0
+if ($LASTEXITCODE -ne 0) { throw 'Fetch failed.' }
+$ref = git rev-parse --verify origin/release/3.0.0
+if ($LASTEXITCODE -ne 0) { throw 'Release ref unavailable.' }
+$ref
+dotnet --info
+$patterns = @(
+    'UseConcurrencyLimiter|ConcurrencyLimiterMiddleware|Microsoft\.AspNetCore\.ConcurrencyLimiter',
+    'DateOnly|TimeOnly|DateTimeStyles|TryParseExact|IParsable|ISpanParsable',
+    'Round[[:space:]]*\(|MidpointRounding|BigInteger|BFloat16|NFloat|Half',
+    'Convert\.To|CreateChecked|CreateSaturating|CreateTruncating|ConvertToInteger|ValueConverter|HasConversion',
+    '\((byte|sbyte|short|ushort|char|float|double|decimal|long|int)\)|\b(decimal|double|float)\b'
+)
+foreach ($pattern in $patterns) {
+    Write-Output "--- $pattern ---"
+    git grep -n -I -E $pattern $ref -- '*.cs' '*.cshtml' '*.razor' '*.ps1' '*.csproj' '*.props' '*.targets' '*.json' '*.yml' '*.yaml' '*.sh' '*.sql'
+    if ($LASTEXITCODE -gt 1) { throw "Inventory failed: $pattern" }
+}
+```
+
+Record the SHA and disposition for each relevant hit. If no applicable
+DateOnly/TimeOnly call is found, record not applicable rather than introducing
+unrelated parsing code. If a new affected numeric conversion is found outside
+#742/#743, add a targeted regression test for its actual application contract.
+No runtime modifications are proposed by this review.
+
 ## Release sign-off
 
 - [ ] Relevant middleware, parse and conversion searches repeated against the recorded release commit
@@ -60,4 +134,4 @@ For numeric code, audit conversions and midpoint rounding in application code, J
 - [ ] Relevant parsing and numeric changes tested; non-applicable cases documented
 - [ ] Existing test, security and coverage gates passed without lowering thresholds
 
-**Current status:** Source-level inventory only. Runtime, telemetry export, complete release-branch search and CI gates have **not** been executed as part of this worksheet. Issue #745 should remain open until those checks are evidenced.
+**Current status (2026-12-03):** SDK-boundary HTTP telemetry regression tests and privacy hardening passed (commit `ff63988d`); nine real Kestrel regression cases and the 767-test web suite passed (commit `207549b3`, developer-reported results). The complete release-ref inventory, serialized OTLP trace/metric payload inspection and final release gates remain to be evidenced. Issue #745 remains open.
