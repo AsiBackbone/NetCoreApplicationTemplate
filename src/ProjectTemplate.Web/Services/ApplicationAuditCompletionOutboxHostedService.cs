@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Options;
 using ProjectTemplate.Infrastructure.Data.Auditing;
 
@@ -44,31 +45,31 @@ public sealed partial class ApplicationAuditCompletionOutboxHostedService(
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            Exception? cycleFailure = null;
+            Exception? cycleFailure = await AuditWorkerScope.ExecuteAsync(
+                _scopeFactory,
+                static async (serviceProvider, cancellationToken) =>
+                {
+                    IApplicationAuditCompletionOutboxDispatcher dispatcher = serviceProvider
+                        .GetRequiredService<IApplicationAuditCompletionOutboxDispatcher>();
+                    _ = await dispatcher.DispatchReadyAsync(cancellationToken).ConfigureAwait(false);
+                },
+                stoppingToken).ConfigureAwait(false);
 
-            try
-            {
-                using IServiceScope scope = _scopeFactory.CreateScope();
-                IApplicationAuditCompletionOutboxDispatcher dispatcher = scope.ServiceProvider
-                    .GetRequiredService<IApplicationAuditCompletionOutboxDispatcher>();
-                _ = await dispatcher.DispatchReadyAsync(stoppingToken).ConfigureAwait(false);
-                consecutiveFailureCount = 0;
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            if (cycleFailure is OperationCanceledException && stoppingToken.IsCancellationRequested)
             {
                 break;
             }
-            // Cancellation without a host stop request is not a transient delivery failure.
-            // Surface it to the host rather than masking a broken dependency with retries.
-            catch (OperationCanceledException)
+
+            // Unrequested cancellation and resource exhaustion are terminal operation failures.
+            // Scope creation and cleanup failures escape ExecuteAsync directly.
+            if (cycleFailure is OperationCanceledException or OutOfMemoryException)
             {
-                throw;
+                ExceptionDispatchInfo.Throw(cycleFailure);
             }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-                cycleFailure = exception;
-                consecutiveFailureCount++;
-            }
+
+            consecutiveFailureCount = cycleFailure is null
+                ? 0
+                : Math.Min(consecutiveFailureCount, int.MaxValue - 1) + 1;
 
             TimeSpan delay = BackgroundServiceRetryDelay.Calculate(
                 _options.PollInterval,
