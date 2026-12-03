@@ -469,12 +469,9 @@ public sealed class ApplicationAuditReconciliationTests
         database.Context.AuditRecords.AddRange(CreateAuditRecord("rollback-first"), CreateAuditRecord("rollback-second"));
         _ = await database.Context.SaveChangesAsync(token);
         int insertCount = 0;
-        interceptor.OnNonQueryExecuting = (command, _) =>
-        {
-            return IsWriteTo(command, "INSERT INTO", "ApplicationAuditReconciliationFindings") && ++insertCount == 2
+        interceptor.OnNonQueryExecuting = (command, _) => IsWriteTo(command, "INSERT INTO", "ApplicationAuditReconciliationFindings") && ++insertCount == 2
                 ? throw new InvalidOperationException("Simulated second finding insert failure.")
                 : Task.CompletedTask;
-        };
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => database.Reconciler.ReconcileAsync(token));
         interceptor.OnNonQueryExecuting = null;
@@ -540,6 +537,35 @@ public sealed class ApplicationAuditReconciliationTests
         Assert.Equal(ApplicationAuditReconciliationRemediationStatuses.Resolved,
             (await database.Context.ApplicationAuditReconciliationFindings.AsNoTracking().SingleAsync(token))
             .RemediationStatus);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecordRemediationAsync_CommitFailure_RetryRecordsOneReceipt(bool afterCommit)
+    {
+        var interceptor = new RemediationCommitInterceptor();
+        await using TestDatabase database = await TestDatabase.CreateAsync(
+            interceptor: interceptor, useRetryingExecutionStrategy: true);
+        ApplicationAuditReconciliationFinding finding = await CreateOpenFindingAsync(database, "commit-retry-batch");
+        interceptor.Arm(afterCommit);
+
+        ApplicationAuditReconciliationRemediationItem result = await database.Reconciler.RecordRemediationAsync(
+            finding.Id,
+            new("OperatorReviewed", "operator-1", "commit-retry-ticket", ResolveFinding: true),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, interceptor.InjectedFailures);
+        ApplicationAuditReconciliationRemediation persisted = Assert.Single(
+            await database.Context.ApplicationAuditReconciliationRemediations.AsNoTracking()
+                .ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(result.Id, persisted.Id);
+        Assert.Equal(finding.Id, persisted.FindingId);
+        Assert.Equal("commit-retry-ticket", persisted.EvidenceReference);
+        ApplicationAuditReconciliationFinding current = await database.Context
+            .ApplicationAuditReconciliationFindings.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(ApplicationAuditReconciliationRemediationStatuses.Resolved, current.RemediationStatus);
+        Assert.Null(database.Context.Database.CurrentTransaction);
     }
 
     private static async Task<ApplicationAuditReconciliationFinding> CreateOpenFindingAsync(
@@ -643,13 +669,20 @@ public sealed class ApplicationAuditReconciliationTests
         public static async Task<TestDatabase> CreateAsync(
             bool enabled = true,
             IInterceptor? interceptor = null,
-            int maximumMalformedRecordsPerRun = 1_000)
+            int maximumMalformedRecordsPerRun = 1_000,
+            bool useRetryingExecutionStrategy = false)
         {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync(TestContext.Current.CancellationToken);
             DbContextOptionsBuilder<ApplicationDbContext> dbOptionsBuilder =
                 new DbContextOptionsBuilder<ApplicationDbContext>()
-                    .UseSqlite(connection);
+                    .UseSqlite(connection, sqliteOptions =>
+                    {
+                        if (useRetryingExecutionStrategy)
+                        {
+                            _ = sqliteOptions.ExecutionStrategy(dependencies => new CommitRetryExecutionStrategy(dependencies));
+                        }
+                    });
             if (interceptor is not null)
             {
                 _ = dbOptionsBuilder.AddInterceptors(interceptor);
@@ -703,6 +736,62 @@ public sealed class ApplicationAuditReconciliationTests
     {
         return command.CommandText.TrimStart().StartsWith(statement, StringComparison.OrdinalIgnoreCase) &&
             command.CommandText.Contains(tableName, StringComparison.Ordinal);
+    }
+
+    private sealed class CommitRetryExecutionStrategy(ExecutionStrategyDependencies dependencies)
+        : ExecutionStrategy(dependencies, maxRetryCount: 1, maxRetryDelay: TimeSpan.Zero)
+    {
+        protected override bool ShouldRetryOn(Exception exception)
+        {
+            return exception is CommitAcknowledgmentException;
+        }
+    }
+
+    private sealed class CommitAcknowledgmentException : Exception
+    {
+    }
+
+    private sealed class RemediationCommitInterceptor : DbTransactionInterceptor
+    {
+        private bool _armed;
+        private bool _afterCommit;
+
+        public int InjectedFailures { get; private set; }
+
+        public void Arm(bool afterCommit)
+        {
+            _afterCommit = afterCommit;
+            _armed = true;
+        }
+
+        public override ValueTask<InterceptionResult> TransactionCommittingAsync(
+            DbTransaction transaction,
+            TransactionEventData eventData,
+            InterceptionResult result,
+            CancellationToken cancellationToken = default)
+        {
+            InjectFailure(afterCommit: false);
+            return ValueTask.FromResult(result);
+        }
+
+        public override Task TransactionCommittedAsync(
+            DbTransaction transaction,
+            TransactionEndEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            InjectFailure(afterCommit: true);
+            return Task.CompletedTask;
+        }
+
+        private void InjectFailure(bool afterCommit)
+        {
+            if (_armed && _afterCommit == afterCommit)
+            {
+                _armed = false;
+                InjectedFailures++;
+                throw new CommitAcknowledgmentException();
+            }
+        }
     }
 
     private sealed class NonQueryInterceptor : DbCommandInterceptor

@@ -85,6 +85,70 @@ public sealed class ApplicationSaveChangesPipelineContextIsolationTests
         }
     }
 
+    [Fact]
+    public async Task CleanupFailure_InOneScope_DoesNotContaminateOtherContextAuditEvidence()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        string databasePath = Path.Combine(Path.GetTempPath(), $"ncat-audit-cleanup-{Guid.NewGuid():N}.db");
+        try
+        {
+            var cleanupFailure = new InvalidOperationException("Injected scope cleanup failure.");
+            ServiceCollection services = new();
+            services.AddLogging();
+            services.AddScoped(_ => new FailingCleanup(cleanupFailure));
+            services.AddApplicationInfrastructureDataAccess(CreateConfiguration(databasePath));
+            await using ServiceProvider provider = services.BuildServiceProvider();
+            await using AsyncServiceScope survivingScope = provider.CreateAsyncScope();
+            ApplicationDbContext surviving = survivingScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            _ = await surviving.Database.EnsureCreatedAsync(token);
+
+            ApplicationMutationAuditReceipt? failedScopeReceipt = null;
+            AggregateException failure = await Assert.ThrowsAsync<AggregateException>(() =>
+                Services.AuditWorkerScope.ExecuteAsync(
+                    provider.GetRequiredService<IServiceScopeFactory>(),
+                    async (scopedServices, cancellationToken) =>
+                    {
+                        ApplicationDbContext context = scopedServices.GetRequiredService<ApplicationDbContext>();
+                        _ = scopedServices.GetRequiredService<FailingCleanup>();
+                        context.ExternalLoginAccounts.Add(CreateAccount("cleanup-scope-user"));
+                        _ = await context.SaveChangesAsync(cancellationToken);
+                        failedScopeReceipt = scopedServices.GetRequiredService<IApplicationMutationAuditReceiptRegistry>()
+                            .GetLastCompletedReceipt(context);
+                    }, token));
+            Assert.Contains(cleanupFailure, failure.Flatten().InnerExceptions);
+            ApplicationMutationAuditReceipt committedReceipt = Assert.IsType<ApplicationMutationAuditReceipt>(failedScopeReceipt);
+
+            IApplicationMutationAuditReceiptRegistry registry = survivingScope.ServiceProvider
+                .GetRequiredService<IApplicationMutationAuditReceiptRegistry>();
+            Assert.Null(registry.GetLastCompletedReceipt(surviving));
+            surviving.ExternalLoginAccounts.Add(CreateAccount("surviving-scope-user"));
+            _ = await surviving.SaveChangesAsync(token);
+            ApplicationMutationAuditReceipt receipt = Assert.IsType<ApplicationMutationAuditReceipt>(
+                registry.GetLastCompletedReceipt(surviving));
+            Assert.NotEqual(committedReceipt.MutationBatchId, receipt.MutationBatchId);
+            List<AuditRecord> records = await surviving.AuditRecords.AsNoTracking().ToListAsync(token);
+            AuditRecord first = Assert.Single(records, record => record.MutationBatchId == committedReceipt.MutationBatchId);
+            AuditRecord second = Assert.Single(records, record => record.MutationBatchId == receipt.MutationBatchId);
+            Assert.Contains("cleanup-scope-user", first.CurrentValues, StringComparison.Ordinal);
+            Assert.DoesNotContain("surviving-scope-user", first.CurrentValues, StringComparison.Ordinal);
+            Assert.Contains("surviving-scope-user", second.CurrentValues, StringComparison.Ordinal);
+            Assert.DoesNotContain("cleanup-scope-user", second.CurrentValues, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(databasePath);
+        }
+    }
+
+    private sealed class FailingCleanup(Exception failure) : IDisposable
+    {
+        public void Dispose()
+        {
+            GC.SuppressFinalize(this);
+            throw failure;
+        }
+    }
+
     private static IConfiguration CreateConfiguration(string databasePath)
     {
         return new ConfigurationBuilder()

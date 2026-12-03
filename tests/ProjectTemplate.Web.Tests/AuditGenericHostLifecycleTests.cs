@@ -163,7 +163,10 @@ public sealed class AuditGenericHostLifecycleTests
     {
         public bool StopTokenCancelled { get; private set; }
 
-        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
 
         public async Task StopAsync(CancellationToken cancellationToken)
         {
@@ -200,17 +203,25 @@ public sealed class AuditGenericHostLifecycleTests
             return ApplicationAuditReconciliationMetrics.DisabledSummary;
         }
 
-        public Task<ApplicationAuditReconciliationSummary> GetSummaryAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(ApplicationAuditReconciliationMetrics.DisabledSummary);
+        public Task<ApplicationAuditReconciliationSummary> GetSummaryAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(ApplicationAuditReconciliationMetrics.DisabledSummary);
+        }
 
         public Task<IReadOnlyList<ApplicationAuditReconciliationFindingItem>> QueryFindingsAsync(
             ApplicationAuditReconciliationQuery request,
-            CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<ApplicationAuditReconciliationFindingItem>>([]);
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IReadOnlyList<ApplicationAuditReconciliationFindingItem>>([]);
+        }
 
         public Task<ApplicationAuditReconciliationRemediationItem> RecordRemediationAsync(
             Guid findingId,
             ApplicationAuditReconciliationRemediationRequest request,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
 
         private async Task ExecuteCycleAsync(CancellationToken cancellationToken)
         {

@@ -107,6 +107,7 @@ public sealed class ProviderReleaseTests
             Assert.Equal(context.Database.GetMigrations(), await context.Database.GetAppliedMigrationsAsync(cancellationToken));
             await context.Database.MigrateAsync(cancellationToken); // already-current schema is safe
             await VerifyMaterializationAsync(scope.ServiceProvider, context, cancellationToken);
+            await VerifyAuditRecoveryAsync(scope.ServiceProvider, context, cancellationToken);
         }
         finally
         {
@@ -177,6 +178,7 @@ public sealed class ProviderReleaseTests
         Assert.Equal(migration, Assert.Single(await db.Database.GetAppliedMigrationsAsync(cancellationToken)));
         await db.Database.MigrateAsync(cancellationToken);
         await VerifyMaterializationAsync(scopeForDatabase.ServiceProvider, db, cancellationToken);
+        await VerifyAuditRecoveryAsync(scopeForDatabase.ServiceProvider, db, cancellationToken);
 
         // A server-side predicate and CASE projections cannot silently fall back to client evaluation.
         var query = db.AuditRecords.Where(record => record.Entity.Length > 0)
@@ -203,6 +205,109 @@ public sealed class ProviderReleaseTests
         decimal rounded = await db.Database.SqlQueryRaw<decimal>(
             "SELECT CAST(12.3456 AS decimal(9,3)) AS [Value]").SingleAsync(cancellationToken);
         Assert.Equal(12.346m, rounded);
+    }
+
+    private static async Task VerifyAuditRecoveryAsync(
+        IServiceProvider services, ApplicationDbContext context, CancellationToken cancellationToken)
+    {
+        string batch = Guid.NewGuid().ToString("N");
+        var record = new AuditRecord
+        {
+            MutationBatchId = batch,
+            Entity = "RecoveryProbe",
+            State = "Added",
+            CurrentValues = "{}",
+            ModifiedOnUtc = DateTime.UtcNow.AddMinutes(-10)
+        };
+        context.AuditRecords.Add(record);
+        _ = await context.SaveChangesAsync(cancellationToken);
+        using var metrics = new ApplicationAuditReconciliationMetrics();
+        var reconciler = new ApplicationAuditReconciler(
+            context,
+            services.GetRequiredService<IApplicationMutationManifestVerifier>(),
+            Microsoft.Extensions.Options.Options.Create(new ApplicationAuditReconciliationOptions
+            {
+                CompletionGracePeriod = TimeSpan.Zero
+            }),
+            metrics,
+            TimeProvider.System);
+        await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken))
+        {
+            _ = await reconciler.ReconcileAsync(cancellationToken);
+            Assert.True(await context.ApplicationAuditReconciliationFindings.AnyAsync(
+                item => item.MutationBatchId == batch, cancellationToken));
+            await transaction.RollbackAsync(cancellationToken);
+        }
+
+        Assert.False(await context.ApplicationAuditReconciliationFindings.AnyAsync(
+            item => item.MutationBatchId == batch, cancellationToken));
+        _ = await reconciler.ReconcileAsync(cancellationToken);
+        ApplicationAuditReconciliationFinding finding = await context.ApplicationAuditReconciliationFindings
+            .AsNoTracking().SingleAsync(item => item.MutationBatchId == batch &&
+                item.ReasonCode == ApplicationAuditReconciliationReasonCodes.MissingCompletion, cancellationToken);
+        var request = new ApplicationAuditReconciliationRemediationRequest("ProbeReviewed", "provider-probe", ResolveFinding: true);
+        await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken))
+        {
+            _ = await reconciler.RecordRemediationAsync(finding.Id, request, cancellationToken);
+            await transaction.RollbackAsync(cancellationToken);
+        }
+
+        Assert.False(await context.ApplicationAuditReconciliationRemediations.AnyAsync(
+            item => item.FindingId == finding.Id, cancellationToken));
+        ApplicationAuditReconciliationRemediationItem remediation = await reconciler.RecordRemediationAsync(
+            finding.Id, request, cancellationToken);
+        Assert.Equal(remediation.Id, await context.ApplicationAuditReconciliationRemediations.AsNoTracking()
+            .Where(item => item.FindingId == finding.Id).Select(item => item.Id).SingleAsync(cancellationToken));
+
+        var publisher = new RecoveryPublisher();
+        var outbox = new ApplicationAuditCompletionOutbox(context,
+            Microsoft.Extensions.Options.Options.Create(new ApplicationAuditCompletionOutboxOptions
+            {
+                DefaultDestination = publisher.Destination
+            }), [publisher], TimeProvider.System);
+        ApplicationMutationManifest manifest = services.GetRequiredService<IApplicationMutationManifestBuilder>().Build([record]);
+        IApplicationMutationManifestHasher hasher = services.GetRequiredService<IApplicationMutationManifestHasher>();
+        var receipt = new ApplicationMutationAuditReceipt(batch, 1, "Committed", DateTimeOffset.UtcNow,
+            hasher.ComputeHash(manifest), hasher.Algorithm, manifest.SchemaVersion);
+        ApplicationAuditCompletionOutboxEntry staged = Assert.IsType<ApplicationAuditCompletionOutboxEntry>(
+            await outbox.StageAsync(context, receipt, cancellationToken: cancellationToken));
+        _ = await context.SaveChangesAsync(cancellationToken);
+        string key = staged.IdempotencyKey;
+        context.ChangeTracker.Clear();
+        await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken))
+        {
+            _ = await outbox.DispatchReadyAsync(cancellationToken);
+            Assert.Equal(key, Assert.Single(publisher.Keys));
+            await transaction.RollbackAsync(cancellationToken);
+        }
+
+        context.ChangeTracker.Clear();
+        Assert.Equal(ApplicationAuditCompletionOutboxStatuses.Pending,
+            await context.ApplicationAuditCompletionOutboxEntries.AsNoTracking()
+                .Where(item => item.Id == staged.Id).Select(item => item.Status).SingleAsync(cancellationToken));
+        _ = await outbox.DispatchReadyAsync(cancellationToken);
+        Assert.Equal([key, key], publisher.Keys);
+        context.ChangeTracker.Clear();
+        Assert.Equal(ApplicationAuditCompletionOutboxStatuses.Delivered,
+            await context.ApplicationAuditCompletionOutboxEntries.AsNoTracking()
+                .Where(item => item.Id == staged.Id).Select(item => item.Status).SingleAsync(cancellationToken));
+        _ = await outbox.DispatchReadyAsync(cancellationToken);
+        Assert.Equal(2, publisher.Keys.Count);
+    }
+
+    private sealed class RecoveryPublisher : IApplicationAuditCompletionPublisher
+    {
+        public string Destination => "provider-recovery-probe";
+
+        public List<string> Keys { get; } = [];
+
+        public ValueTask<ApplicationAuditCompletionPublishResult> PublishAsync(
+            ApplicationAuditCompletionMessage message, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Keys.Add(message.IdempotencyKey);
+            return ValueTask.FromResult(ApplicationAuditCompletionPublishResult.Success());
+        }
     }
 
     private static async Task AssertMissingMigrationsAsync(DbContext context, CancellationToken cancellationToken)
