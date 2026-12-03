@@ -314,7 +314,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.smoke_all)) && '["ubuntu-latest","windows-latest","macos-latest"]' || github.event_name == 'pull_request' && '["windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+        os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.smoke_all)) && '["ubuntu-latest","windows-latest","macos-latest","ubuntu-24.04-arm"]' || github.event_name == 'pull_request' && '["windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
 
     steps:
       - name: Harden the runner
@@ -413,6 +413,22 @@ jobs:
             --tag contososecurityportal-web:ci `
             .
 
+      - name: Verify native ARM64 container architecture
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test "$(uname -m)" = "aarch64"
+
+          platform="$(docker image inspect \
+            contososecurityportal-web:ci \
+            --format '{{.Os}}/{{.Architecture}}')"
+
+          echo "Container image platform: $platform"
+
+          test "$platform" = "linux/arm64"
+
       - name: Validate scaffolded Docker Compose configuration
         if: runner.os == 'Linux'
         shell: pwsh
@@ -431,6 +447,21 @@ jobs:
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
         run: |
           & "$env:GITHUB_WORKSPACE/scripts/Assert-ComposeRuntimePosture.ps1" -ProjectName contososecurityportal-ci -ServiceName contososecurityportal.web
+
+      - name: Verify running ARM64 container architecture
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        shell: bash
+        working-directory: ./artifacts/scaffold/ContosoSecurityPortal
+        run: |
+          set -euo pipefail
+
+          architecture="$(docker compose \
+            -p contososecurityportal-ci \
+            exec -T contososecurityportal.web uname -m)"
+
+          echo "Running container architecture: $architecture"
+
+          test "$architecture" = "aarch64"
 
       - name: Verify scaffolded Docker health endpoint
         if: runner.os == 'Linux'
@@ -535,7 +566,7 @@ jobs:
         if: always() && runner.os == 'Linux' && steps.zap-scan.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: dast-ncat-zap
+          name: dast-ncat-zap-${{ runner.arch }}
           path: ./artifacts/dast/ncat
           if-no-files-found: warn
           retention-days: 7
