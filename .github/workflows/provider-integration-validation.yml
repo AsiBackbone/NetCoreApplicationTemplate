@@ -1,0 +1,74 @@
+name: EF Core 11 provider integration validation
+
+on:
+  push:
+    branches:
+      - release/3.0.0
+    paths:
+      - '.github/workflows/provider-integration-validation.yml'
+      - 'eng/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'contracts/audit-completion/**'
+      - '.template.config/**'
+      - '.template.content/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - 'nuget.config'
+      - '.editorconfig'
+      - '.gitattributes'
+      - 'NetCoreApplicationTemplate.slnx'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provider-integration-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sqlserver2019:
+    name: SQL Server 2019 / compatibility 150
+    if: github.ref == 'refs/heads/release/3.0.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Execute isolated SQL Server release validation
+        shell: bash
+        run: bash eng/provider-validation/Run-SqlServer2019Validation.sh
+
+      - name: Retain provider validation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sqlserver2019-provider-validation-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            artifacts/efcore11-provider-validation/engine/*.txt
+            artifacts/efcore11-provider-validation/*/commit.txt
+            artifacts/efcore11-provider-validation/*/dependency-graph.json
+            artifacts/efcore11-provider-validation/*/migration-inventory.txt
+            artifacts/efcore11-provider-validation/*/query-inventory.txt
+            artifacts/efcore11-provider-validation/*/summary.json
+            artifacts/efcore11-provider-validation/*/initial-sqlserver-migration/*.cs
