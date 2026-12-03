@@ -425,6 +425,13 @@ jobs:
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
         run: docker compose -p contososecurityportal-ci up --build --detach
 
+      - name: Verify scaffolded Docker runtime isolation
+        if: runner.os == 'Linux'
+        shell: pwsh
+        working-directory: ./artifacts/scaffold/ContosoSecurityPortal
+        run: |
+          & "$env:GITHUB_WORKSPACE/scripts/Assert-ComposeRuntimePosture.ps1" -ProjectName contososecurityportal-ci
+
       - name: Verify scaffolded Docker health endpoint
         if: runner.os == 'Linux'
         shell: pwsh

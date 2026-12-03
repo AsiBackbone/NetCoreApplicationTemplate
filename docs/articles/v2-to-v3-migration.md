@@ -54,3 +54,11 @@ dotnet test --solution .\<solution>.slnx --configuration Release --no-build --no
 ```
 
 Then start a hardened Production configuration and deliberate invalid/missing variants. Confirm which conditions fail startup and which produce the documented warnings before deployment approval.
+
+## .NET 11 container and hardware deployment gate
+
+Before moving any generated deployment from .NET 10 to .NET 11, use the [container and CPU preflight](container-compatibility-net11.md). In particular, x86/x64 hosts must satisfy the .NET 11 x86-64-v2 baseline; do not apply x86 CPU flags to ARM64. Validate the actual host/virtual CPU exposed to containers, the image architecture, startup, non-root execution, loopback-only local publishing, persistent writable data/key/log mounts, and production-only trusted proxies and hosts. Treat a read-only production root filesystem as a deployment policy requiring separately mounted writable application paths, not as a property guaranteed by this development Compose file.
+
+The repository selects `Microsoft.Testing.Platform` in `global.json`; its dedicated coverage script writes to `artifacts/test-results`. The .NET 11 VSTest artifact-base-directory breaking change does not automatically apply to these MTP runs. If a consumer switches to VSTest or runs tests inside a read-only container, provision a writable **test-only** artifact base directory. Do not make the deployed application filesystem broadly writable to accommodate test tooling.
+
+Do not close the container validation gate solely because the base-image tags or digests are pinned. Capture the CI-generated scaffold smoke test, `/health/live` probe, release-image Trivy scan, SBOM, signed OCI digest, and attestation for the exact release candidate. Refresh both pinned image digests in coordination with the SDK baseline task and rerun validation if either digest changes.

@@ -31,6 +31,10 @@ services:
       # Local Docker development only.
       # Production deployments should prefer explicit KnownProxies or KnownNetworks.
       ProjectTemplate__ForwardedHeaders__ClearKnownNetworksAndProxies: ${PROJECTTEMPLATE_FORWARDEDHEADERS_CLEARKNOWNNETWORKSANDPROXIES:-true}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     volumes:
       - projecttemplate-data:/app/data
       - projecttemplate-data-protection-keys:/app/data-protection-keys

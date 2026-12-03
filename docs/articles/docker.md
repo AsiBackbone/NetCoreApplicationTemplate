@@ -21,7 +21,7 @@ The Dockerfile uses a multi-stage build:
 - `mcr.microsoft.com/dotnet/sdk:11.0.100` for restore and publish.
 - `mcr.microsoft.com/dotnet/aspnet:11.0` for the runtime image.
 
-The runtime image runs as the built-in non-root .NET container user and exposes port `8080`.
+The runtime image runs as the built-in non-root .NET container user and exposes port `8080`. Compose also drops Linux capabilities and disables privilege escalation. The Compose file is a **development** deployment: it does not promise a read-only root filesystem or production-grade forwarded-header trust. See the [.NET 11 container/CPU deployment preflight](container-compatibility-net11.md) before shipping to production.
 
 ## Run with Docker
 
