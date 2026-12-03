@@ -476,7 +476,7 @@ public sealed class AuthenticationTests
             ["ProjectTemplate:Authentication:Providers:Saml2:DisplayName"] = "SAML2",
             ["ProjectTemplate:Authentication:Providers:Saml2:EntityId"] = "https://ProjectTemplate.example/saml2",
             ["ProjectTemplate:Authentication:Providers:Saml2:MetadataUrl"] = "",
-            ["ProjectTemplate:Authentication:Providers:Saml2:ModulePath"] = "/Saml2/Acs"
+            ["ProjectTemplate:Authentication:Providers:Saml2:ModulePath"] = "/Saml2"
         });
 
         IAuthenticationSchemeProvider schemeProvider = factory.Services
@@ -502,7 +502,7 @@ public sealed class AuthenticationTests
             ["ProjectTemplate:Authentication:Providers:Saml2:Enabled"] = "true",
             ["ProjectTemplate:Authentication:Providers:Saml2:EntityId"] = "https://ProjectTemplate.example/saml2",
             ["ProjectTemplate:Authentication:Providers:Saml2:MetadataUrl"] = "",
-            ["ProjectTemplate:Authentication:Providers:Saml2:ModulePath"] = "/Saml2/Acs"
+            ["ProjectTemplate:Authentication:Providers:Saml2:ModulePath"] = "/Saml2"
         });
 
         OptionsValidationException exception = Assert.Throws<OptionsValidationException>(() =>
@@ -829,7 +829,7 @@ public sealed class AuthenticationTests
                 ["ProjectTemplate:Authentication:Providers:Saml2:DisplayName"] = "SAML2",
                 ["ProjectTemplate:Authentication:Providers:Saml2:EntityId"] = "https://ProjectTemplate.example.test/saml2",
                 ["ProjectTemplate:Authentication:Providers:Saml2:MetadataUrl"] = "https://idp.example.test/metadata",
-                ["ProjectTemplate:Authentication:Providers:Saml2:ModulePath"] = "/Saml2/Acs",
+                ["ProjectTemplate:Authentication:Providers:Saml2:ModulePath"] = "/Saml2",
                 ["ProjectTemplate:Authentication:Providers:Saml2:LoadMetadata"] = "false"
             },
 

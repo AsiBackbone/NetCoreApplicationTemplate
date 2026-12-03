@@ -38,6 +38,13 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Security
 
+* Completed the .NET 11 CSRF and external-authentication assurance pass with
+  successful OAuth and OIDC authorization-code transactions, OIDC pushed
+  authorization, and a signed, state-bound cross-site SAML assertion consumer
+  service flow. Corrected the SAML `ModulePath` default from the complete ACS
+  path to the `/Saml2` handler prefix, which correctly produces `/Saml2/Acs`;
+  MVC antiforgery protection remains global and no broad callback exemption was
+  introduced (#740).
 * External login persistence now uses exact ordinal equality for the provider
   name and provider user ID pair. A length-prefixed binary identity key makes
   uniqueness independent of SQLite and SQL Server text collations, while the

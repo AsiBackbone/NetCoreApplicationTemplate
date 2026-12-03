@@ -24,18 +24,21 @@ an NCAT token exemption. Review same-site sibling origins as separate trust
 boundaries. Test missing and malformed metadata, invalid/missing tokens, valid
 same-origin tokens, and whether rejected handlers actually mutate state.
 
-For OIDC, .NET 11 validates signed `auth_time` when an effective `max_age` was
-requested. Validate missing, malformed, stale and future values with the selected
-provider and configured clock skew; do not enable the process-wide
+For OIDC, NCAT exposes `MaxAgeSeconds`, maps it to the native `MaxAge` option,
+and validates signed `auth_time` against the protected transaction state and
+configured clock skew. Validate missing, malformed, stale and future values
+with the selected provider; do not enable the process-wide
 `Microsoft.AspNetCore.Authentication.OpenIdConnect.DisableMaxAgeValidation`
-compatibility switch. The current NCAT provider options do not expose MaxAge;
-consumer customization and a controlled signed-token callback fixture require
-separate validation. Retain `SaveTokens=false` by default.
+compatibility switch. Retain `SaveTokens=false` by default. NCAT's compensating
+freshness control remains required until the native .NET 11 implementation is
+independently verified against these regressions.
 
 Review external challenge allowlists, OAuth state/correlation, OIDC nonce and
 form-post, and SAML response validation with the actual configured handlers.
 A callback is not exempt from protocol security because it originates cross-site.
 Do not infer successful callback validation from registration-only tests.
+For SAML, `ModulePath` is a handler prefix; the ACS is `ModulePath` plus `/Acs`.
+The default `/Saml2` prefix therefore produces `/Saml2/Acs`.
 
 Persisted external identities use exact ordinal equality for the provider name
 and provider user ID pair. Casing, whitespace, and Unicode normalization forms

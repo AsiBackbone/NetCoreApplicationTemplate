@@ -31,12 +31,11 @@ public sealed class Saml2AuthenticationOptions
     public string MetadataUrl { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the relative request path that the application listens on for SAML2 authentication callbacks.
+    /// Gets or sets the relative route prefix used by the SAML2 authentication handler.
     /// </summary>
-    /// <remarks>This path is used by the authentication middleware to receive SAML2 assertions from the
-    /// identity provider. It should match the Assertion Consumer Service (ACS) endpoint configured with the identity
-    /// provider.</remarks>
-    public string ModulePath { get; set; } = "/Saml2/Acs";
+    /// <remarks>The assertion consumer service endpoint is this prefix followed by <c>/Acs</c>. For example,
+    /// the default prefix produces <c>/Saml2/Acs</c>.</remarks>
+    public string ModulePath { get; set; } = "/Saml2";
 
     /// <summary>
     /// Gets or sets a value indicating whether metadata should be loaded.

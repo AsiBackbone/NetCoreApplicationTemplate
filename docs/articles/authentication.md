@@ -101,7 +101,7 @@ External SAML2 provider integration is disabled by default. To enable it, config
         "DisplayName": "SAML2",
         "EntityId": "https://localhost:5001/saml2",
         "MetadataUrl": "https://idp.example.com/metadata",
-        "ModulePath": "/Saml2/Acs",
+        "ModulePath": "/Saml2",
         "LoadMetadata": true,
         "RequireSignedAssertions": true,
         "ValidateCertificates": true
@@ -110,6 +110,14 @@ External SAML2 provider integration is disabled by default. To enable it, config
   }
 }
 ```
+`ModulePath` is the SAML handler route prefix, not the complete callback path.
+The handler appends `/Acs`, so the default `/Saml2` prefix produces the
+assertion consumer service endpoint `/Saml2/Acs`. Register that complete ACS
+URL with the identity provider. Cross-site form posts to the ACS are accepted
+only after the SAML handler validates the protected request state, response
+issuer, signature, assertion conditions, audience, destination, and
+`InResponseTo` value; this does not exempt MVC actions from antiforgery tokens.
+
 _Do not commit real certificates, private keys, or real IdP metadata to source control. Use user secrets, environment variables, deployment secrets, or a secure secret store._
 
 ## Microsoft External Provider
