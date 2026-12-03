@@ -314,7 +314,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.include_macos)) && '["ubuntu-latest","windows-latest","macos-latest"]' || github.event_name == 'pull_request' && '["windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+        os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.smoke_all)) && '["ubuntu-latest","windows-latest","macos-latest"]' || github.event_name == 'pull_request' && '["windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
 
     steps:
       - name: Harden the runner
