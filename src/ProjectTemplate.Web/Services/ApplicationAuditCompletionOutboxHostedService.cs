@@ -58,7 +58,13 @@ public sealed partial class ApplicationAuditCompletionOutboxHostedService(
             {
                 break;
             }
-            catch (Exception exception)
+            // Cancellation without a host stop request is not a transient delivery failure.
+            // Surface it to the host rather than masking a broken dependency with retries.
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
             {
                 cycleFailure = exception;
                 consecutiveFailureCount++;
