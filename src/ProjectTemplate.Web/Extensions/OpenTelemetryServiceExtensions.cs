@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using OpenTelemetry;
 using OpenTelemetry.Exporter;
@@ -70,6 +71,9 @@ public static class OpenTelemetryServiceExtensions
                     tracing.AddHttpClientInstrumentation();
                 }
 
+                // Minimize completed HTTP activities before any template trace exporter observes them.
+                tracing.AddProcessor(new HttpTracePrivacyProcessor());
+
                 if (options.Otlp.Enabled)
                 {
                     tracing.AddOtlpExporter(exporterOptions => ConfigureOtlpExporter(exporterOptions, options.Otlp));
@@ -99,6 +103,30 @@ public static class OpenTelemetryServiceExtensions
         }
 
         return services;
+    }
+
+    /// <summary>
+    /// Removes raw HTTP request identifiers before trace export while retaining route templates.
+    /// </summary>
+    private sealed class HttpTracePrivacyProcessor : BaseProcessor<Activity>
+    {
+        public override void OnEnd(Activity data)
+        {
+            if (data.Kind is not (ActivityKind.Server or ActivityKind.Client) ||
+                (data.GetTagItem("http.request.method") is null && data.GetTagItem("http.method") is null))
+            {
+                return;
+            }
+
+            // Current and legacy HTTP semantic conventions can contain user-controlled values.
+            _ = data.SetTag("url.path", null);
+            _ = data.SetTag("url.query", null);
+            _ = data.SetTag("url.full", null);
+            _ = data.SetTag("http.url", null);
+            _ = data.SetTag("http.target", null);
+            _ = data.SetTag("user_agent.original", null);
+            _ = data.SetTag("http.user_agent", null);
+        }
     }
 
     private static void ConfigureOtlpExporter(
