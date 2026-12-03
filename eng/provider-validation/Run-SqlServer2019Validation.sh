@@ -154,11 +154,11 @@ IF NOT EXISTS (SELECT 1 FROM sys.databases WHERE database_id = DB_ID() AND compa
     THROW 51002, 'Unexpected database compatibility level.', 1;
 IF NOT EXISTS (SELECT 1 FROM sys.dm_exec_connections WHERE session_id = @@SPID AND encrypt_option = 'TRUE')
     THROW 51003, 'Bootstrap connection was not encrypted.', 1;
-SELECT CONCAT('Engine version: ', SERVERPROPERTY('ProductVersion'));
-SELECT CONCAT('Engine edition: ', SERVERPROPERTY('Edition'));
+SELECT CONCAT('Engine version: ', CONVERT(nvarchar(128), SERVERPROPERTY('ProductVersion')));
+SELECT CONCAT('Engine edition: ', CONVERT(nvarchar(128), SERVERPROPERTY('Edition')));
 SELECT CONCAT('Compatibility level: ', compatibility_level) FROM sys.databases WHERE database_id = DB_ID();
 SELECT CONCAT('Bootstrap encryption: ', encrypt_option) FROM sys.dm_exec_connections WHERE session_id = @@SPID;" \
-    > "$evidence/engine/server-version.txt"
+    2>&1 | tee "$evidence/engine/server-version.txt"
 
 # Assert that the scoped principal can connect with certificate validation and
 # cannot act as sysadmin. Keep SA out of all subsequent validation processes.
