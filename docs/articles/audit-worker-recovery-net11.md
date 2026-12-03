@@ -34,4 +34,19 @@ Phase 4 adds SQLite fault injection before and after transaction commit, plus au
 
 The outbox branch coverage tests simulate a failed delivery acknowledgement write and reopen file-backed SQLite to replay the persisted key against an idempotent test publisher. Reconciliation tests inject a failure during the second finding insert and a guarded remediation conflict, then verify recovery. These are fault-injection tests, not proof of a real process crash or destination durability. Run the new commit-retry and context-isolation tests and the live provider probe; retain results with the release evidence. Actual deployment restart behavior, live SQL Server network/commit fault injection, destination durability and security-critical coverage verification remain separate release assurance checks. Capture event IDs, health transitions, persisted records, process-exit observations, and idempotency evidence. These scenarios must pass before checking off the full release-blocking issue.
 
+## Release assurance checklist
+
+Review evidence for the same candidate commit on `release/3.0.0`; passing results from an earlier commit do not validate later changes. The existing CI workflow runs on pushes to this branch and enforces the repository-wide 75% line coverage threshold and the configured security-critical file floors. Do not lower those thresholds to obtain a passing run. The separate EF Core 11 provider integration workflow exercises the installed-package matrix and live SQL Server 2019 at compatibility level 150.
+
+| Issue #743 criterion | Evidence to review |
+| --- | --- |
+| Host startup, run, shutdown and timeout | `AuditGenericHostLifecycleTests`; verify failure propagation and normal shutdown. |
+| Retry, permanent failure and diagnostics | `AuditHostedServiceTests`, `BackgroundServiceRetryDelayTests`, `AuditHostedServiceUnexpectedCancellationTests`, audit integrity health check and outbox branch tests. Review stale health, error events and retry limits. |
+| Rollback, conflict, ambiguous outcome and replay | `ApplicationAuditReconciliationTests`, `ApplicationAuditCompletionOutboxBranchCoverageTests` and the provider recovery probe. Verify stable keys and the simulated destination effect count; the destination model is not a durable external system. |
+| DI disposal and context isolation | `AuditDependencyInjectionDisposalTests` and `ApplicationSaveChangesPipelineContextIsolationTests`; verify primary failure, cleanup failures and isolated persisted evidence. |
+| Provider compatibility, vectors and coverage | Successful provider integration and CI runs for the candidate commit; retain provider summary, vector hash, test results, and coverage report. Review the per-file gate output. |
+| Recovery procedures | This runbook and deployment-specific supervisor, restart, alerting and destination idempotency validation. |
+
+For the actual deployment, record the supervisor policy and observed process exit, restart and health recovery using a disposable environment. Exercise destination deduplication across restart and concurrent delivery. If claiming live SQL Server ambiguous-commit recovery, capture a controlled network/commit fault reproduction; the existing provider rollback probe and SQLite commit interceptor are not equivalent evidence. Do not repeat an ambiguous remediation request without inspecting persisted evidence.
+
 Microsoft compatibility references: [generic-host failure propagation](https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure) and [DI disposal aggregation](https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/dependency-injection-disposal-exceptions).

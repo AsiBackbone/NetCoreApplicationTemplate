@@ -287,12 +287,15 @@ public sealed class ProviderReleaseTests
                 .Where(item => item.Id == staged.Id).Select(item => item.Status).SingleAsync(cancellationToken));
         _ = await outbox.DispatchReadyAsync(cancellationToken);
         Assert.Equal([key, key], publisher.Keys);
+        Assert.Equal(key, Assert.Single(publisher.SimulatedEffects));
         context.ChangeTracker.Clear();
         Assert.Equal(ApplicationAuditCompletionOutboxStatuses.Delivered,
             await context.ApplicationAuditCompletionOutboxEntries.AsNoTracking()
                 .Where(item => item.Id == staged.Id).Select(item => item.Status).SingleAsync(cancellationToken));
         _ = await outbox.DispatchReadyAsync(cancellationToken);
         Assert.Equal(2, publisher.Keys.Count);
+        Assert.Equal(key, Assert.Single(publisher.SimulatedEffects));
+        TestContext.Current.SendDiagnosticMessage("Audit recovery probe passed: rollback, remediation, and idempotent replay.");
     }
 
     private sealed class RecoveryPublisher : IApplicationAuditCompletionPublisher
@@ -301,11 +304,15 @@ public sealed class ProviderReleaseTests
 
         public List<string> Keys { get; } = [];
 
+        // Models an idempotent destination within this test process only.
+        public HashSet<string> SimulatedEffects { get; } = new(StringComparer.Ordinal);
+
         public ValueTask<ApplicationAuditCompletionPublishResult> PublishAsync(
             ApplicationAuditCompletionMessage message, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             Keys.Add(message.IdempotencyKey);
+            _ = SimulatedEffects.Add(message.IdempotencyKey);
             return ValueTask.FromResult(ApplicationAuditCompletionPublishResult.Success());
         }
     }
