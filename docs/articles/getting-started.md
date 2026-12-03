@@ -4,7 +4,7 @@ This guide explains how to clone, build, test, run, and locally document the .NE
 
 ## Prerequisites
 
-- .NET SDK 10.0 or later
+- .NET SDK 11.0.100 or a later 11.0.1xx patch
 - Git
 - Visual Studio 2026 or another .NET-capable editor
 - Optional: EF Core CLI tools
@@ -15,9 +15,9 @@ This guide explains how to clone, build, test, run, and locally document the .NE
 ```powershell
 git clone https://github.com/AsiBackbone/NetCoreApplicationTemplate.git
 cd NetCoreApplicationTemplate
-dotnet restore
-dotnet build --configuration Release
-dotnet test --configuration Release
+dotnet restore NetCoreApplicationTemplate.slnx --locked-mode
+dotnet build NetCoreApplicationTemplate.slnx --configuration Release --no-restore
+dotnet test --solution NetCoreApplicationTemplate.slnx --configuration Release --no-build --no-restore
 ```
 
 ## Run the Web Application

@@ -135,6 +135,19 @@ Tagged releases generate an SPDX SBOM and a SHA-256 manifest from this exact `.n
 
 See [Container Release Publishing](container-publish.md#durable-release-assets) for the release asset contract and tested consumer verification commands.
 
+### Signature verification and signature requirements
+
+.NET 11 verifies a signed template package downloaded from a configured or additional NuGet source when platform verification is enabled. Verification and requiring a signature are separate policies:
+
+- `signatureValidationMode=accept` (the default) verifies a package that is signed but permits an unsigned package when the source does not require repository signing.
+- `signatureValidationMode=require` rejects an unsigned package and requires the signature to match a configured trusted signer.
+- A local `.nupkg` path install is outside the source-download verification behavior. Release validation therefore places the candidate in an isolated local feed and installs it by exact package ID and version.
+- Windows always enables verification. Linux enables it by default. macOS requires `DOTNET_NUGET_SIGNATURE_VERIFICATION=true` when verification evidence is required. Do not set the variable to `false` to work around a verification failure.
+
+Private-feed operators must define their own source, package-source mapping, `signatureValidationMode`, and trusted author/repository signers in the applicable `nuget.config`. NCAT's current locally built package is unsigned, and the package NuGet.org serves has a NuGet.org repository signature rather than an NCAT author signature. The detached Sigstore bundle verifies only the byte-identical GitHub Release package and is not evaluated by `dotnet new install`.
+
+The release gate runs `eng/Test-TemplatePackageSignaturePolicy.ps1` against signed, unsigned, tampered, and untrusted-policy cases without disabling verification. It runs `eng/Test-CleanTemplatePackageConsumer.ps1` first against the exact candidate package in a clean SDK/template/NuGet cache and then, after publication, against the exact package ID and version served by NuGet.org. Both runs generate every combination in `eng/template-option-matrix.json`, then perform locked restore, Release build, and Microsoft.Testing.Platform tests.
+
 ## Install the Template Package
 
 Install the published package from NuGet:
@@ -206,12 +219,12 @@ This mode is appropriate for lightweight applications, workers, external modules
 
 ```powershell
 cd ContosoSecurityPortal
-dotnet restore --locked-mode
-dotnet build --configuration Release
-dotnet test --configuration Release
+dotnet restore ContosoSecurityPortal.slnx --locked-mode
+dotnet build ContosoSecurityPortal.slnx --configuration Release --no-restore
+dotnet test --solution ContosoSecurityPortal.slnx --configuration Release --no-build --no-restore
 ```
 
-The generated `global.json` explicitly selects Microsoft.Testing.Platform, and the generated test project references `xunit.v3`. This keeps the test runner posture deterministic across local development and CI rather than relying on SDK inference.
+The generated `global.json` explicitly selects Microsoft.Testing.Platform, and the generated test project references `xunit.v3`. This keeps the test runner posture deterministic across local development and CI rather than relying on SDK inference. The release smoke test uses the actual MTP solution syntax, `dotnet test --solution <name>.slnx`.
 
 Every generated project includes a checked-in `packages.lock.json`. Use `--locked-mode` in CI and other repeatable builds so restore fails when declared dependencies and the recorded graph differ. After an intentional dependency change, run `dotnet restore --force-evaluate`, review the resulting lock-file changes, and commit them with the package update.
 

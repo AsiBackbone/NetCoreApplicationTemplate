@@ -22,7 +22,7 @@ The generated solution includes a production-oriented baseline for common web ap
 
 ## Prerequisites
 
-- .NET SDK 10.0 or later.
+- .NET SDK 11.0.100 or a later 11.0.1xx patch.
 - Docker Desktop or a compatible container runtime, only if you plan to use Docker Compose.
 
 The generated project includes `global.json` so SDK selection is consistent across local development and CI validation. The same file explicitly selects Microsoft.Testing.Platform for `dotnet test`, and the generated test project uses the standard `xunit.v3` package.
@@ -94,7 +94,7 @@ When `--dbProvider none` is used, the generated data access configuration select
 ## Restore
 
 ```powershell
-dotnet restore --locked-mode
+dotnet restore ProjectTemplate.slnx --locked-mode
 ```
 
 Each project includes a checked-in `packages.lock.json`. Locked mode restores the exact dependency graph recorded in those files and fails when project dependencies and lock files no longer agree. After intentionally changing package dependencies, run `dotnet restore --force-evaluate`, review the lock-file changes, and commit them with the dependency update.
@@ -102,14 +102,16 @@ Each project includes a checked-in `packages.lock.json`. Locked mode restores th
 ## Build
 
 ```powershell
-dotnet build --configuration Release
+dotnet build ProjectTemplate.slnx --configuration Release --no-restore
 ```
 
 ## Test
 
 ```powershell
-dotnet test --configuration Release
+dotnet test --solution ProjectTemplate.slnx --configuration Release --no-build --no-restore
 ```
+
+The `--solution` form is the configured Microsoft.Testing.Platform CLI syntax. Use it for repeatable local and CI validation of the generated `.slnx` solution.
 
 ## Run Locally
 

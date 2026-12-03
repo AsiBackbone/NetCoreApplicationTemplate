@@ -6,6 +6,31 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ## Unreleased
 
+### Added
+
+* Added a clean .NET 11 template-package consumer gate that installs one exact
+  candidate from an isolated feed and validates all six authentication/database
+  combinations through manifest checks, locked restore, Release build, and the
+  configured Microsoft.Testing.Platform `.slnx` test command. The protected
+  publish workflow separately downloads, verifies, and repeats the matrix for
+  the repository-signed package NuGet.org serves after publication (#746).
+
+### Security
+
+* Added positive and negative template signature-policy tests for a valid
+  NuGet.org repository signature, unsigned local-feed behavior under `accept`
+  and `require`, a tampered signed package, and an untrusted signer policy.
+  Renewed the dated NuGet author-signing deferral after reviewing certificate
+  custody and continuity constraints, with the next review due by 2027-06-30
+  or the first 3.1.0 release candidate (#746).
+
+### Documentation
+
+* Documented local/private feed trust configuration, the distinct NuGet
+  repository-signing, author-signing, Sigstore, provenance, SBOM and hash
+  boundaries, the post-publication incident path, and the actual
+  Microsoft.Testing.Platform `--solution <name>.slnx` onboarding command (#746).
+
 ## 3.0.0-preview.1 - 2026-12-02
 
 ### Changed

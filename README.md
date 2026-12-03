@@ -36,8 +36,13 @@ Evaluating whether this ASP.NET Core baseline fits your application? Scaffold a 
 dotnet new install NetCoreApplicationTemplate
 dotnet new netcoreapp-template -n NcatEval
 cd NcatEval
+dotnet restore NcatEval.slnx --locked-mode
+dotnet build NcatEval.slnx --configuration Release --no-restore
+dotnet test --solution NcatEval.slnx --configuration Release --no-build --no-restore
 dotnet run --project src/NcatEval.Web --launch-profile http
 ```
+
+The generated `global.json` selects Microsoft.Testing.Platform. With that configured runner, identify the solution with `dotnet test --solution NcatEval.slnx`; the bare `dotnet test` form is not the release-smoke command.
 
 The app listens on `http://localhost:5195`. In a second terminal, look for three behaviors:
 

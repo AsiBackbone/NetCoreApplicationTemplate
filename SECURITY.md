@@ -130,7 +130,7 @@ Plaintext credentials are not allowed in workflow files, repository files, examp
 
 ## Package Signing and External Contributor Controls
 
-NuGet package author signing remains deferred while the repository remains solo-maintained and official package artifacts are produced only through the maintainer-controlled release workflow. The dated decision record is [ADR-0005: Defer NuGet Package Signing](docs/adr/0005-defer-nuget-package-signing.md).
+NuGet package author signing remains deferred while the repository remains solo-maintained and official package artifacts are produced only through the maintainer-controlled release workflow. The decision was explicitly reviewed and renewed for 3.0.0 on 2026-12-03; the next review is due no later than 2027-06-30 or before the first 3.1.0 release candidate. The dated decision record and custody/continuity requirements are in [ADR-0005: Defer NuGet Package Signing](docs/adr/0005-defer-nuget-package-signing.md).
 
 NuGet.org publication uses NuGet Trusted Publishing through GitHub Actions OIDC for the current `NetCoreApplicationTemplate` package line. Official package artifacts are produced only by the maintainer-controlled release workflow. External contributors do not publish NuGet packages directly and are not expected to sign generated `.nupkg` artifacts. If package signing is introduced later, release artifacts should be signed by a project-controlled certificate through the protected release workflow, not by individual contributors.
 

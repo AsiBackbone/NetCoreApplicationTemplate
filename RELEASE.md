@@ -38,6 +38,8 @@ Complete these checks before tagging a stable release:
 - Confirm tag/version agreement checks are part of the release gate.
 - Run the release build quality commands documented in `docs/articles/build-quality.md`.
 - Run the template smoke-test workflow against the release branch or release-candidate tag.
+- Confirm the `Clean template package consumer` check installed the exact candidate by package ID/version from an isolated feed and passed all six option combinations through locked restore, Release build, and `dotnet test --solution <name>.slnx` under Microsoft.Testing.Platform.
+- Confirm the .NET 11 signature-policy evidence covers a valid repository-signed package, unsigned candidate behavior under both `accept` and `require`, tampered signed-package rejection, and rejection when the signer is outside the configured trust policy. Do not disable verification to make a case pass.
 - Confirm scaffolded output matches `eng/scaffold-manifest.default.json`.
 - Confirm scaffolded output contains no maintainer-only files.
 - Confirm the template package ID remains `NetCoreApplicationTemplate` unless the release is intentionally changing package identity.
@@ -92,7 +94,7 @@ Recommended order:
 
 Before publication, confirm one of the following is true:
 
-- Package author signing remains deferred under [ADR-0005](docs/adr/0005-defer-nuget-package-signing.md), its mandatory review date has not passed, and no early review trigger applies.
+- Package author signing remains deferred under [ADR-0005](docs/adr/0005-defer-nuget-package-signing.md), the 2026-12-03 3.0.0 review remains current, its next mandatory review date has not passed, and no early review trigger applies.
 - A project-controlled signing certificate, timestamping approach, and signing policy are configured and documented.
 
 External contributors are not expected to sign release packages. Official packages should be produced only by the maintainer-controlled release workflow.
@@ -119,26 +121,27 @@ After creating the release candidate or stable release:
 12. Confirm the exact `.nupkg` downloaded from the GitHub Release satisfies the package-manifest hash, its GitHub attestation verifies, and its `.sigstore.json` bundle verifies with the `templatePackageSignature.verificationCommand` recorded in `release-evidence-manifest.json`.
 13. Confirm the OCI digest satisfies both the Cosign signature and GitHub provenance verification commands recorded in `container-image-manifest.json`.
 14. Review the OpenSSF Scorecard Signed-Releases result after publication. Treat it as a discoverability signal, not as proof that a signature is valid.
+15. Confirm the protected package workflow downloaded the exact package ID/version from NuGet.org, passed `dotnet nuget verify --all` on the repository-signed bytes, and passed the clean six-option consumer matrix. Do not compare its hash to the GitHub Release `.nupkg`: NuGet.org repository signing intentionally changes the bytes.
 
 ## 7. Clean-Environment Post-Release Validation
 
 After package publication, validate the published package from a clean environment rather than relying only on the repository workspace.
 
-Recommended smoke test:
+The protected package workflow performs the authoritative post-publication smoke test with an isolated .NET CLI home, template hive, NuGet cache, exact package version, all six option combinations, and the generated `.slnx` solution. For a manual reproduction of one default scaffold:
 
 ```powershell
 mkdir C:\Temp\NetCoreApplicationTemplate-smoke
 cd C:\Temp\NetCoreApplicationTemplate-smoke
 
 dotnet new uninstall NetCoreApplicationTemplate
-dotnet new install NetCoreApplicationTemplate
+dotnet new install NetCoreApplicationTemplate@VERSION
 
 dotnet new netcoreapp-template -n SmokeTestApp
 cd SmokeTestApp
 
-dotnet restore
-dotnet build --configuration Release
-dotnet test --configuration Release
+dotnet restore SmokeTestApp.slnx --locked-mode
+dotnet build SmokeTestApp.slnx --configuration Release --no-restore
+dotnet test --solution SmokeTestApp.slnx --configuration Release --no-build --no-restore
 ```
 
 Then confirm:
@@ -148,6 +151,16 @@ Then confirm:
 - No maintainer-only files are scaffolded.
 - README/package usage instructions match the published package behavior.
 - The generated app can be started locally using documented instructions.
+
+### Post-publication failure and recovery
+
+NuGet publication is immutable and happens before the NuGet-served consumer check. If signature verification, package identity, restore, build, tests, or onboarding fails after publication:
+
+1. The package workflow must fail, which prevents the dependent container publication and release-complete job from succeeding.
+2. Do not delete or replace the tag, GitHub Release package, Sigstore bundle, provenance, SBOM, hashes, scan results, or other evidence. Preserve the failed run and package bytes for incident analysis.
+3. Open or update a release-blocking incident, record the exact package ID/version, commit, workflow run, failing option and diagnostics, and assess whether the published NuGet version should be deprecated with a warning.
+4. Do not repush the same version or bypass signature verification. Correct the defect on a new version, rerun every pre-publication gate, obtain maintainer approval, and publish through the protected stable-release workflow.
+5. If container or documentation publication partially occurred, stop further promotion and record each affected surface. Resume only with an explicit recovery decision tied to the incident.
 
 ## 8. Visual Studio Template Validation
 

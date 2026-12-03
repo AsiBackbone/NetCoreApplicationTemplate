@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TemplateRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</TemplateRepositoryRoot>
-    <PackageId>NetCoreApplicationTemplate</PackageId>
+    <PackageId>$(TemplatePackageId)</PackageId>
     <Title>.NET Core Application Template</Title>
     <Authors>Christopher D. Cavell</Authors>
     <Description>Reusable, production-oriented ASP.NET Core baseline template with structured logging, security headers, forwarded headers, rate limiting, centralized error handling, cookie authentication, authenticated-by-default routed endpoints, policy-based authorization, and EF Core-ready structure. Generated applications still require application-specific configuration, deployment controls, testing, and security review.</Description>

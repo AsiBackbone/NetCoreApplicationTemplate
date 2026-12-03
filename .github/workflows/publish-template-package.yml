@@ -59,6 +59,7 @@ jobs:
             "Template smoke test (ubuntu-latest)"
             "Template smoke test (windows-latest)"
             "Template smoke test (macos-latest)"
+            "Clean template package consumer"
             "Template options (cookie + sqlite)"
             "Template options (cookie + sqlserver)"
             "Template options (cookie + none)"
@@ -177,7 +178,7 @@ jobs:
       - verify-ci
       - pack-template
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 60
 
     permissions:
       attestations: write
@@ -204,6 +205,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
 
       - name: Download template package artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -431,3 +437,63 @@ jobs:
             --api-key "$api_key" \
             --source "$PACKAGE_SOURCE" \
             --skip-duplicate
+
+      # NuGet.org repository-signs the ingested bytes, so this is deliberately
+      # separate from the GitHub Release package/Sigstore verification above.
+      # A failure here occurs after immutable publication and blocks the
+      # dependent container job; follow RELEASE.md's incident path.
+      - name: Download and verify the NuGet-served package
+        if: steps.source.outputs.url == 'https://api.nuget.org/v3/index.json'
+        shell: pwsh
+        run: |
+          $props = [xml](Get-Content -LiteralPath ./Directory.Build.props -Raw)
+          $packageId = [string]$props.Project.PropertyGroup.TemplatePackageId
+          $prefix = [string]$props.Project.PropertyGroup.VersionPrefix
+          $suffix = [string]$props.Project.PropertyGroup.VersionSuffix
+          $version = if ([string]::IsNullOrWhiteSpace($suffix)) { $prefix } else { "$prefix-$suffix" }
+          $lowerId = $packageId.ToLowerInvariant()
+          $lowerVersion = $version.ToLowerInvariant()
+          $uri = "https://api.nuget.org/v3-flatcontainer/$lowerId/$lowerVersion/$lowerId.$lowerVersion.nupkg"
+          $output = "./artifacts/nuget-served/$packageId.$version.nupkg"
+          New-Item -ItemType Directory -Path (Split-Path $output) -Force | Out-Null
+
+          for ($attempt = 1; $attempt -le 30; $attempt++) {
+              try {
+                  Invoke-WebRequest -Uri $uri -OutFile $output
+                  break
+              } catch {
+                  if ($attempt -eq 30) { throw }
+                  Write-Host "NuGet package is not available yet (attempt $attempt/30)."
+                  Start-Sleep -Seconds 20
+              }
+          }
+
+          dotnet nuget verify --all $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Validate published NuGet package from a clean environment
+        if: steps.source.outputs.url == 'https://api.nuget.org/v3/index.json'
+        shell: pwsh
+        run: |
+          $props = [xml](Get-Content -LiteralPath ./Directory.Build.props -Raw)
+          $prefix = [string]$props.Project.PropertyGroup.VersionPrefix
+          $suffix = [string]$props.Project.PropertyGroup.VersionSuffix
+          $version = if ([string]::IsNullOrWhiteSpace($suffix)) { $prefix } else { "$prefix-$suffix" }
+          $package = @(Get-ChildItem -LiteralPath ./artifacts/nuget-served -Filter '*.nupkg' -File)
+          if ($package.Count -ne 1) { throw "Expected one NuGet-served package; found $($package.Count)." }
+
+          ./eng/Test-CleanTemplatePackageConsumer.ps1 `
+            -PackageVersion $version `
+            -PackageSource 'https://api.nuget.org/v3/index.json' `
+            -VerificationPackagePath $package[0].FullName `
+            -WorkRoot ./artifacts/published-template-consumer
+
+      - name: Upload post-publication NuGet consumer evidence
+        if: always() && steps.source.outputs.url == 'https://api.nuget.org/v3/index.json'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: published-nuget-template-consumer-evidence
+          path: |
+            ./artifacts/nuget-served/*.nupkg
+            ./artifacts/published-template-consumer/**/consumer-validation.json
+          if-no-files-found: error

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted on 2026-09-12. Review no later than 2027-03-31 or before the first 3.0.0 release candidate, whichever occurs first.
+Accepted on 2026-09-12. Reviewed and renewed for 3.0.0 on 2026-12-03. Review again no later than 2027-06-30 or before the first 3.1.0 release candidate, whichever occurs first.
 
 Decision owner: [@cdcavell](https://github.com/cdcavell), repository and package publishing owner.
 
@@ -40,6 +40,14 @@ Consumers can durably retrieve package identity, composition, hash, source commi
 The review is time-bounded and owner-assigned instead of being an open-ended deferral. Release reviews must not describe Cosign, Trusted Publishing, provenance, or an SBOM as package signing.
 
 The release workflows become coupled at the evidence-publication boundary: both protected publish jobs must finish so the unified release manifest can be assembled and verified.
+
+## 3.0.0 Review and Renewed Deferral (2026-12-03)
+
+The mandatory pre-3.0.0 review found no change to the custody and continuity constraints behind the original decision. The repository and package remain solo-maintained. There is still no project-controlled code-signing certificate service with documented shared custody, timestamping, NuGet.org registration, rotation, revocation, incident response, and recovery ownership independent of one workstation and one maintainer.
+
+NuGet author signing therefore remains deferred through the next review date above. This is a renewed decision, not an inference from Sigstore or NuGet.org repository signing. Consumers whose policy requires an author signature cannot consume the package as compliant. Consumers whose policy accepts the NuGet.org repository signer can validate the repository-signed bytes served by NuGet.org; consumers of a private/local unsigned candidate must keep `signatureValidationMode=accept` or provide an author-signed package trusted by their policy. Verification must not be disabled to bypass a failure.
+
+The 3.0.0 release gate adds clean .NET 11 policy tests for a valid repository-signed package, an unsigned local-feed candidate under both `accept` and `require`, a tampered signed package, and a signed package excluded by the configured trusted-signer policy. It separately validates the exact GitHub Release package with its detached Sigstore bundle before publication and the repository-signed package NuGet.org serves after publication. These tests do not supply the missing author signature and do not change the deferral.
 
 ## Amendment: Sigstore signature for the GitHub Release package (2026-11-12)
 

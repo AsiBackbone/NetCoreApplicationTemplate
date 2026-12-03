@@ -595,6 +595,65 @@ jobs:
         shell: pwsh
         run: dotnet new uninstall NetCoreApplicationTemplate
 
+  clean-template-package-consumer:
+    name: Clean template package consumer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: ${{ env.EGRESS_POLICY }}
+          allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_DOTNET }}
+
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Pack exact candidate package
+        shell: pwsh
+        run: |
+          dotnet pack ./eng/NetCoreApplicationTemplate.Template.csproj `
+            --configuration $env:CONFIGURATION `
+            --output ./artifacts/clean-candidate `
+            /p:ContinuousIntegrationBuild=true
+
+      - name: Validate exact candidate from clean feed and template cache
+        shell: pwsh
+        run: |
+          $package = @(Get-ChildItem -LiteralPath ./artifacts/clean-candidate -Filter '*.nupkg' -File)
+          if ($package.Count -ne 1) { throw "Expected one candidate package; found $($package.Count)." }
+          ./eng/Test-CleanTemplatePackageConsumer.ps1 `
+            -PackagePath $package[0].FullName `
+            -WorkRoot ./artifacts/clean-consumer-evidence
+
+      - name: Validate .NET 11 template signature policy cases
+        shell: pwsh
+        run: |
+          $package = @(Get-ChildItem -LiteralPath ./artifacts/clean-candidate -Filter '*.nupkg' -File)
+          if ($package.Count -ne 1) { throw "Expected one candidate package; found $($package.Count)." }
+          ./eng/Test-TemplatePackageSignaturePolicy.ps1 `
+            -CandidatePackagePath $package[0].FullName `
+            -WorkRoot ./artifacts/signature-policy-evidence
+
+      - name: Upload clean-consumer and signature-policy evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: clean-template-package-consumer-evidence
+          path: |
+            ./artifacts/clean-consumer-evidence/**/consumer-validation.json
+            ./artifacts/signature-policy-evidence/**/signature-policy-validation.json
+          if-no-files-found: error
+
   template-option-matrix-definition:
     name: Template option matrix definition
     runs-on: ubuntu-24.04
