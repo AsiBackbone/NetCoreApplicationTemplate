@@ -1,14 +1,20 @@
 # Verifies the generated development Compose container's observable runtime boundaries.
 # This is a CI smoke gate, not a production read-only filesystem or host-CPU certification.
 [CmdletBinding()]
-param([string]$ProjectName = 'projecttemplate')
+param(
+    [ValidateNotNullOrEmpty()]
+    [string]$ProjectName = 'projecttemplate',
+
+    [ValidateNotNullOrEmpty()]
+    [string]$ServiceName = 'projecttemplate.web'
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$ids = @(& docker compose -p $ProjectName ps -q projecttemplate.web)
+$ids = @(& docker compose -p $ProjectName ps -q $ServiceName)
 if ($LASTEXITCODE -ne 0 -or $ids.Count -ne 1 -or [string]::IsNullOrWhiteSpace($ids[0])) {
-    throw 'Expected exactly one running projecttemplate.web Compose container.'
+    throw "Expected exactly one running Compose container for project '$ProjectName', service '$ServiceName'."
 }
 
 $raw = & docker inspect $ids[0]

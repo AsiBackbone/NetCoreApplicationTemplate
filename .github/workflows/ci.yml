@@ -430,7 +430,7 @@ jobs:
         shell: pwsh
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
         run: |
-          & "$env:GITHUB_WORKSPACE/scripts/Assert-ComposeRuntimePosture.ps1" -ProjectName contososecurityportal-ci
+          & "$env:GITHUB_WORKSPACE/scripts/Assert-ComposeRuntimePosture.ps1" -ProjectName contososecurityportal-ci -ServiceName contososecurityportal.web
 
       - name: Verify scaffolded Docker health endpoint
         if: runner.os == 'Linux'
