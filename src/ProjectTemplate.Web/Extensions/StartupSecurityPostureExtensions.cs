@@ -22,6 +22,16 @@ public static class StartupSecurityPostureExtensions
 
     private const string _allowedHostsConfigurationKey = "AllowedHosts";
 
+    private const string _requireExplicitAllowedHostsConfigurationKey =
+        ApplicationSecurityPostureOptions.SectionName + ":" +
+        nameof(ApplicationSecurityPostureOptions.RequireExplicitAllowedHosts);
+
+    private const string _explicitAllowedHostsFailureMessage =
+        "AllowedHosts must contain explicit deployment host names outside Development. " +
+        "Set AllowedHosts to the public host names this deployment serves. If unrestricted host filtering is an " +
+        "intentional, externally enforced deployment decision, set " +
+        "ProjectTemplate:SecurityPosture:RequireExplicitAllowedHosts to false to retain a startup warning.";
+
     private static readonly Action<ILogger, string, Exception?> _logPermissiveAllowedHosts =
         LoggerMessage.Define<string>(
             LogLevel.Warning,
@@ -131,6 +141,15 @@ public static class StartupSecurityPostureExtensions
 
         if (allowsEveryHost)
         {
+            bool requireExplicitAllowedHosts = configuration.GetValue(
+                _requireExplicitAllowedHostsConfigurationKey,
+                defaultValue: new ApplicationSecurityPostureOptions().RequireExplicitAllowedHosts);
+
+            if (requireExplicitAllowedHosts)
+            {
+                throw new InvalidOperationException(_explicitAllowedHostsFailureMessage);
+            }
+
             _logPermissiveAllowedHosts(logger, _allowedHostsConfigurationKey, null);
         }
     }

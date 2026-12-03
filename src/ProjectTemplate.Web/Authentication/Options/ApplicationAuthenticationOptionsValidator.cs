@@ -76,7 +76,7 @@ public sealed class ApplicationAuthenticationOptionsValidator(IHostEnvironment? 
             failures);
     }
 
-    private static void ValidateOpenIdConnectProvider(
+    private void ValidateOpenIdConnectProvider(
         OpenIdConnectAuthenticationOptions options,
         ICollection<string> failures)
     {
@@ -102,6 +102,11 @@ public sealed class ApplicationAuthenticationOptionsValidator(IHostEnvironment? 
         Require(
             options.Scopes.Any(scope => !string.IsNullOrWhiteSpace(scope)),
             $"{prefix}:Scopes must contain at least one non-empty value when the OpenID Connect provider is enabled.",
+            failures);
+
+        Require(
+            !options.SaveTokens || _environment?.IsDevelopment() == true,
+            $"{prefix}:SaveTokens must be false outside the Development environment to avoid persisting provider tokens in the authentication session.",
             failures);
     }
 

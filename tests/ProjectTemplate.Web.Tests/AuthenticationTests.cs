@@ -2,6 +2,8 @@ using System.Net;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using ProjectTemplate.Web.Authentication.Extensions;
 using ProjectTemplate.Web.Authentication.Options;
@@ -768,6 +770,54 @@ public sealed class AuthenticationTests
             StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void EnabledOpenIdConnectProvider_SaveTokensOutsideDevelopment_FailsStartup()
+    {
+        Dictionary<string, string?> configuration = CreateEnabledAuthenticationConfiguration("OpenIdConnect");
+        configuration["ProjectTemplate:Authentication:Providers:OpenIdConnect:SaveTokens"] = "true";
+
+        using ApplicationWebApplicationFactory factory = CreateFactory(configuration);
+
+        OptionsValidationException exception = Assert.Throws<OptionsValidationException>(() =>
+            factory.Services
+                .GetRequiredService<IOptions<ApplicationAuthenticationOptions>>()
+                .Value);
+
+        Assert.Contains(
+            "ProjectTemplate:Authentication:Providers:OpenIdConnect:SaveTokens must be false outside the Development environment",
+            exception.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EnabledOpenIdConnectProvider_SaveTokensInDevelopment_IsExplicitlySupported()
+    {
+        ApplicationAuthenticationOptions options = new()
+        {
+            Providers = new ApplicationAuthenticationProviderOptions
+            {
+                OpenIdConnect = new Authentication.Providers.OpenIdConnect.OpenIdConnectAuthenticationOptions
+                {
+                    Enabled = true,
+                    Scheme = "OpenIdConnect",
+                    DisplayName = "OpenID Connect",
+                    Authority = "https://login.example.test",
+                    ClientId = "development-client",
+                    CallbackPath = "/signin-oidc",
+                    ResponseType = "code",
+                    SaveTokens = true,
+                    Scopes = ["openid"]
+                }
+            }
+        };
+        ApplicationAuthenticationOptionsValidator validator = new(
+            new TestHostEnvironment(Environments.Development));
+
+        ValidateOptionsResult result = validator.Validate(name: null, options);
+
+        Assert.True(result.Succeeded);
+    }
+
 
     /// <summary>
     /// Creates a test application factory with the supplied in-memory configuration overrides.
@@ -861,5 +911,16 @@ public sealed class AuthenticationTests
                 providerName,
                 "Unsupported authentication provider.")
         };
+    }
+
+    private sealed class TestHostEnvironment(string environmentName) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = environmentName;
+
+        public string ApplicationName { get; set; } = "ProjectTemplate.Web.Tests";
+
+        public string ContentRootPath { get; set; } = Directory.GetCurrentDirectory();
+
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 }

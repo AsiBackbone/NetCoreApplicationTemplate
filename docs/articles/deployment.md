@@ -77,6 +77,18 @@ The Kubernetes manifest includes `10.244.0.0/16` only as an example ingress prox
 
 See [Forwarded Headers and Proxy Support](forwarded-headers.md) for the detailed forwarded header configuration model.
 
+## Host Filtering Startup Rule
+
+Outside Development, 3.0 fails startup when `AllowedHosts` is missing, empty, or contains `*`. Configure the exact public host names, separated with semicolons:
+
+```json
+{
+  "AllowedHosts": "app.example.com;www.example.com"
+}
+```
+
+If a trusted ingress or other external boundary deliberately performs host validation and the application must accept every forwarded host, the deployment may explicitly set `ProjectTemplate:SecurityPosture:RequireExplicitAllowedHosts` to `false`. That opt-out changes the failure to warning event `1005`; it does not make unrestricted host filtering safe or prove the external boundary is configured correctly.
+
 ## Environment-Specific Configuration
 
 Use environment-specific configuration to separate local development settings from production settings.
@@ -193,6 +205,8 @@ Outside Development, the application writes startup warnings for Data Protection
 | `1004` | `KeyEncryptionCertificatePath` is not set, so key-ring files are not encrypted by the application. |
 
 These warnings are informational. Suppress them only after confirming durable shared storage and storage-level encryption are in place.
+
+An absolute path avoids warning `1003`, but it is not proof that the path is persistent or shared. The application cannot determine whether arbitrary filesystem storage survives replacement, is mounted by every replica, has suitable permissions, or meets backup requirements. Deployment validation remains responsible for those properties.
 
 The Docker Compose example mounts `/app/data-protection-keys` from a named volume. This provides restart persistence for local Compose deployments; production replicas require genuinely shared durable storage rather than one volume per host.
 

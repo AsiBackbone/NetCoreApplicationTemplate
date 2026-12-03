@@ -148,12 +148,53 @@ public sealed class StartupSecurityPostureExtensionsTests
     }
 
     [Fact]
-    public void LogApplicationSecurityPosture_ProductionWithWildcardAllowedHosts_EmitsHostFilteringWarning()
+    public void LogApplicationSecurityPosture_NonDevelopmentWithWildcardAllowedHosts_FailsByDefault()
     {
         TestLogger logger = new();
         IConfiguration configuration = CreateConfiguration(
             authenticationEnabled: true,
             allowedHosts: "*");
+        TestHostEnvironment environment = new(Environments.Staging);
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() =>
+            StartupSecurityPostureExtensions.LogApplicationSecurityPosture(
+                logger,
+                configuration,
+                environment));
+
+        Assert.Contains("AllowedHosts must contain explicit deployment host names", exception.Message, StringComparison.Ordinal);
+        Assert.Empty(logger.Entries);
+    }
+
+    [Fact]
+    public void LogApplicationSecurityPosture_NonDevelopmentWithoutAllowedHosts_FailsByDefault()
+    {
+        TestLogger logger = new();
+        IConfiguration configuration = CreateConfiguration(
+            authenticationEnabled: true,
+            allowedHosts: string.Empty);
+        TestHostEnvironment environment = new(Environments.Staging);
+
+        _ = Assert.Throws<InvalidOperationException>(() =>
+            StartupSecurityPostureExtensions.LogApplicationSecurityPosture(
+                logger,
+                configuration,
+                environment));
+
+        Assert.Empty(logger.Entries);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("*")]
+    [InlineData("app.example.com;*")]
+    public void LogApplicationSecurityPosture_ExplicitAllowedHostsOptOut_EmitsWarning(string allowedHosts)
+    {
+        TestLogger logger = new();
+        IConfiguration configuration = CreateConfiguration(
+            authenticationEnabled: true,
+            allowedHosts: allowedHosts,
+            requireExplicitAllowedHosts: false);
         TestHostEnvironment environment = new(Environments.Staging);
 
         StartupSecurityPostureExtensions.LogApplicationSecurityPosture(
@@ -164,23 +205,6 @@ public sealed class StartupSecurityPostureExtensionsTests
         LogEntry entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
         Assert.Contains("AllowedHosts allows every host", entry.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void LogApplicationSecurityPosture_ProductionWithoutAllowedHosts_EmitsHostFilteringWarning()
-    {
-        TestLogger logger = new();
-        IConfiguration configuration = CreateConfiguration(
-            authenticationEnabled: true,
-            allowedHosts: string.Empty);
-        TestHostEnvironment environment = new(Environments.Staging);
-
-        StartupSecurityPostureExtensions.LogApplicationSecurityPosture(
-            logger,
-            configuration,
-            environment);
-
-        _ = Assert.Single(logger.Entries);
     }
 
     [Fact]
@@ -205,7 +229,8 @@ public sealed class StartupSecurityPostureExtensionsTests
         string? allowedHosts = null,
         string? keyRingPath = null,
         string? keyEncryptionCertificatePath = null,
-        bool useDataProtectionDefaults = false)
+        bool useDataProtectionDefaults = false,
+        bool? requireExplicitAllowedHosts = null)
     {
         Dictionary<string, string?> values = new()
         {
@@ -214,6 +239,12 @@ public sealed class StartupSecurityPostureExtensionsTests
         };
 
         values["AllowedHosts"] = allowedHosts ?? "app.example.com";
+
+        if (requireExplicitAllowedHosts is not null)
+        {
+            values[$"{ApplicationSecurityPostureOptions.SectionName}:RequireExplicitAllowedHosts"] =
+                requireExplicitAllowedHosts.Value.ToString();
+        }
 
         // Unless a test is exercising Data Protection posture, supply a compliant configuration so each test observes
         // only the warning it is written for.

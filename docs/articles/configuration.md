@@ -49,6 +49,10 @@ A typical application order is:
 
 This means a value from an environment variable can override the same value from `appsettings.json` or `appsettings.Production.json`.
 
+On .NET 11, an empty string from a configuration added with `AddConfiguration` is a present value and overrides an earlier value. It no longer falls through to the earlier provider. Empty strings supplied directly by JSON and other providers also remain explicit values. This is important for security settings: clearing `AllowedHosts`, a Data Protection path, an authentication scheme, a forwarded-header trust value, or a numeric rate limit does not restore the generated default. Required strings fail validation, malformed Boolean and numeric values fail binding, and the startup posture rules below handle values such as empty `AllowedHosts` explicitly.
+
+Environment variables require provider-aware treatment. Double underscores map nested keys, and the .NET 11 environment configuration provider preserves an empty process value as an override when the host supplies it. Hosting platforms, secret-store projections, shell launchers, and configuration adapters may omit an empty variable before .NET receives it, so deployment tests should reproduce the actual host and provider order instead of assuming every external source transports empty values identically.
+
 For example, this JSON value:
 
 ```json
@@ -221,6 +225,7 @@ Validated configuration areas include:
 - `ProjectTemplate:RateLimiting`
 - `ProjectTemplate:RequestLogging`
 - `ProjectTemplate:SecurityHeaders`
+- `ProjectTemplate:SecurityPosture`
 
 Invalid startup-sensitive values fail application startup rather than being silently corrected. This helps catch unsafe or malformed production configuration before the application begins serving requests.
 
@@ -230,7 +235,7 @@ Before production release, review:
 
 ```text
 [ ] ASPNETCORE_ENVIRONMENT is set correctly.
-[ ] AllowedHosts matches the public host names. Outside Development, startup warns (event `1005`) when it is absent or set to `*`.
+[ ] `AllowedHosts` matches the public host names. Outside Development, missing, empty, or wildcard values fail startup by default.
 [ ] Forwarded header settings match the proxy or load balancer topology.
 [ ] Data Protection application name and durable key-ring storage match the deployment topology.
 [ ] Production connection strings come from environment or secret storage.
@@ -245,6 +250,15 @@ Before production release, review:
 ## Contract References
 
 Feature-specific startup-validation tests establish the generated configuration contract, including authentication, forwarded headers, rate limiting, OpenTelemetry, and data-access tests.
+
+### Non-Development fail-fast rules and warnings
+
+The 3.0 defaults distinguish configuration the application can enforce from deployment properties it can only diagnose:
+
+- Missing, empty, or wildcard `AllowedHosts` fails startup outside Development while `ProjectTemplate:SecurityPosture:RequireExplicitAllowedHosts` is `true`. Set it to `false` only when an external trusted boundary deliberately performs host validation; startup then emits warning event `1005`.
+- Forwarded client-address processing with rate limiting and no explicit trusted proxy/network fails outside Development while `ProjectTemplate:ForwardedHeaders:RequireExplicitProxyTrust` is `true`. Setting it to `false` is a documented opt-out that retains a warning.
+- An enabled OpenID Connect provider with `SaveTokens=true` fails outside Development. Provider tokens remain client-side authentication-session material; production consumers that need downstream tokens should add an explicit server-side token-store design rather than weakening this rule.
+- Relative Data Protection paths and missing application-level key encryption remain warnings (`1003` and `1004`). The process can identify those configured values, but it cannot prove that an arbitrary absolute path is durable, access-restricted, shared by every replica, or protected by storage-level encryption.
 
 ## Learn the Pattern
 

@@ -74,6 +74,8 @@ internal sealed class ApplicationWebApplicationFactory(IReadOnlyDictionary<strin
         // sources are applied.
         Dictionary<string, string?> testConfiguration = new()
         {
+            ["AllowedHosts"] =
+                "localhost;app.example.test;origin.example.test;public.example.test;untrusted.example.test;sibling.localhost;other.example.test",
             ["ProjectTemplate:ForwardedHeaders:KnownProxies:0"] = "::1",
             ["ProjectTemplate:HealthChecks:DatabaseReadinessCheckEnabled"] = "false"
         };
