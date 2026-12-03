@@ -305,7 +305,7 @@ public sealed class ProviderReleaseTests
         public List<string> Keys { get; } = [];
 
         // Models an idempotent destination within this test process only.
-        public HashSet<string> SimulatedEffects { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> SimulatedEffects { get; } = [];
 
         public ValueTask<ApplicationAuditCompletionPublishResult> PublishAsync(
             ApplicationAuditCompletionMessage message, CancellationToken cancellationToken = default)
