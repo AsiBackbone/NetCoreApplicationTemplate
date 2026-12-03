@@ -161,7 +161,12 @@ public static class InfrastructureDataAccessServiceExtensions
 
         if (provider.Equals(DataAccessOptions.SqlServerProvider, StringComparison.OrdinalIgnoreCase))
         {
-            options.UseSqlServer(connectionString);
+            // SQL Server 2019 (compatibility level 150) is the minimum supported SQL Server
+            // baseline. EF Core must not generate SQL Server 2022-only expressions (for
+            // example GREATEST/LEAST) against a database running at level 150.
+            // This controls SQL generation; it does not change the database setting.
+            options.UseSqlServer(connectionString, sqlServer =>
+                sqlServer.UseCompatibilityLevel(150));
             return;
         }
 

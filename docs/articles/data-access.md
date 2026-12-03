@@ -17,6 +17,55 @@ The application includes an initial EF Core data access foundation using SQLite 
 
 SQLite is used as the default development provider because it is lightweight, file-based, and does not require a separate database server.
 
+### .NET 11 / EF Core 11 provider compatibility (release/3.0.0)
+
+The SQL Server provider targets **SQL Server 2019 or newer, with database compatibility
+level 150 or higher**. NCAT explicitly configures EF Core SQL Server query translation at
+compatibility level **150**, even when connecting to a newer engine. This avoids emitting
+SQL Server 2022-only constructs such as `GREATEST` and `LEAST` by default. It does
+**not** change the database's configured compatibility level or prove that the
+database is running at level 150 or above. Before rollout, inspect the actual server
+and database:
+
+```sql
+SELECT SERVERPROPERTY('ProductVersion') AS ProductVersion;
+SELECT name, compatibility_level
+FROM sys.databases
+WHERE name = DB_NAME();
+```
+
+Validate representative generated SQL and run database-backed integration tests
+against the lowest supported engine/database combination. SQL translation tests
+that use `ToQueryString()` check generation only; they cannot verify runtime SQL
+execution or transactional behavior. SQL Server databases below compatibility 150
+are outside this release's supported baseline.
+
+**Migration lifecycle:** NCAT does not call `Database.Migrate()` or
+`Database.MigrateAsync()` during startup. The host owns schema deployment. SQLite
+scaffolds contain the supplied SQLite migration history; SQL Server scaffolds
+intentionally exclude it and require a newly generated, reviewed initial SQL
+Server migration. Do not apply SQLite migrations to SQL Server, suppress missing
+migration warnings, or enable automatic production migrations. An empty migration
+set is not equivalent to a schema ready for use. `--dbProvider none` does not
+register the EF Core context and needs no migrations.
+
+**Concurrent split queries:** A split query can observe changes committed between
+its constituent SQL commands. If an application requires a consistent snapshot,
+select a transaction isolation level supported by its database (for example,
+snapshot isolation where enabled) and implement retry behavior appropriate to
+the operation and execution strategy. Such read inconsistency is not automatically
+an EF Core `DbUpdateConcurrencyException`, which concerns optimistic conflicts
+during tracked updates/deletes. Test this with two real database connections and
+concurrent writes before relying on a particular isolation strategy.
+
+**SQL Server authentication:** The default example retains `Encrypt=True` and
+`TrustServerCertificate=False`. NCAT does not enable Microsoft Entra ID or
+Active Directory authentication by default; deployers choosing these modes must
+review their selected `Microsoft.Data.SqlClient` version, authentication-provider
+packages, transitive dependency graph and credential configuration. Do not add
+authentication packages or change the centrally pinned cryptography packages
+merely on the assumption that every SQL Server consumer requires Entra ID.
+
 The SQLite connection string is configured in:
 
 ```text
