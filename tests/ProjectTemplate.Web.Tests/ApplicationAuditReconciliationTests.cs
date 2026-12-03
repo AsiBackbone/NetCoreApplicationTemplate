@@ -460,6 +460,88 @@ public sealed class ApplicationAuditReconciliationTests
         Assert.False(disabledSummary.Enabled);
     }
 
+    [Fact]
+    public async Task ReconcileAsync_SecondFindingInsertFails_RollsBackEntireRunAndRecovers()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var interceptor = new NonQueryInterceptor();
+        await using TestDatabase database = await TestDatabase.CreateAsync(interceptor: interceptor);
+        database.Context.AuditRecords.AddRange(CreateAuditRecord("rollback-first"), CreateAuditRecord("rollback-second"));
+        _ = await database.Context.SaveChangesAsync(token);
+        int insertCount = 0;
+        interceptor.OnNonQueryExecuting = (command, _) =>
+        {
+            return IsWriteTo(command, "INSERT INTO", "ApplicationAuditReconciliationFindings") && ++insertCount == 2
+                ? throw new InvalidOperationException("Simulated second finding insert failure.")
+                : Task.CompletedTask;
+        };
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => database.Reconciler.ReconcileAsync(token));
+        interceptor.OnNonQueryExecuting = null;
+
+        Assert.Equal(2, insertCount);
+        Assert.Null(database.Context.Database.CurrentTransaction);
+        Assert.Empty(await database.Context.ApplicationAuditReconciliationFindings.AsNoTracking().ToListAsync(token));
+        Assert.Equal(2, await database.Context.AuditRecords.CountAsync(token));
+        Assert.Null(database.Metrics.LastRunUtc);
+
+        ApplicationAuditReconciliationSummary recovered = await database.Reconciler.ReconcileAsync(token);
+        Assert.Equal(2, recovered.MissingCompletionCount);
+        Assert.NotNull(recovered.LastRunUtc);
+        List<ApplicationAuditReconciliationFinding> findings = await database.Context
+            .ApplicationAuditReconciliationFindings.AsNoTracking().ToListAsync(token);
+        Assert.Equal(2, findings.Count);
+        Assert.Equal(2, findings.Select(finding => finding.FindingKey).Distinct(StringComparer.Ordinal).Count());
+        _ = await database.Reconciler.ReconcileAsync(token);
+        Assert.Equal(2, await database.Context.ApplicationAuditReconciliationFindings.CountAsync(token));
+    }
+
+    [Fact]
+    public async Task RecordRemediationAsync_ConflictThenExplicitRetry_AppendsOnlySuccessfulEvidence()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var interceptor = new NonQueryInterceptor();
+        await using TestDatabase database = await TestDatabase.CreateAsync(interceptor: interceptor);
+        ApplicationAuditReconciliationFinding finding = await CreateOpenFindingAsync(database, "remediation-retry");
+        bool interleaved = false;
+        interceptor.OnNonQueryExecuting = async (command, cancellationToken) =>
+        {
+            if (interleaved || !IsWriteTo(command, "UPDATE", "ApplicationAuditReconciliationFindings"))
+            {
+                return;
+            }
+
+            interleaved = true;
+            await using DbCommand competingWrite = command.Connection!.CreateCommand();
+            competingWrite.Transaction = command.Transaction;
+            competingWrite.CommandText =
+                "UPDATE [ApplicationAuditReconciliationFindings] SET [ConcurrencyStamp] = 'competing-writer'";
+            _ = await competingWrite.ExecuteNonQueryAsync(cancellationToken);
+        };
+
+        _ = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => database.Reconciler.RecordRemediationAsync(
+            finding.Id, new("Review", "operator-1", "ticket-conflict", ResolveFinding: true), token));
+        interceptor.OnNonQueryExecuting = null;
+
+        Assert.True(interleaved);
+        Assert.Null(database.Context.Database.CurrentTransaction);
+        await AssertFindingUnchangedAsync(database, finding);
+
+        // Explicit operator retry after reloading and checking the current finding state.
+        ApplicationAuditReconciliationFinding current = await database.Context.ApplicationAuditReconciliationFindings
+            .AsNoTracking().SingleAsync(token);
+        Assert.Equal(ApplicationAuditReconciliationRemediationStatuses.Open, current.RemediationStatus);
+        ApplicationAuditReconciliationRemediationItem result = await database.Reconciler.RecordRemediationAsync(
+            current.Id, new("Review", "operator-1", "ticket-retry", ResolveFinding: true), token);
+        ApplicationAuditReconciliationRemediation evidence = Assert.Single(await database.Context
+            .ApplicationAuditReconciliationRemediations.AsNoTracking().ToListAsync(token));
+        Assert.Equal(result.Id, evidence.Id);
+        Assert.Equal("ticket-retry", evidence.EvidenceReference);
+        Assert.Equal(ApplicationAuditReconciliationRemediationStatuses.Resolved,
+            (await database.Context.ApplicationAuditReconciliationFindings.AsNoTracking().SingleAsync(token))
+            .RemediationStatus);
+    }
+
     private static async Task<ApplicationAuditReconciliationFinding> CreateOpenFindingAsync(
         TestDatabase database,
         string batchId)
