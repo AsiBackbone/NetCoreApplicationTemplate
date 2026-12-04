@@ -184,11 +184,11 @@
       },
       "Sustainsys.Saml2.AspNetCore2": {
         "type": "Direct",
-        "requested": "[2.11.1, )",
-        "resolved": "2.11.1",
-        "contentHash": "PtA8TbsmfiGFqI0JoIEr0a4DmhonuRlIk8KnbZUJ6R634VfI5ozDKNrdNnnXyc+qiPU/vdkdbVOyo5jR5stsyA==",
+        "requested": "[2.11.2, )",
+        "resolved": "2.11.2",
+        "contentHash": "yUcQA/MhmOP/D4ARYvOL/ZExZivOElTsG4ieZJPsJtileKRKyAadHGEbaAqTYnTxc/QfSeRI6kG/3DZJcpLVpA==",
         "dependencies": {
-          "Sustainsys.Saml2": "2.11.1"
+          "Sustainsys.Saml2": "2.11.2"
         }
       },
       "Asp.Versioning.Abstractions": {
@@ -487,11 +487,6 @@
         "resolved": "1.0.52",
         "contentHash": "oNv2JtYXhpdJrX63nibx1JT3uCESOBQ1LAk7Dtz/sr0+laW0KRM6eKp4CZ3MHDR2siIkKsY8MmUkeP5DKkQQ5w=="
       },
-      "Microsoft.Win32.SystemEvents": {
-        "type": "Transitive",
-        "resolved": "10.0.12",
-        "contentHash": "kdj5cqOwgZCMltEhQ4+WVUoFkMHG08EJfy1MDyS9H+FBg66vTTFyX8YcNl8IQh5wRQv79P+iduQgDGY8ucBR+w=="
-      },
       "Mono.TextTemplating": {
         "type": "Transitive",
         "resolved": "3.0.0",
@@ -595,14 +590,13 @@
       },
       "Sustainsys.Saml2": {
         "type": "Transitive",
-        "resolved": "2.11.1",
-        "contentHash": "6/JS302UgRXQgS6FtbekV4o5cc4OphyVJ0OPLm+9QLdm8zsE85PR7uY7IETRk9D99ffcvtsR+ZNWDHn8Uhgjfw==",
+        "resolved": "2.11.2",
+        "contentHash": "QWE0h4BqGisnMY2eaSouXN/nWIh/RfC8Jah88m/+DiIaz44+1p9sggvrusELygZZRwF3npg47ag37Op4GA5aZw==",
         "dependencies": {
           "Microsoft.IdentityModel.Protocols": "5.7.0",
           "Microsoft.IdentityModel.Tokens": "5.7.0",
           "Microsoft.IdentityModel.Tokens.Saml": "5.7.0",
-          "System.Configuration.ConfigurationManager": "4.4.1",
-          "System.Drawing.Common": "4.7.2"
+          "System.Configuration.ConfigurationManager": "4.4.1"
         }
       },
       "System.ClientModel": {
@@ -743,15 +737,6 @@
           "Microsoft.Data.SqlClient": "6.1.7",
           "Microsoft.EntityFrameworkCore.Relational": "10.0.15",
           "System.Security.Cryptography.Pkcs": "10.0.13"
-        }
-      },
-      "System.Drawing.Common": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.12, )",
-        "resolved": "10.0.12",
-        "contentHash": "FBUxiucg2gsnyItbpGgyXI5u8FYLcqdLKS1XJkHHTj3RK1c6kpsJr/Y9i4edUNF7LqCYFrHqpHEvpt8/lNBe9w==",
-        "dependencies": {
-          "Microsoft.Win32.SystemEvents": "10.0.12"
         }
       },
       "System.Security.Cryptography.Pkcs": {
