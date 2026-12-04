@@ -53,9 +53,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Added positive and negative template signature-policy tests for a valid
   NuGet.org repository signature, unsigned local-feed behavior under `accept`
   and `require`, a tampered signed package, and an untrusted signer policy.
-  Renewed the dated NuGet author-signing deferral after reviewing certificate
-  custody and continuity constraints, with the next review due by 2027-06-30
-  or the first 3.1.0 release candidate (#746).
+  The mandatory pre-3.0.0 NuGet author-signing review first renewed the
+  deferral (#746); ADR-0006 then superseded it, so native author signing is
+  not required for 3.0.0 under the organization release-signing policy (#780).
 
 ### Documentation
 
@@ -99,9 +99,10 @@ The following work established the preview baseline on 2026-12-02.
 * Adopted the organization release artifact signing and supply-chain trust policy (AsiBackbone/.github#83) in
   [ADR-0006](docs/adr/0006-adopt-organization-release-signing-policy.md), which supersedes ADR-0005. NuGet author
   signing is no longer deferred: it is not required, and ADR-0006 records the owner, rationale, residual risks and
-  reconsideration triggers, and discharges ADR-0005's mandatory review. ADR-0005 is kept unchanged as history. The
-  release checklist replaces the deferral-date check with a reconsideration-trigger check and adds post-publication
-  `dotnet nuget verify --all` of the package NuGet.org serves. The security policy, README, maintainer guide and
+  reconsideration triggers, and discharges ADR-0005's mandatory review, including the review renewed for 3.0.0.
+  ADR-0005 is kept as history. The release checklist replaces the deferral-date check with a reconsideration-trigger
+  check and relies on the release workflow's post-publication `dotnet nuget verify --all` of the package NuGet.org
+  serves (#746). The security policy, README, maintainer guide and
   release articles describe the NuGet.org repository signature, the GitHub Release package's Sigstore bundle, the
   OCI digest signature, provenance and Trusted Publishing as separate controls. New release evidence records the
   adopted decision and the separate repository-signature verification; `scripts/Test-ReleaseEvidence.ps1` checks

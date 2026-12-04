@@ -136,8 +136,11 @@ ordinary invalid-input handling distinct from programmer configuration errors.
 
 NuGet.org repository signing, project-controlled author signing, detached
 Sigstore bundles, GitHub provenance, SBOMs and hashes are separate controls.
-NCAT 3.0 continues the dated author-signing deferral recorded in ADR-0005;
-official artifacts must still be produced by the protected workflow. Do not
+NCAT 3.0 packages carry no author signature: [ADR-0006](../adr/0006-adopt-organization-release-signing-policy.md)
+adopts the organization release-signing policy, under which native NuGet
+author signing is not required, and supersedes the ADR-0005 deferral. A
+consumer policy that requires an NCAT author certificate is not satisfied.
+Official artifacts must still be produced by the protected workflow. Do not
 disable .NET 11 template signature verification to accept a local or private
 feed. Configure the feed and signer trust deliberately and test unsigned,
 untrusted and tampered cases.

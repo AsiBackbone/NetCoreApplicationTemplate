@@ -95,8 +95,11 @@ signer and tampering.
 
 NuGet.org repository signing, NuGet author signing, detached Sigstore bundles,
 GitHub provenance, SBOMs and hashes remain distinct controls. Native NuGet
-author signing remains deferred under ADR-0005, with review due by 2027-06-30
-or the first 3.1.0 release candidate. The protected release workflow verifies
+author signing is not required: [ADR-0006](../adr/0006-adopt-organization-release-signing-policy.md)
+adopts the organization release-signing policy and supersedes the ADR-0005
+deferral, including the review renewed for 3.0.0. A consumer policy that
+requires an NCAT author certificate is not satisfied by any current control.
+The protected release workflow verifies
 the exact GitHub Release package and separately downloads and tests the bytes
 served by NuGet.org after publication.
 

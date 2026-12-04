@@ -99,7 +99,9 @@ Before publication, confirm:
 - No [reconsideration trigger](docs/adr/0006-adopt-organization-release-signing-policy.md#reconsideration-triggers) in ADR-0006 has occurred. If one has, stop and record a new decision before publishing.
 - The existing release gates still apply unchanged: the `.nupkg` Sigstore bundle and the OCI digest signature verify against their pinned release-tag identities, with negative tests, and the durable evidence assets are complete. Release-line gates, such as the 3.0.0 gates in [#746](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/746) and [#748](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/748), stay open until they actually pass.
 
-After NuGet.org publication, verify the package NuGet.org serves. It is repository-signed and has a different digest from the GitHub Release package, so neither the Sigstore bundle nor `packageSha256` applies to it:
+After NuGet.org publication, the package NuGet.org serves must be verified. It is repository-signed and has a different digest from the GitHub Release package, so neither the Sigstore bundle nor `packageSha256` applies to it. On this release line the protected `publish-template-package.yml` workflow does this automatically ([#746](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/746)): its `Download and verify the NuGet-served package` step downloads the published package from NuGet.org and runs `dotnet nuget verify --all`, a failure blocks the dependent container job and follows the incident path below, and the next step installs that package in a clean environment and exercises all six scaffold combinations. Its `published-nuget-template-consumer-evidence` artifact is temporary, so record the workflow run, SDK version, and result with the release.
+
+To re-check a published package by hand:
 
 ```powershell
 $version = '<version>'
@@ -108,7 +110,7 @@ dotnet --version
 dotnet nuget verify --all "./NetCoreApplicationTemplate.$version.nupkg"
 ```
 
-Record the SDK version, platform, and result with the release. A release line whose workflow already performs this check after publication records the workflow result instead. Do not describe the NuGet.org copy of a release as verified unless that release's check ran and passed.
+Record the SDK version, platform, and result with any manual check. Do not describe the NuGet.org copy of a release as verified unless that release's check ran and passed.
 
 External contributors are not expected to sign release packages. Official packages should be produced only by the maintainer-controlled release workflow.
 
