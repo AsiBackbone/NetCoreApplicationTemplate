@@ -130,11 +130,11 @@ Plaintext credentials are not allowed in workflow files, repository files, examp
 
 ## Package Signing and External Contributor Controls
 
-NuGet package author signing remains deferred while the repository remains solo-maintained and official package artifacts are produced only through the maintainer-controlled release workflow. The dated decision record is [ADR-0005: Defer NuGet Package Signing](docs/adr/0005-defer-nuget-package-signing.md).
+NuGet package author signing is not required. NCAT follows the organization [release artifact signing and supply-chain trust policy](https://github.com/AsiBackbone/.github/blob/main/assurance/SIGSTORE.md), adopted for this repository by [ADR-0006: Adopt the Organization Release-Signing Policy](docs/adr/0006-adopt-organization-release-signing-policy.md). ADR-0006 supersedes the earlier time-bounded deferral in [ADR-0005](docs/adr/0005-defer-nuget-package-signing.md) and records the residual risks and reconsideration triggers.
 
-NuGet.org publication uses NuGet Trusted Publishing through GitHub Actions OIDC for the current `NetCoreApplicationTemplate` package line. Official package artifacts are produced only by the maintainer-controlled release workflow. External contributors do not publish NuGet packages directly and are not expected to sign generated `.nupkg` artifacts. If package signing is introduced later, release artifacts should be signed by a project-controlled certificate through the protected release workflow, not by individual contributors.
+NuGet.org publication uses NuGet Trusted Publishing through GitHub Actions OIDC for the current `NetCoreApplicationTemplate` package line. Official package artifacts are produced only by the maintainer-controlled release workflow. External contributors do not publish NuGet packages directly and are not expected to sign generated `.nupkg` artifacts. If a future decision adopts author signing, release artifacts must be signed by a project-controlled certificate through the protected release workflow, not by individual contributors.
 
-Until package author signing is formally adopted and documented, NCAT should not be described as providing author-signed release artifacts. NuGet.org adds its own repository signature to the package bytes it serves; that repository signature is distinct from a maintainer or author signature.
+NCAT must not be described as providing author-signed release artifacts. NuGet.org adds its own repository signature to the package bytes it serves; that repository signature identifies the registry and is distinct from a maintainer or author signature. Verify the NuGet.org copy with `dotnet nuget verify --all <package-path>`, which needs nothing beyond the .NET SDK. A consumer whose policy requires an NCAT author certificate is not satisfied by any current control.
 
 For releases after `v2.11.9`, the GitHub Release also carries the exact `.nupkg` with a Cosign keyless blob signature bundle (`*.sigstore.json`). The protected `publish-template-package.yml` workflow signs it at the release tag through GitHub Actions OIDC, with no long-lived key. The bundle verifies only the package attached to the GitHub Release, not the repository-signed copy served by NuGet.org, and it is not a NuGet author signature. See [Release Signatures](docs/articles/container-publish.md#release-signatures) for the signer identities and verification commands.
 
@@ -142,7 +142,8 @@ For releases after `v2.11.9`, the GitHub Release also carries the exact `.nupkg`
 
 Current release trust is established through:
 
-- official NuGet package publication through Trusted Publishing;
+- official NuGet package publication through Trusted Publishing, which authenticates the publishing workflow;
+- the NuGet.org repository signature on the package NuGet.org serves, verified after each publication;
 - the public GitHub source repository and release tags;
 - durable release-attached SPDX SBOMs for the package and the container image;
 - package, SBOM, and container provenance attestations;
@@ -150,7 +151,7 @@ Current release trust is established through:
 - the signed container image digest and published verification commands;
 - release evidence and artifact SHA-256 mappings.
 
-These mechanisms provide transparency and traceability while package author signing remains deferred. See [Container Release Publishing](docs/articles/container-publish.md#durable-release-assets) for the durable release assets and tested verification commands.
+Each mechanism covers its own subject; none is a NuGet author signature. See [Container Release Publishing](docs/articles/container-publish.md#durable-release-assets) for the durable release assets and tested verification commands.
 
 ### External contributor trust
 
@@ -158,18 +159,19 @@ External contributor trust is handled separately from package signing. External 
 
 Required signed commits are intentionally deferred under the current solo-maintainer profile. GitHub evaluates commits introduced by a pull request against signed-commit protection, so enabling the control without a repository-wide signing policy can block otherwise valid maintainer, automation, or contributor branches. Revisit commit-signature enforcement when an independent maintainer is added, a source-signing policy is established, or consumer or governance requirements justify the additional constraint. This decision does not weaken package or container publication controls: NuGet Trusted Publishing, protected environments, container keyless signing, and provenance remain separate release safeguards.
 
-Revisit the package-signing decision when any of the following occur:
+Reconsider the package-signing decision in ADR-0006 when any of the following occur. The release checklist confirms before each stable NuGet package publication that none has:
 
-- before each stable NuGet package publication;
 - before enabling fully automated package publication;
 - before adding additional maintainers or package owners;
 - before accepting external pull requests that affect workflows, package metadata, release automation, security policy, or template packaging;
 - when consumers, organizations, or registries require signed packages;
 - after a suspected credential, certificate, package, container, or release-workflow exposure;
 - after repeated supply-chain, dependency, or publishing-risk findings;
-- when package ownership moves to an organization or shared publishing model.
+- when package ownership moves to an organization or shared publishing model;
+- when NuGet, NuGet.org, Sigstore, GitHub, or the .NET SDK change how template packages are signed or verified;
+- when the organization policy changes its NuGet author-signing decision.
 
-If package signing is enabled, document the signing certificate owner, certificate storage location, timestamping authority, certificate rotation process, revocation response, NuGet.org certificate registration expectations, workflow integration, and package verification steps before publishing signed artifacts.
+If a reconsideration adopts author signing, a replacement ADR must document the signing certificate owner, certificate storage location, timestamping authority, certificate rotation process, revocation response, NuGet.org certificate registration expectations, workflow integration, and package verification steps before publishing signed artifacts.
 
 ## Security Scope
 

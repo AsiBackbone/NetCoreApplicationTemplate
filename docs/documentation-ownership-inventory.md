@@ -73,7 +73,8 @@ Earlier planning dispositions such as **REFACTOR**, **MOVE/COPY-THEN-REDIRECT**,
 | `docs/adr/0002-use-centralized-application-middleware-pipeline.md` | Decision record for centralized pipeline | **KEEP** | NCAT | No redirect | Local rationale remains authoritative even if Learning teaches middleware generally. |
 | `docs/adr/0003-record-release-surface-and-distribution-strategy.md` | Decision record for package/release/distribution surface | **KEEP** | NCAT | No redirect | Release/distribution decision history. |
 | `docs/adr/0004-keep-composite-savechanges-interceptor.md` | Decision record for SaveChanges interceptor architecture | **KEEP** | NCAT | No redirect | Persistence implementation rationale. |
-| `docs/adr/0005-defer-nuget-package-signing.md` | Time-bounded decision record for NuGet author signing | **KEEP** | NCAT | No redirect | Repository-specific package trust decision, compensating controls, owner, and review triggers. |
+| `docs/adr/0005-defer-nuget-package-signing.md` | Superseded time-bounded decision record for NuGet author signing | **KEEP** | NCAT | No redirect | Decision history; superseded by ADR-0006 and kept unchanged. |
+| `docs/adr/0006-adopt-organization-release-signing-policy.md` | Decision record adopting the organization release-signing policy for the template package | **KEEP** | NCAT | No redirect | Repository-specific application of the organization policy: channel evidence, residual risk, owner, and reconsideration triggers. The organization policy in `AsiBackbone/.github` owns the shared trust claims. |
 
 ## Published Generated Surfaces
 

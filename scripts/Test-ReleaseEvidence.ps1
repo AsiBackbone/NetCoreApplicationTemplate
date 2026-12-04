@@ -96,6 +96,22 @@ try {
         throw 'Release evidence manifest did not bind the template package Sigstore signature to the exact package, bundle, and signer identity.'
     }
 
+    # The generated boundary text must name the adopted decision record and keep the
+    # repository signature separate from the GitHub Release package bundle (#780).
+    $boundaryText = @($packageSignature.boundaries) -join "`n"
+    if ($boundaryText -notlike '*NuGet author signing is not required under ADR-0006*' -or
+        $releaseManifest.trustSignals.nugetPackageSigning -cne 'NuGet author signing not required; see docs/adr/0006-adopt-organization-release-signing-policy.md' -or
+        $releaseManifest.trustSignals.nugetRepositorySignature -notlike '*dotnet nuget verify --all*' -or
+        $releaseManifest.trustSignals.nugetRepositorySignature -notlike '*not covered by the GitHub Release package bundle*' -or
+        $releaseManifest.verification.registryPackageSignature -notlike 'dotnet nuget verify --all *') {
+        throw 'Release evidence manifest did not record the adopted package-signing decision and the separate NuGet.org repository-signature verification.'
+    }
+
+    $generatedManifestText = Get-Content -LiteralPath $releaseManifestPath -Raw
+    if ($generatedManifestText -like '*ADR-0005*' -or $generatedManifestText -like '*0005-defer-nuget-package-signing*' -or $generatedManifestText -like '*signing deferred*' -or $generatedManifestText -like '*remains deferred*') {
+        throw 'Newly generated release evidence still describes NuGet author signing as deferred.'
+    }
+
     $containerImageManifest = Get-Content -LiteralPath (Join-Path $releaseEvidence 'container-image-manifest.json') -Raw | ConvertFrom-Json
     $expectedContainerIdentity = 'https://github.com/AsiBackbone/NetCoreApplicationTemplate/.github/workflows/publish-container.yml@refs/tags/v9.8.7'
 

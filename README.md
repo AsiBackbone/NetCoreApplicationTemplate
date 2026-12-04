@@ -60,8 +60,10 @@ package and OCI image — separate SPDX SBOMs, provenance, a Sigstore signature
 bundle for the exact `.nupkg`, the signed image digest, and tested verification
 commands. See
 [Container Release Publishing](docs/articles/container-publish.md#durable-release-assets).
-NuGet author signing is tracked separately by
-[ADR-0005](docs/adr/0005-defer-nuget-package-signing.md).
+NuGet author signing is not required under
+[ADR-0006](docs/adr/0006-adopt-organization-release-signing-policy.md), which
+adopts the organization release-signing policy; the package NuGet.org serves
+carries NuGet.org's repository signature, verifiable with `dotnet nuget verify`.
 
 ## Current Release
 

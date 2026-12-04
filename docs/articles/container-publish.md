@@ -93,7 +93,7 @@ Boundaries:
 
 - The package bundle covers only the `.nupkg` bytes attached to the GitHub Release. NuGet.org repository-signs packages on ingestion, so the NuGet.org copy has a different digest and is not covered by the bundle. Verify that copy with `dotnet nuget verify --all <package-path>`.
 - The image signature covers only the OCI digest. It does not cover the `.nupkg`, and the package bundle does not cover the image.
-- Neither is a NuGet author signature; NuGet author signing remains deferred under [ADR-0005](../adr/0005-defer-nuget-package-signing.md). NuGet Trusted Publishing authenticates publication and is separate again.
+- Neither is a NuGet author signature. NuGet author signing is not required under [ADR-0006](../adr/0006-adopt-organization-release-signing-policy.md), which adopts the organization release-signing policy. NuGet Trusted Publishing authenticates publication and is separate again.
 - These are release and supply-chain controls. They add no Sigstore runtime component to generated applications and do not change generated authentication or authorization.
 - OpenSSF Scorecard may detect the `*.sigstore.json` release asset in its Signed-Releases check. Review Scorecard after publication as a discoverability signal only; it is not proof that a signature is valid and not a release acceptance condition.
 
@@ -242,7 +242,8 @@ Release `v2.9.0` was backfilled from its retained original container evidence an
 [ ] Confirm the .nupkg Sigstore bundle verifies for the publish-template-package.yml release-tag identity.
 [ ] Confirm the image digest signature verifies for the publish-container.yml release-tag identity.
 [ ] Confirm provenance attestation is present.
-[ ] Confirm package signing is described according to ADR-0005 and is not conflated with OCI signing, the package Sigstore bundle, or Trusted Publishing.
+[ ] Confirm package signing is described according to ADR-0006 and is not conflated with OCI signing, the package Sigstore bundle, the NuGet.org repository signature, or Trusted Publishing.
+[ ] After NuGet.org publication, confirm `dotnet nuget verify --all` passes for the package downloaded from NuGet.org, and record the SDK version, platform, and result.
 [ ] After publication, review the OpenSSF Scorecard Signed-Releases result as a discoverability signal only.
 [ ] Confirm GHCR tags match the release version policy.
 ```
