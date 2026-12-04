@@ -90,14 +90,27 @@ Recommended order:
 
 ## 5. Package Signing Policy Confirmation
 
-Before publication, confirm one of the following is true:
+Package signing follows [ADR-0006](docs/adr/0006-adopt-organization-release-signing-policy.md), which adopts the organization [release artifact signing and supply-chain trust policy](https://github.com/AsiBackbone/.github/blob/main/assurance/SIGSTORE.md). NuGet author signing is not required. ADR-0006 supersedes the [ADR-0005](docs/adr/0005-defer-nuget-package-signing.md) deferral, so there is no deferral date to check.
 
-- Package author signing remains deferred under [ADR-0005](docs/adr/0005-defer-nuget-package-signing.md), its mandatory review date has not passed, and no early review trigger applies.
-- A project-controlled signing certificate, timestamping approach, and signing policy are configured and documented.
+Before publication, confirm:
+
+- No [reconsideration trigger](docs/adr/0006-adopt-organization-release-signing-policy.md#reconsideration-triggers) in ADR-0006 has occurred. If one has, stop and record a new decision before publishing.
+- The existing release gates still apply unchanged: the `.nupkg` Sigstore bundle and the OCI digest signature verify against their pinned release-tag identities, with negative tests, and the durable evidence assets are complete. Release-line gates, such as the 3.0.0 gates in [#746](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/746) and [#748](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/748), stay open until they actually pass.
+
+After NuGet.org publication, verify the package NuGet.org serves. It is repository-signed and has a different digest from the GitHub Release package, so neither the Sigstore bundle nor `packageSha256` applies to it:
+
+```powershell
+$version = '<version>'
+Invoke-WebRequest "https://www.nuget.org/api/v2/package/NetCoreApplicationTemplate/$version" -OutFile "./NetCoreApplicationTemplate.$version.nupkg"
+dotnet --version
+dotnet nuget verify --all "./NetCoreApplicationTemplate.$version.nupkg"
+```
+
+Record the SDK version, platform, and result with the release. A release line whose workflow already performs this check after publication records the workflow result instead. Do not describe the NuGet.org copy of a release as verified unless that release's check ran and passed.
 
 External contributors are not expected to sign release packages. Official packages should be produced only by the maintainer-controlled release workflow.
 
-Do not conflate controls: NuGet Trusted Publishing authenticates publication; a Cosign keyless blob signature covers only the exact `.nupkg` attached to the GitHub Release, not the repository-signed copy NuGet.org serves; a separate Cosign signature covers only the OCI image digest; and SBOMs, hashes, Source Link, tags, and GitHub provenance attestations provide separate evidence. None is a NuGet author signature.
+Do not conflate controls: NuGet Trusted Publishing authenticates publication; the NuGet.org repository signature covers only the bytes NuGet.org serves and identifies the registry, not NCAT; a Cosign keyless blob signature covers only the exact `.nupkg` attached to the GitHub Release, not the repository-signed copy NuGet.org serves; a separate Cosign signature covers only the OCI image digest; and SBOMs, hashes, Source Link, tags, and GitHub provenance attestations provide separate evidence. None is a NuGet author signature.
 
 Publish tagged releases only through `Publish Stable Release`. The package and image signatures are verified against the reusable workflow identity at the release tag with the `push` trigger, so a tag publication started any other way fails before NuGet publication.
 

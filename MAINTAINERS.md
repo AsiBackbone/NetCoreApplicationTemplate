@@ -50,7 +50,7 @@ Publishing ownership includes:
 - GitHub Container Registry publication when container releases are used.
 - Release checklist approval documented in [RELEASE.md](RELEASE.md).
 
-External contributors are not expected to sign or publish package artifacts. If NuGet package signing is introduced later, signing should use a project-controlled signing certificate and protected release workflow.
+External contributors are not expected to sign or publish package artifacts. NuGet author signing is not required under [ADR-0006](docs/adr/0006-adopt-organization-release-signing-policy.md). If a future decision adopts it, signing must use a project-controlled signing certificate and the protected release workflow.
 
 ## Branch Protection Expectations
 

@@ -16,6 +16,20 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   reported but not gated, and the expected differences, including the build-path dependency of the Razor and xunit.v3
   generated sources, are documented in Build Quality and Reproducibility (#777).
 
+### Changed
+
+* Adopted the organization release artifact signing and supply-chain trust policy (AsiBackbone/.github#83) in
+  [ADR-0006](docs/adr/0006-adopt-organization-release-signing-policy.md), which supersedes ADR-0005. NuGet author
+  signing is no longer deferred: it is not required, and ADR-0006 records the owner, rationale, residual risks and
+  reconsideration triggers, and discharges ADR-0005's mandatory review. ADR-0005 is kept unchanged as history. The
+  release checklist replaces the deferral-date check with a reconsideration-trigger check and adds post-publication
+  `dotnet nuget verify --all` of the package NuGet.org serves. The security policy, README, maintainer guide and
+  release articles describe the NuGet.org repository signature, the GitHub Release package's Sigstore bundle, the
+  OCI digest signature, provenance and Trusted Publishing as separate controls. New release evidence records the
+  adopted decision and the separate repository-signature verification; `scripts/Test-ReleaseEvidence.ps1` checks
+  both. Existing release gates, including #746 and #748, are unchanged, and published evidence and release notes are
+  not rewritten (#780).
+
 ### Security
 
 * The documentation landing-page validator now requires the Content Security Policy element inside `<head>`

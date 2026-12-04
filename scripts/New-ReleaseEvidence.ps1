@@ -194,7 +194,7 @@ if (-not $Backfill) {
         verificationCommand = "cosign verify-blob --bundle $bundleFileName $(Get-IdentityFlags -Identity $packageIdentity) $packageFileName"
         boundaries = @(
             'Covers only the .nupkg bytes attached to this GitHub Release. NuGet.org repository-signs packages on ingestion, so the NuGet.org copy has a different digest and is not covered by this bundle.',
-            'Is not a NuGet author signature; NuGet author signing remains deferred under ADR-0005.',
+            'Is not a NuGet author signature; NuGet author signing is not required under ADR-0006, which adopts the organization release-signing policy.',
             'Does not cover the OCI image, which has its own digest signature.'
         )
     }
@@ -271,7 +271,8 @@ $manifest = [ordered]@{
         digestReference = $digestReference
     }
     trustSignals = [ordered]@{
-        nugetPackageSigning = 'NuGet author signing deferred; see docs/adr/0005-defer-nuget-package-signing.md'
+        nugetPackageSigning = 'NuGet author signing not required; see docs/adr/0006-adopt-organization-release-signing-policy.md'
+        nugetRepositorySignature = 'NuGet.org repository signature over the package NuGet.org serves; verify that copy with dotnet nuget verify --all. Identifies the registry, not this repository, and is not covered by the GitHub Release package bundle'
         packageSigning = $(if ($Backfill) { 'not retroactively created' } else { 'Cosign keyless blob signature over the exact GitHub Release .nupkg; not a NuGet author signature and not the NuGet.org repository-signed copy' })
         containerSigning = 'Cosign keyless signature over the published OCI digest'
         packageProvenance = $(if ($Backfill) { 'not retroactively created; see backfillNote and template-package-manifest.json' } else { 'GitHub attestations for the exact .nupkg and package evidence files' })
@@ -283,6 +284,7 @@ $manifest = [ordered]@{
     verification = [ordered]@{
         package = $(if ($Backfill) { $null } else { "gh attestation verify <downloaded-NetCoreApplicationTemplate.nupkg> --repo $Repository" })
         packageSignature = $(if ($null -eq $packageSignature) { $null } else { $packageSignature.verificationCommand })
+        registryPackageSignature = 'dotnet nuget verify --all <NuGet.org-downloaded-NetCoreApplicationTemplate.nupkg>'
         packageSbom = $(if ($Backfill) { $null } else { "gh attestation verify ./NetCoreApplicationTemplate.$version.spdx.json --repo $Repository" })
         containerSignature = $containerManifest.signature.verificationCommand
         containerProvenance = $containerManifest.provenance.verificationCommand
