@@ -43,6 +43,111 @@ Review the intended `authProvider` and `dbProvider` posture rather than assuming
 
 Pack and install the template package, generate all six authentication/database combinations, and run each generated solution's locked restore, Release build, and tests. Source-tree tests alone do not establish the packaged scaffold contract.
 
+## Request protection and external authentication
+
+Keep antiforgery validation on cookie-authenticated unsafe MVC requests. The
+3.0 template retains the global antiforgery filter and tests same-origin,
+cross-origin, missing or malformed metadata and token cases. CORS permission is
+not an antiforgery exemption. If an endpoint is deliberately bearer-only,
+document and test that boundary instead of disabling antiforgery broadly.
+
+Review external provider configuration during migration:
+
+- Keep the external challenge scheme allowlist.
+- Keep OpenID Connect `SaveTokens=false` unless a reviewed server-side token
+  store replaces authentication-property token persistence.
+- Configure OIDC `max_age` only with the expected `auth_time` freshness and
+  clock-skew behavior.
+- Use `/Saml2` as the Sustainsys handler module path; the assertion consumer
+  service endpoint is `/Saml2/Acs`.
+- Preserve exact ordinal provider and provider-user-ID equality. The 3.0
+  migration adds a length-prefixed identity key so database collation cannot
+  merge identities that differ by case or pair boundaries.
+
+## Native OpenAPI exposure
+
+3.0 adds native `Microsoft.AspNetCore.OpenApi` document generation without an
+interactive Swagger UI. `ProjectTemplate:OpenApi:Enabled` is true in the
+Development settings and false in the base settings. Missing configuration
+therefore remains closed outside Development; enabling it in another
+environment is an explicit deployment decision.
+
+The document describes application operations but does not grant access.
+Authentication and authorization continue to govern execution. Validate the
+generated OpenAPI document, selected server/PathBase values, response schemas
+and downstream client or gateway tooling before using it as an integration
+contract. Existing API version negotiation and Sunset behavior remain in
+place.
+
+## Data access and SQL compatibility
+
+The SQL Server baseline retains SQL Server 2019 and database compatibility
+level 150. Do not adopt a translation that requires compatibility level 160
+without making that deployment requirement explicit. SQL Server scaffolds no
+longer carry the SQLite-specific migration history or migration tests; create,
+review and apply a provider-specific initial migration.
+
+The host still owns schema lifecycle. The template does not automatically run
+production migrations. Test both a zero-migration database and the intended
+initial migration flow, encryption and `TrustServerCertificate=False` outside
+Development, transaction rollback, concurrency and retry behavior.
+
+The audit-completion v1 canonicalization contract remains compatible. Preserve
+the committed contract vectors when updating persistence code; do not
+regenerate them to conceal drift. If an intentional incompatible
+canonicalization change is required, version the contract and retain
+verification of historical receipts.
+
+## Audit workers and host failure policy
+
+The outbox and reconciliation workers distinguish transient failures from
+terminal failures. Transient provider failures use bounded retry delay;
+unexpected cancellation, permanent failures and exhausted recovery remain
+observable host failures. Deployments should restart a failed process and
+monitor backlog age, dead-letter state and reconciliation health rather than
+assuming every worker exception is swallowed.
+
+Preserve transaction rollback and idempotent replay around ambiguous outcomes.
+Do not duplicate an external side effect merely because a database commit or
+acknowledgement could not be observed. Exercise graceful cancellation, stop
+timeouts and failure aggregation from multiple scopes or disposables in the
+consumer's hosting environment.
+
+## HTTP pipeline and telemetry privacy
+
+The 3.0 HTTP instrumentation records bounded route information and removes raw
+path, query and URI tags that can carry identifiers or secrets. Retain that
+redaction when adding custom OpenTelemetry enrichment, and inspect serialized
+OTLP output rather than assuming in-memory filters cover every exporter.
+
+The modern ASP.NET Core rate limiter remains in use; the removed legacy
+ConcurrencyLimiter middleware is not part of the template. Real Kestrel can
+reject malformed protocol input before application middleware, so do not
+promise Problem Details for every protocol-level rejection. Preserve explicit
+proxy trust, security headers, compression `Vary` behavior, unknown-client
+rate-limit partitions and IP privacy.
+
+The .NET 11 `DateOnly`/`TimeOnly` compatibility change concerns invalid style
+and format arguments throwing `ArgumentException`; it does not mean every
+malformed date string throws. Review only actual parsing call sites and keep
+ordinary invalid-input handling distinct from programmer configuration errors.
+
+## Package trust and release evidence
+
+NuGet.org repository signing, project-controlled author signing, detached
+Sigstore bundles, GitHub provenance, SBOMs and hashes are separate controls.
+NCAT 3.0 continues the dated author-signing deferral recorded in ADR-0005;
+official artifacts must still be produced by the protected workflow. Do not
+disable .NET 11 template signature verification to accept a local or private
+feed. Configure the feed and signer trust deliberately and test unsigned,
+untrusted and tampered cases.
+
+Before production adoption, validate the exact GitHub Release package and the
+separately repository-signed bytes served by NuGet.org. Install the exact ID
+and version in a clean SDK/template cache and run all six scaffold variants.
+The two package copies need not have identical hashes because NuGet.org signing
+changes the package bytes.
+
 ## Validation
 
 For the repository and every generated application, run:
@@ -62,3 +167,17 @@ Before moving any generated deployment from .NET 10 to .NET 11, use the [contain
 The repository selects `Microsoft.Testing.Platform` in `global.json`; its dedicated coverage script writes to `artifacts/test-results`. The .NET 11 VSTest artifact-base-directory breaking change does not automatically apply to these MTP runs. If a consumer switches to VSTest or runs tests inside a read-only container, provision a writable **test-only** artifact base directory. Do not make the deployed application filesystem broadly writable to accommodate test tooling.
 
 Do not close the container validation gate solely because the base-image tags or digests are pinned. Capture the CI-generated scaffold smoke test, `/health/live` probe, release-image Trivy scan, SBOM, signed OCI digest, and attestation for the exact release candidate. Refresh both pinned image digests in coordination with the SDK baseline task and rerun validation if either digest changes.
+
+## Rollback
+
+Before publication, rollback is branch-level: retain `main` and the latest 2.x
+package as independently recoverable baselines. After a consumer migrates,
+rollback means deploying its previously tested .NET 10 artifact and compatible
+database schema; installing an older template does not reverse source or schema
+changes in an existing application.
+
+Published NuGet versions and release evidence are immutable. If post-release
+verification fails, preserve the failed package, tag, workflow and evidence,
+stop further promotion, assess deprecation of the affected package, and ship a
+corrected version through the full protected release process. Never overwrite
+or repush the same public version.

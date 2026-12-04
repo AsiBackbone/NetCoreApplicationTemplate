@@ -4,7 +4,40 @@ All notable changes to this project are documented in this file.
 
 This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
-## Unreleased
+## 3.0.0 - 2026-12-04
+
+### Breaking changes
+
+* Moved the generated application baseline from .NET 10 to .NET 11 STS, SDK
+  11.0.100, `net11.0`, C# 15 and the aligned ASP.NET Core and EF Core 11
+  packages. Existing generated applications are not modified; follow the 2.x
+  to 3.0 migration guide and retain a tested rollback branch or artifact.
+* Non-Development startup now rejects missing, empty or wildcard
+  `AllowedHosts` by default and rejects enabled OpenID Connect providers that
+  set `SaveTokens=true`. Documented opt-outs retain explicit warnings rather
+  than silently weakening the deployment posture (#741).
+* SQL Server scaffolds explicitly retain database compatibility level 150 and
+  omit the SQLite migration history. Consumers must generate and review
+  provider-specific migrations instead of applying the SQLite history (#742).
+
+### Changed
+
+* Added native ASP.NET Core OpenAPI generation with configuration-driven
+  exposure: enabled in Development and disabled by default outside Development.
+  API version negotiation and Sunset behavior remain unchanged, and no
+  interactive Swagger UI dependency is introduced (#779).
+* Hardened external authentication with OIDC freshness validation, retained
+  `SaveTokens=false`, exact ordinal external-login identity keys, and tested
+  OAuth, OIDC, SAML and antiforgery boundaries (#740).
+* Defined terminal and transient audit-worker failure behavior, durable outbox
+  replay and reconciliation recovery, and preserved the audit-completion v1
+  contract across SQLite and SQL Server compatibility validation (#742, #743).
+* Redacted exported HTTP telemetry path data, prevented duplicate runtime
+  instrumentation, and validated representative real-Kestrel protocol,
+  forwarded-header, compression and error-handling behavior (#745).
+* Validated the digest-pinned .NET 11 SDK/runtime containers on native Linux
+  x64 and ARM64, preserved non-root execution and explicit mounts, and
+  documented the x86-64-v2 and production preflight requirements (#747).
 
 ### Added
 
@@ -31,7 +64,7 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   boundaries, the post-publication incident path, and the actual
   Microsoft.Testing.Platform `--solution <name>.slnx` onboarding command (#746).
 
-## 3.0.0-preview.1 - 2026-12-02
+The following work established the preview baseline on 2026-12-02.
 
 ### Changed
 
@@ -46,10 +79,10 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Compatibility
 
-* This is an unreleased validation baseline, not an approved stable release.
-  The 2.x/.NET 10 line remains independently serviceable on `main`. Existing
-  generated applications are unchanged, and rollback consists of abandoning
-  this branch or regenerating from the latest published 2.x package.
+* At the preview stage, this was an unreleased validation baseline rather than
+  an approved stable release. The 2.x/.NET 10 line remains independently
+  serviceable on `main`. Existing generated applications are unchanged, and
+  rollback consists of returning to the latest published 2.x package.
 
 ### Added
 

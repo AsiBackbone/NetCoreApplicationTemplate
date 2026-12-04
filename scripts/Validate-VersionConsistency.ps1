@@ -288,6 +288,23 @@ if ($null -ne $citationVersion) {
     Assert-Equal $citationVersion $citationExpectedVersion 'CITATION.cff version metadata'
 }
 
+$zenodoText = Get-RequiredFileText '.zenodo.json'
+if (-not [string]::IsNullOrWhiteSpace($zenodoText)) {
+    try {
+        $zenodo = $zenodoText | ConvertFrom-Json
+        Assert-Equal ([string]$zenodo.version) $citationExpectedVersion '.zenodo.json version metadata'
+    }
+    catch {
+        Add-Failure ".zenodo.json is not valid JSON: $($_.Exception.Message)"
+    }
+}
+
+if (-not $ExpectedVersion.Contains('-')) {
+    $releaseNotesFile = "docs/articles/release-notes-$($ExpectedVersion.Replace('.', '')).md"
+    $releaseNotes = Get-RequiredFileText $releaseNotesFile
+    Assert-Matches $releaseNotes "(?m)^#\s+NetCoreApplicationTemplate\s+$escapedVersion\s+Release\s+Notes\s*$" 'Stable release notes heading'
+}
+
 $changelog = Get-RequiredFileText 'CHANGELOG.md'
 $changelogMatch = [regex]::Match($changelog, '(?m)^##\s+(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)\s+-\s+\d{4}-\d{2}-\d{2}\s*$')
 if ($changelogMatch.Success) {

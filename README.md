@@ -83,10 +83,10 @@ fixes, dependency servicing, and documentation corrections. New template
 options, configuration surfaces, and runtime capabilities are out of scope for
 this line.
 
-The isolated `release/3.0.0` branch is an unreleased .NET 11 validation line.
-It does not replace the supported 2.x/.NET 10 line and must not be tagged or
-published until the remaining migration and assurance gates are complete and a
-maintainer approves the release.
+The isolated `release/3.0.0` branch contains the prepared .NET 11 stable
+candidate. It does not replace the supported 2.x/.NET 10 line until a
+maintainer records the release decision and the protected publication and
+post-publication verification gates succeed.
 
 Generated projects are not modified by later releases. Applications scaffolded
 from any `2.x` version continue to build and run independently of the template's
@@ -153,7 +153,7 @@ dotnet new install NetCoreApplicationTemplate::2.11.12
 For local package validation, install the packed package directly:
 
 ```powershell
-dotnet new install ./artifacts/template-package/NetCoreApplicationTemplate.3.0.0-preview.1.nupkg
+dotnet new install ./artifacts/template-package/NetCoreApplicationTemplate.3.0.0.nupkg
 ```
 
 Generate the default cookie-authenticated scaffold:
@@ -304,7 +304,7 @@ This project follows Semantic Versioning. Version metadata is managed centrally 
 Suggested citation:
 
 ```text
-Cavell, Christopher D. NetCoreApplicationTemplate. Version 2.11.12. Zenodo. MIT License. https://doi.org/10.5281/zenodo.20373042
+Cavell, Christopher D. NetCoreApplicationTemplate. Version 3.0.0. Zenodo. MIT License. https://doi.org/10.5281/zenodo.20373042
 ```
 
 ## License

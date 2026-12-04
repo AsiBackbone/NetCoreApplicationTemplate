@@ -24,11 +24,19 @@ Security fixes that change default behavior remain possible. Where one is requir
 
 Generated projects are not modified by later releases. Applications scaffolded from any `2.x` version continue to build and run independently of the template's release cadence.
 
-The isolated `release/3.0.0` branch is a pre-release .NET 11 validation line.
-It does not supersede the current stable line. Work remains confined to that
-branch until the migration tracker is complete and a maintainer authorizes a
-3.0 release; rollback is therefore branch-level and does not require rewriting
-the independently serviceable 2.x history.
+The isolated `release/3.0.0` branch contains the prepared .NET 11 stable
+candidate. It does not supersede the current stable line before protected
+publication and post-publication verification complete. A maintainer must
+authorize the release; rollback before publication remains branch-level and
+does not require rewriting the independently serviceable 2.x history.
+
+.NET 11 is a Standard Term Support release and .NET 10 is a Long Term Support
+release. Both are supported upstream through November 2028 under the
+[official .NET support policy](https://dotnet.microsoft.com/platform/support/policy).
+NCAT 3.0 follows the .NET 11 servicing lifecycle and requires consumers to stay
+current on supported .NET 11 patches. The 2.x line remains serviceable under
+the narrower policy above; the 3.0 release does not rewrite or automatically
+upgrade an existing 2.x-generated application.
 
 ## Support Channels
 
@@ -76,7 +84,7 @@ Users should not expect:
 | Version line | Support expectation |
 |:---|:---|
 | `2.x` | Current stable line; latest release `2.11.12`. Feature-complete from `2.10.0` onward. Supported for security fixes, dependency servicing, reproducible defects, and documentation fixes. |
-| `3.0.0-preview.*` | Isolated .NET 11 validation line on `release/3.0.0`; not approved for production release or publication. |
+| `3.0.0` candidate | Prepared .NET 11 STS line on `release/3.0.0`; not the current stable release until protected publication and post-publication verification succeed. |
 | `1.0.x` | Legacy stable line under the previous NuGet package identity. Best effort unless a release note states otherwise. |
 | Pre-1.0 releases | Best effort only. Consumers should upgrade to the current stable release when practical. |
 | Older stable releases after a newer minor or major release | Best effort unless a release note states otherwise. |
