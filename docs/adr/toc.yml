@@ -16,5 +16,8 @@
 - name: Keep Composite SaveChanges Interceptor
   href: 0004-keep-composite-savechanges-interceptor.md
 
-- name: Defer NuGet Package Signing with a Mandatory Review Date
+- name: Defer NuGet Package Signing with a Mandatory Review Date (Superseded)
   href: 0005-defer-nuget-package-signing.md
+
+- name: Adopt the Organization Release-Signing Policy
+  href: 0006-adopt-organization-release-signing-policy.md

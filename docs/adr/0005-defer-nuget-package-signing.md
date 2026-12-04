@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted on 2026-09-12. Reviewed and renewed for 3.0.0 on 2026-12-03. Review again no later than 2027-06-30 or before the first 3.1.0 release candidate, whichever occurs first.
+Superseded by [ADR-0006: Adopt the organization release-signing policy for the template package](0006-adopt-organization-release-signing-policy.md) on 2026-12-04. ADR-0006 discharges the mandatory review below. This record is kept unchanged as decision history.
+
+Accepted on 2026-09-12. Review no later than 2027-03-31 or before the first 3.0.0 release candidate, whichever occurs first.
 
 Decision owner: [@cdcavell](https://github.com/cdcavell), repository and package publishing owner.
 
