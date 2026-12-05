@@ -198,11 +198,11 @@
       },
       "Sustainsys.Saml2.AspNetCore2": {
         "type": "Direct",
-        "requested": "[2.11.1, )",
-        "resolved": "2.11.1",
-        "contentHash": "PtA8TbsmfiGFqI0JoIEr0a4DmhonuRlIk8KnbZUJ6R634VfI5ozDKNrdNnnXyc+qiPU/vdkdbVOyo5jR5stsyA==",
+        "requested": "[2.11.2, )",
+        "resolved": "2.11.2",
+        "contentHash": "yUcQA/MhmOP/D4ARYvOL/ZExZivOElTsG4ieZJPsJtileKRKyAadHGEbaAqTYnTxc/QfSeRI6kG/3DZJcpLVpA==",
         "dependencies": {
-          "Sustainsys.Saml2": "2.11.1"
+          "Sustainsys.Saml2": "2.11.2"
         }
       },
       "Asp.Versioning.Abstractions": {
@@ -567,14 +567,13 @@
       },
       "Sustainsys.Saml2": {
         "type": "Transitive",
-        "resolved": "2.11.1",
-        "contentHash": "6/JS302UgRXQgS6FtbekV4o5cc4OphyVJ0OPLm+9QLdm8zsE85PR7uY7IETRk9D99ffcvtsR+ZNWDHn8Uhgjfw==",
+        "resolved": "2.11.2",
+        "contentHash": "QWE0h4BqGisnMY2eaSouXN/nWIh/RfC8Jah88m/+DiIaz44+1p9sggvrusELygZZRwF3npg47ag37Op4GA5aZw==",
         "dependencies": {
           "Microsoft.IdentityModel.Protocols": "5.7.0",
           "Microsoft.IdentityModel.Tokens": "5.7.0",
           "Microsoft.IdentityModel.Tokens.Saml": "5.7.0",
-          "System.Configuration.ConfigurationManager": "4.4.1",
-          "System.Drawing.Common": "4.7.2"
+          "System.Configuration.ConfigurationManager": "4.4.1"
         }
       },
       "System.CodeDom": {

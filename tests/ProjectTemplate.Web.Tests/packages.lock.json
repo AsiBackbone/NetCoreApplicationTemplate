@@ -613,16 +613,15 @@
       },
       "Sustainsys.Saml2": {
         "type": "Transitive",
-        "resolved": "2.11.1",
-        "contentHash": "6/JS302UgRXQgS6FtbekV4o5cc4OphyVJ0OPLm+9QLdm8zsE85PR7uY7IETRk9D99ffcvtsR+ZNWDHn8Uhgjfw==",
+        "resolved": "2.11.2",
+        "contentHash": "QWE0h4BqGisnMY2eaSouXN/nWIh/RfC8Jah88m/+DiIaz44+1p9sggvrusELygZZRwF3npg47ag37Op4GA5aZw==",
         "dependencies": {
           "Microsoft.Extensions.Caching.Memory": "2.1.2",
           "Microsoft.IdentityModel.Protocols": "5.7.0",
           "Microsoft.IdentityModel.Tokens": "5.7.0",
           "Microsoft.IdentityModel.Tokens.Saml": "5.7.0",
           "System.Configuration.ConfigurationManager": "4.4.1",
-          "System.Drawing.Common": "4.7.2",
-          "System.Security.Cryptography.Xml": "4.7.1"
+          "System.Security.Cryptography.Xml": "8.0.5"
         }
       },
       "System.Configuration.ConfigurationManager": {
@@ -665,19 +664,10 @@
       },
       "System.Security.Cryptography.Xml": {
         "type": "Transitive",
-        "resolved": "4.7.1",
-        "contentHash": "ddAre1QiT5cACLNWLLE3Smk61yhHr4IzQbt0FZiHsD63aFse0xSjbQU3+Fycc5elKhqNwgwk7ueOh3x9Rv9uIg==",
+        "resolved": "8.0.5",
+        "contentHash": "vu85aidUbxTh39CXdo/4mgtDlBNQ0h6k7oq5RIBwV2V2QYbRvtY6XlV3ikwYIyLX/LyaOraVvoCVVYnjFbV4/w==",
         "dependencies": {
-          "System.Security.Cryptography.Pkcs": "4.7.0",
-          "System.Security.Permissions": "4.7.0"
-        }
-      },
-      "System.Security.Permissions": {
-        "type": "Transitive",
-        "resolved": "4.7.0",
-        "contentHash": "dkOV6YYVBnYRa15/yv004eCGRBVADXw8qRbbNiCn/XpdJSUXkkUeIvdvFHkvnko4CdKMqG8yRHC4ox83LSlMsQ==",
-        "dependencies": {
-          "System.Windows.Extensions": "4.7.0"
+          "System.Security.Cryptography.Pkcs": "8.0.2"
         }
       },
       "System.Threading.RateLimiting": {
@@ -785,7 +775,7 @@
           "OpenTelemetry.Extensions.Hosting": "[1.21.0, )",
           "OpenTelemetry.Instrumentation.AspNetCore": "[1.21.0, )",
           "OpenTelemetry.Instrumentation.Http": "[1.21.0, )",
-          "ProjectTemplate.Infrastructure": "[3.0.0-preview.1, )",
+          "ProjectTemplate.Infrastructure": "[3.0.0, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
           "Serilog.AspNetCore": "[11.0.0, )",
           "Serilog.Enrichers.Environment": "[3.0.1, )",
@@ -793,7 +783,7 @@
           "Serilog.Settings.Configuration": "[11.0.0, )",
           "Serilog.Sinks.Console": "[6.1.1, )",
           "Serilog.Sinks.File": "[7.0.0, )",
-          "Sustainsys.Saml2.AspNetCore2": "[2.11.1, )"
+          "Sustainsys.Saml2.AspNetCore2": "[2.11.2, )"
         }
       },
       "Asp.Versioning.Mvc": {
@@ -1001,12 +991,13 @@
       },
       "Sustainsys.Saml2.AspNetCore2": {
         "type": "CentralTransitive",
-        "requested": "[2.11.1, )",
-        "resolved": "2.11.1",
-        "contentHash": "PtA8TbsmfiGFqI0JoIEr0a4DmhonuRlIk8KnbZUJ6R634VfI5ozDKNrdNnnXyc+qiPU/vdkdbVOyo5jR5stsyA==",
+        "requested": "[2.11.2, )",
+        "resolved": "2.11.2",
+        "contentHash": "yUcQA/MhmOP/D4ARYvOL/ZExZivOElTsG4ieZJPsJtileKRKyAadHGEbaAqTYnTxc/QfSeRI6kG/3DZJcpLVpA==",
         "dependencies": {
-          "Sustainsys.Saml2": "2.11.1"
+          "Sustainsys.Saml2": "2.11.2"
         }
+
       },
       "System.Drawing.Common": {
         "type": "CentralTransitive",
