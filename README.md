@@ -145,7 +145,7 @@ dotnet new install NetCoreApplicationTemplate::2.11.12
 For local package validation, install the packed package directly:
 
 ```powershell
-dotnet new install ./artifacts/template-package/NetCoreApplicationTemplate.2.11.12.nupkg
+dotnet new install ./artifacts/template-package/NetCoreApplicationTemplate.2.11.13.nupkg
 ```
 
 Generate the default cookie-authenticated scaffold:
@@ -296,7 +296,7 @@ This project follows Semantic Versioning. Version metadata is managed centrally 
 Suggested citation:
 
 ```text
-Cavell, Christopher D. NetCoreApplicationTemplate. Version 2.11.12. Zenodo. MIT License. https://doi.org/10.5281/zenodo.20373042
+Cavell, Christopher D. NetCoreApplicationTemplate. Version 2.11.13. Zenodo. MIT License. https://doi.org/10.5281/zenodo.20373042
 ```
 
 ## License
