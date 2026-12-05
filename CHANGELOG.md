@@ -84,6 +84,8 @@ The following work established the preview baseline on 2026-12-02.
   serviceable on `main`. Existing generated applications are unchanged, and
   rollback consists of returning to the latest published 2.x package.
 
+## 2.11.13 - 2026-12-05
+
 ### Added
 
 * Added a `Build repeatability` CI job for the OpenSSF Best Practices `build_repeatable` criterion. It makes two
@@ -96,6 +98,12 @@ The following work established the preview baseline on 2026-12-02.
 
 ### Changed
 
+* Updated `Sustainsys.Saml2.AspNetCore2` from 2.11.1 to 2.11.2 and refreshed the affected lock files (#783).
+* Refreshed the pinned .NET 10 SDK and ASP.NET Core runtime container image digests while retaining the .NET 10 image
+  tags and `net10.0` target (#784).
+* Updated Harden-Runner from 2.23.0 to 2.24.0 while retaining immutable commit-SHA pinning (#785).
+* Deferred Serilog 11 updates because they require Microsoft.Extensions 11 and the coordinated .NET 11 migration;
+  the current template remains on the .NET 10-aligned Serilog packages (#786).
 * Adopted the organization release artifact signing and supply-chain trust policy (AsiBackbone/.github#83) in
   [ADR-0006](docs/adr/0006-adopt-organization-release-signing-policy.md), which supersedes ADR-0005. NuGet author
   signing is no longer deferred: it is not required, and ADR-0006 records the owner, rationale, residual risks and

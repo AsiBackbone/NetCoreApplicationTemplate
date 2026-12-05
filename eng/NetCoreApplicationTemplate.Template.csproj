@@ -13,7 +13,7 @@
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>PACKAGE-README.md</PackageReadmeFile>
     <PackageIcon>PACKAGE-ICON.png</PackageIcon>
-    <PackageReleaseNotes>3.0.0 moves the generated baseline to .NET 11, adds secure configuration-driven native OpenAPI, strengthens authentication, deployment, telemetry and audit-recovery behavior, and preserves the independently serviceable 2.x line. Existing generated applications require an explicit migration; installing this package does not update them.</PackageReleaseNotes>
+<PackageReleaseNotes>3.0.0 moves the generated baseline to .NET 11, adds secure configuration-driven native OpenAPI, strengthens authentication, deployment, telemetry and audit-recovery behavior, and preserves the independently serviceable 2.x line. Existing generated applications require an explicit migration; installing this package does not update them.</PackageReleaseNotes>
     <PackageType>Template</PackageType>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeContentInPack>true</IncludeContentInPack>

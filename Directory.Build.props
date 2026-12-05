@@ -5,20 +5,20 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>15.0</LangVersion>
 
-    <!-- Shared repository/package validation parameters. Keep scripts and workflows from inventing parallel identities. -->
-    <ReleaseConfiguration>Release</ReleaseConfiguration>
-    <SolutionFile>NetCoreApplicationTemplate.slnx</SolutionFile>
-    <TemplatePackageProject>eng/NetCoreApplicationTemplate.Template.csproj</TemplatePackageProject>
-    <TemplatePackageId>NetCoreApplicationTemplate</TemplatePackageId>
-    <TemplateShortName>netcoreapp-template</TemplateShortName>
-    <PublishedTemplatePackageVersion>2.11.12</PublishedTemplatePackageVersion>
+<!-- Shared repository/package validation parameters. Keep scripts and workflows from inventing parallel identities. -->
+<ReleaseConfiguration>Release</ReleaseConfiguration>
+<SolutionFile>NetCoreApplicationTemplate.slnx</SolutionFile>
+<TemplatePackageProject>eng/NetCoreApplicationTemplate.Template.csproj</TemplatePackageProject>
+<TemplatePackageId>NetCoreApplicationTemplate</TemplatePackageId>
+<TemplateShortName>netcoreapp-template</TemplateShortName>
+<PublishedTemplatePackageVersion>2.11.12</PublishedTemplatePackageVersion>
 
-    <VersionPrefix>3.0.0</VersionPrefix>
+<VersionPrefix>3.0.0</VersionPrefix>
     <VersionSuffix></VersionSuffix>
     <Version Condition="'$(VersionSuffix)' == ''">$(VersionPrefix)</Version>
     <Version Condition="'$(VersionSuffix)' != ''">$(VersionPrefix)-$(VersionSuffix)</Version>
-    <AssemblyVersion>3.0.0.0</AssemblyVersion>
-    <FileVersion>3.0.0.0</FileVersion>
+<AssemblyVersion>3.0.0.0</AssemblyVersion>
+<FileVersion>3.0.0.0</FileVersion>
     <!--
       InformationalVersion is left to the SDK default, "<version>+<commit>". Source Link already records the repository.
       Do not set it here: a value that references a property defined later in this file, such as RepositoryUrl,
