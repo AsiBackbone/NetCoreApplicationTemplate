@@ -151,6 +151,124 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
+    /// Verifies that CI enforces its reviewed egress allow-lists by default while retaining an explicit audit-mode
+    /// diagnostic override.
+    /// </summary>
+    [Fact]
+    public void CiWorkflow_DefaultsHardenRunnerToBlockAndRetainsAuditOverride()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string workflow = File.ReadAllText(Path.Combine(solutionRoot, ".github", "workflows", "ci.yml"));
+
+        Assert.Contains("default: block", workflow, StringComparison.Ordinal);
+        Assert.Contains("- audit", workflow, StringComparison.Ordinal);
+        Assert.Contains(
+            "EGRESS_POLICY: ${{ github.event.inputs.egress_policy || 'block' }}",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "EGRESS_POLICY: ${{ github.event.inputs.egress_policy || 'audit' }}",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.Matches(@"(?m)^  ALLOWED_ENDPOINTS_DOTNET: >-$", workflow);
+        Assert.Matches(@"(?m)^  ALLOWED_ENDPOINTS_SMOKE: >-$", workflow);
+    }
+
+    /// <summary>
+    /// Verifies that the authorized ZAP active scan and each surrounding discovery/analysis phase have explicit time
+    /// bounds, with a workflow-level backstop around the complete container run.
+    /// </summary>
+    [Fact]
+    public void ZapAutomationPlan_BoundsSpiderActiveScanAndOverallRun()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string plan = File.ReadAllText(Path.Combine(solutionRoot, ".zap", "ncat-unauthenticated.yaml"));
+        string workflow = File.ReadAllText(Path.Combine(solutionRoot, ".github", "workflows", "ci.yml"));
+
+        int spiderIndex = plan.IndexOf("  - type: spider", StringComparison.Ordinal);
+        int activeScanConfigIndex = plan.IndexOf("  - type: activeScan-config", StringComparison.Ordinal);
+        int activeScanIndex = plan.IndexOf(
+            "  - type: activeScan",
+            activeScanConfigIndex + "  - type: activeScan-config".Length,
+            StringComparison.Ordinal);
+        int passiveWaitIndex = plan.IndexOf("  - type: passiveScan-wait", StringComparison.Ordinal);
+        int exportIndex = plan.IndexOf("  - type: export", StringComparison.Ordinal);
+
+        Assert.True(
+            spiderIndex >= 0 &&
+            activeScanConfigIndex > spiderIndex &&
+            activeScanIndex > activeScanConfigIndex &&
+            passiveWaitIndex > activeScanIndex &&
+            exportIndex > passiveWaitIndex);
+        Assert.Contains(
+            "maxDuration: 3           # minutes",
+            plan[spiderIndex..activeScanConfigIndex],
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "maxDuration: 3           # minutes",
+            plan[passiveWaitIndex..exportIndex],
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "maxRuleDurationInMins: 1",
+            plan[activeScanConfigIndex..activeScanIndex],
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "maxScanDurationInMins: 2",
+            plan[activeScanConfigIndex..activeScanIndex],
+            StringComparison.Ordinal);
+        Assert.Contains("threadPerHost: 2", plan[activeScanConfigIndex..activeScanIndex], StringComparison.Ordinal);
+        Assert.Contains("context: ncat-loopback", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
+        Assert.Contains(
+            "maxRuleDurationInMins: 1",
+            plan[activeScanIndex..passiveWaitIndex],
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "maxScanDurationInMins: 2",
+            plan[activeScanIndex..passiveWaitIndex],
+            StringComparison.Ordinal);
+        Assert.Contains("threadPerHost: 2", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
+        Assert.Contains("defaultStrength: Low", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
+        Assert.Matches(
+            "(?ms)policyDefinition:\\s+defaultStrength: Low\\s+rules:\\s+#.*?\\s+- id: 10106\\s+" +
+            "name: HTTP Only Site\\s+threshold: \"Off\"",
+            plan[activeScanIndex..passiveWaitIndex]);
+        Assert.Contains("timeout --kill-after=30s 12m docker run", workflow, StringComparison.Ordinal);
+        Assert.Contains("timeout-minutes: 15", workflow, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Verifies that the active-scan path-traversal suppression stays limited to the login return URL and remains
+    /// backed by the controller's local-URL validation.
+    /// </summary>
+    [Fact]
+    public void ZapPathTraversalSuppression_RemainsNarrowAndBackedByLocalUrlValidation()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string suppressionsPath = Path.Combine(solutionRoot, ".zap", "alert-suppressions.json");
+        using var suppressions = System.Text.Json.JsonDocument.Parse(
+            File.ReadAllText(suppressionsPath));
+
+        System.Text.Json.JsonElement suppression = Assert.Single(
+            suppressions.RootElement.GetProperty("suppressions").EnumerateArray(),
+            candidate => candidate.GetProperty("pluginId").GetString() == "6");
+
+        Assert.Equal(
+            @"^http://localhost:8080/Account/Login\?ReturnUrl=.*$",
+            suppression.GetProperty("urlPattern").GetString());
+        Assert.Equal("NCAT maintainers", suppression.GetProperty("owner").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(suppression.GetProperty("rationale").GetString()));
+        Assert.False(string.IsNullOrWhiteSpace(suppression.GetProperty("reviewCondition").GetString()));
+
+        string accountController = File.ReadAllText(Path.Combine(
+            solutionRoot,
+            "src",
+            "ProjectTemplate.Web",
+            "Controllers",
+            "AccountController.cs"));
+        Assert.Contains("Url.IsLocalUrl(safeReturnUrl)", accountController, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Verifies that recursive template package inputs exclude local SQLite database artifacts.
     /// </summary>
     /// <param name="contentRoot">The recursive content root declared by the template package project.</param>

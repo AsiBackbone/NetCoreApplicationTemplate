@@ -43,14 +43,15 @@ The scan is loopback-only and disposable by construction:
 
 ## Scan configuration
 
-The plan is checked in at `.zap/ncat-unauthenticated.yaml` and uses the ZAP Automation Framework. Stage 1 runs these
-jobs:
+The plan is checked in at `.zap/ncat-unauthenticated.yaml` and uses the ZAP Automation Framework. It runs these jobs:
 
 | Job | Purpose | Bound |
 |:---|:---|:---|
 | `passiveScan-config` | Passive rules scan in-scope traffic only, with no per-rule alert cap, so the gate sees every instance | - |
 | `requestor` | Requests the passive-scan canary (below), then seeds `/health/live` and `/health/ready`, which are not linked from rendered pages | - |
 | `spider` | Starts at `/Account/Login` and discovers linked pages with GET requests. Forms are parsed but never submitted | 3 minutes, depth 5 |
+| `activeScan-config` | Configures the active scanner with two threads per host and explicit duration limits | 2 minutes overall; 1 minute per rule |
+| `activeScan` | Actively tests only URLs in the reviewed `ncat-loopback` context, using Low attack strength; repeats the scanner limits at job scope | 2 minutes overall; 1 minute per rule |
 | `passiveScan-wait` | Waits for passive analysis to finish | 3 minutes |
 | `export` | Writes every URL in the session to `ncat-zap-urls.txt` for the scope guard | - |
 | `report` | Writes `ncat-zap-report.json` and `ncat-zap-report.html` | - |
@@ -70,8 +71,8 @@ fails when any Medium or High alert has at least one instance that no suppressio
 failing rule and its unsuppressed instance count. An alert that reports a count but lists no instances is never treated
 as suppressed. Low and Informational alerts are always reported and never fail the job.
 
-`.zap/alert-suppressions.json` is the only place to accept an alert. It is reviewed like code, and it currently holds no
-entries. Each entry covers one rule on one anchored URL pattern:
+`.zap/alert-suppressions.json` is the only place to accept an alert. It is reviewed like code. Each entry covers one
+rule on one anchored URL pattern:
 
 ```json
 {
@@ -103,9 +104,24 @@ Every suppression covers exactly one path. There is no way to suppress a whole r
 level. The job summary reports suppressed instance counts and lists unused suppressions, so stale
 entries are visible and can be removed.
 
-There is no active scan. The whole container run is bounded by `timeout 12m`, and the step has a
-15-minute `timeout-minutes` backstop. ZAP exit code `2` (plan warnings) is reported as a workflow warning. Any other
-non-zero exit code, including a timeout, fails the job.
+The file contains one reviewed scanner-limitation suppression: active rule 6 (*Path Traversal*) on the exact
+`/Account/Login?ReturnUrl=...` query shape. `AccountController.Login` treats `ReturnUrl` only as a redirect target,
+rejects non-local values with `Url.IsLocalUrl`, and never uses it as a file-system path. ZAP reported the local value
+`/Login` with no evidence and Low confidence. NCAT maintainers own the suppression and must review it if the action's
+return-URL validation changes or the value is ever used for file-backed input.
+
+The active scan is authorized only against the disposable loopback target. A preceding `activeScan-config` job bounds
+the complete phase to 2 minutes and every rule to 1 minute, with two threads per host. The `activeScan` job repeats
+those values at job scope and uses Low attack strength. ZAP documents the settings on both jobs; declaring them in both
+places prevents a version-specific precedence change from reverting either limit to its unlimited default. The whole
+container run is bounded by `timeout 12m`, and the step has a 15-minute `timeout-minutes` backstop. ZAP exit code `2`
+(plan warnings) is reported as a workflow warning. Any other non-zero exit code, including a timeout, fails the job.
+
+Active rule 10106 (*HTTP Only Site*) is disabled in the plan. That rule probes an HTTP site's HTTPS variant, which
+creates `https://localhost:8080` outside the exact authorized origin. The generated CI target is intentionally HTTP on
+loopback, while production TLS termination is outside this scan's assurance boundary. NCAT maintainers own this narrow
+rule exclusion and must review it if the generated CI target gains TLS or the authorized origin changes. The scope guard
+remains strict; it is not relaxed to accommodate the probe.
 
 The image is the official ZAP stable image, `ghcr.io/zaproxy/zaproxy`, pinned by immutable digest in the `ZAP_IMAGE`
 variable at the top of `ci.yml`. A trailing comment records the matching version. When updating it, resolve the new
@@ -133,9 +149,12 @@ or cancelled scan.
 
 ## Runner egress
 
-The pinned image is pulled from GitHub Container Registry, so `ALLOWED_ENDPOINTS_SMOKE` includes `ghcr.io:443` and
-`pkg-containers.githubusercontent.com:443`. Those are the only allow-list additions for the scan. Validate any image
-change by dispatching CI with `egress_policy=block`, as described in
+CI defaults to Harden-Runner block mode. The pinned image is pulled from GitHub Container Registry, so
+`ALLOWED_ENDPOINTS_SMOKE` includes `ghcr.io:443` and `pkg-containers.githubusercontent.com:443`. Those are the only
+allow-list additions required by the scan. Validate any image change with the default block-mode CI run. If a required
+connection is denied, preserve the failed run, dispatch the same commit once with `egress_policy=audit`, and compare
+the Harden-Runner insights before adding only the exact justified `host:port`. Do not add wildcard registry or CDN
+domains. The full diagnostic procedure is in
 [Build Quality and Reproducibility](build-quality.md#runner-egress-policy).
 
 ## Local reproduction
@@ -197,7 +216,9 @@ All five stages are complete:
 1. **Report-only scan (done, #768).** Bounded spider and passive analysis, reports, job summary, scope guard, and the
    passive-scan canary.
 2. **Triage (done).** Across the stage-1 runs, the only alert was the deliberate canary (rule 10024, Informational).
-3. **Suppressions (done).** Triage justified none, so `.zap/alert-suppressions.json` is empty.
+3. **Suppressions (done).** Passive-rollout triage justified none. The later active-scan phase added one narrow
+   scanner-limitation suppression for path-traversal rule 6 on `/Account/Login?ReturnUrl=...`; its rationale, owner,
+   and review condition are recorded in `.zap/alert-suppressions.json` and under [Alert gate](#alert-gate).
 4. **Regression fixture (done, #770).** A temporary branch disabled the generated application's security headers with
    `ContosoSecurityPortal__SecurityHeaders__Enabled=false`. ZAP raised Medium alerts 10038 (CSP header not set) and
    10020 (missing anti-clickjacking header), and the gate failed the job. Low alert 10021 was reported without failing.
@@ -210,7 +231,8 @@ The same validation confirmed cleanup on every path. After a passing scan, a gat
 bound, and a cancelled run, the ZAP container, the application container, its three volumes, and its network were all
 removed.
 
-A strictly time-bounded active scan may be added once stage 2 has confirmed the scope and exclusions.
+After the five-stage rollout confirmed the scope and exclusions, CI added the strictly time-bounded active-scan phase
+described above. It uses the same scope guard, alert gate, reports, and unconditional cleanup as the passive phase.
 
 ### A required control
 
@@ -227,14 +249,15 @@ security-control change. If the scan ever moves to a job of its own, add that jo
 
 ## Limits of the assurance
 
-This scan supports a narrow claim: an unauthenticated ZAP spider and passive analysis of the default package-generated
-application, on loopback, found the reported alerts. It does not show that the application is secure.
+This scan supports a narrow claim: an unauthenticated ZAP spider, low-strength active scan, and passive analysis of the
+default package-generated application, on loopback, found the reported alerts. It does not show that the application
+is secure.
 
 In particular, the scan does not cover:
 
 * authenticated pages, or any authorization rule behind the login;
 * non-default template options such as other authentication providers or database providers;
-* active attacks such as injection, until an active scan is added;
+* authenticated attack paths or active testing beyond the bounded Low-strength rules and discovered in-scope URLs;
 * production configuration, TLS, reverse proxies, or hosting infrastructure; or
 * business logic, which needs threat modeling and manual review.
 
