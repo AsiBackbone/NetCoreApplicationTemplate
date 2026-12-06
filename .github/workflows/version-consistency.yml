@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - release/3.0.0
 
   push:
     branches:
@@ -12,6 +13,11 @@ on:
       - 'v*.*.*'
 
   workflow_dispatch:
+    inputs:
+      release-tag:
+        description: 'Optional intended tag for a pre-tag release-finalization check (for example, v3.0.0).'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -36,11 +42,15 @@ jobs:
         env:
           GITHUB_REF_TYPE_VALUE: ${{ github.ref_type }}
           GITHUB_REF_NAME_VALUE: ${{ github.ref_name }}
+          REQUESTED_TAG_VALUE: ${{ inputs.release-tag }}
         run: |
           $arguments = @{}
 
           if ($env:GITHUB_REF_TYPE_VALUE -eq 'tag') {
               $arguments['TagName'] = $env:GITHUB_REF_NAME_VALUE
+          }
+          elseif (-not [string]::IsNullOrWhiteSpace($env:REQUESTED_TAG_VALUE)) {
+              $arguments['TagName'] = $env:REQUESTED_TAG_VALUE
           }
 
           ./scripts/Validate-VersionConsistency.ps1 @arguments

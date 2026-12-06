@@ -89,7 +89,7 @@ necessary but does not replace the protected hosted gates.
   version rather than rewritten vectors.
 - `3.0.0` is aligned across package/assembly/file identity, package README,
   changelog, release notes, citation metadata and Zenodo metadata. README and
-  support-policy current-release markers remain at published 2.11.12 until the
+  support-policy current-release markers remain at published 2.11.13 until the
   post-release synchronization workflow observes a successful stable release.
 
 ## Container and deployment assurance

@@ -37,7 +37,7 @@ Complete these checks before tagging a stable release:
 - Confirm the version in `Directory.Build.props`, `eng/NetCoreApplicationTemplate.Template.csproj`, `CITATION.cff`, README examples, package documentation, and the latest `CHANGELOG.md` heading is aligned.
 - Confirm tag/version agreement checks are part of the release gate.
 - Run the release build quality commands documented in `docs/articles/build-quality.md`.
-- Run the template smoke-test workflow against the release branch or release-candidate tag.
+- Run `CI` with `workflow_dispatch` against the exact intended release commit using `smoke_all: true` and `egress_policy: block`. Confirm Linux x64, Linux ARM64, Windows, and macOS smoke jobs pass before creating the immutable stable tag, and record the run URL with the release evidence.
 - Confirm the `Clean template package consumer` check installed the exact candidate by package ID/version from an isolated feed and passed all six option combinations through locked restore, Release build, and `dotnet test --solution <name>.slnx` under Microsoft.Testing.Platform.
 - Confirm the .NET 11 signature-policy evidence covers a valid repository-signed package, unsigned candidate behavior under both `accept` and `require`, tampered signed-package rejection, and rejection when the signer is outside the configured trust policy. Do not disable verification to make a case pass.
 - Confirm scaffolded output matches `eng/scaffold-manifest.default.json`.
@@ -246,6 +246,7 @@ Before publishing a stable release, confirm every public version marker agrees w
 | Surface | Source / location | Expected behavior |
 |---|---|---|
 | Assembly/package version | `Directory.Build.props` | `VersionPrefix`, `AssemblyVersion`, and `FileVersion` match the release version. |
+| Latest published template package | `Directory.Build.props` | `PublishedTemplatePackageVersion` matches the README current-release marker and the latest package confirmed on NuGet.org; it remains behind an unpublished candidate and advances with post-publication markers. |
 | Template package metadata | `eng/NetCoreApplicationTemplate.Template.csproj` | Package metadata resolves to the same version as the release tag. |
 | Git tag | GitHub release tag | Stable releases use `vMAJOR.MINOR.PATCH`. |
 | NuGet package | Published `.nupkg` metadata | Package version matches the Git tag without the leading `v`. |
@@ -260,12 +261,14 @@ Before publishing a stable release, confirm every public version marker agrees w
 Before creating a stable release:
 
 1. Add a new `CHANGELOG.md` section above the previous release.
-2. Use the heading format `## MAJOR.MINOR.PATCH - YYYY-MM-DD`.
+2. While the release is a candidate, use `## MAJOR.MINOR.PATCH - Unreleased`. Immediately before creating the stable tag, replace `Unreleased` with the actual publication date using `## MAJOR.MINOR.PATCH - YYYY-MM-DD`.
 3. Group entries under headings such as `Added`, `Changed`, `Fixed`, and `Security`.
 4. Confirm the changelog includes user-facing package, container, documentation, metadata, and security-governance changes.
 5. Use the changelog section as the starting point for GitHub Release notes.
 6. Add links from the GitHub Release notes to the production deployment checklist, package page, documentation site, and DOI/archive record when available.
 7. Do not describe unpublished artifacts as available until they have been validated after publication.
+8. Remove the candidate-status notice from the dedicated release notes before creating the stable tag. Tag-aware version validation rejects both that notice and an `Unreleased` changelog heading.
+9. Run `Version Consistency` with `workflow_dispatch` on the exact candidate branch and set `release-tag` to the intended stable tag. Do not create the tag until this pre-tag finalization check passes.
 
 ## 14. Maintainer Review Points
 

@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
-## 3.0.0 - 2026-12-04
+## 3.0.0 - Unreleased
 
 ### Breaking changes
 
@@ -22,6 +22,12 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Changed
 
+* Aligned the remaining release-assurance jobs on the reviewed Harden-Runner
+  2.24.0 pin and extended CI, DCO, documentation, version-consistency, and SQL
+  Server provider validation to pull requests targeting `release/3.0.0`.
+* Kept candidate changelog and release-note language explicitly unpublished,
+  made tag-aware validation reject unfinished release markers, and synchronized
+  the published-package verification baseline with release 2.11.13.
 * Internationalized template-owned browser text with validated request-culture
   configuration, neutral resources, culture-aware document metadata, and
   documented localization extension points.

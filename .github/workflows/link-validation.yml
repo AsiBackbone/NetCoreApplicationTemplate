@@ -6,6 +6,7 @@ on:
   pull_request:
     branches:
       - main
+      - release/3.0.0
     paths:
       - '**/*.md'
       - 'docs/**'

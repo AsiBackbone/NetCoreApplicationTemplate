@@ -1,5 +1,9 @@
 # NetCoreApplicationTemplate 3.0.0 Release Notes
 
+> **Candidate status:** 3.0.0 has not been published. The installation command
+> below becomes valid only after protected publication and post-publication
+> verification succeed. Remove this notice before creating the stable tag.
+
 3.0.0 is the .NET 11 major release of NetCoreApplicationTemplate. It moves the
 generated baseline to SDK 11.0.100, `net11.0`, C# 15 and aligned ASP.NET Core
 and EF Core 11 dependencies. .NET 11 is a Standard Term Support release;

@@ -81,10 +81,9 @@ jobs:
           printf 'skip=false\n' >> "$GITHUB_OUTPUT"
           printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
 
-      # The support policy repeats the latest published release in two
-      # current-facing markers. Advance them with the README block so a
-      # published release cannot leave either behind; version-consistency.yml
-      # fails the pull request if any of the three disagree.
+      # The support policy, published-package verification baseline, and public
+      # documentation repeat the latest published release. Advance them with
+      # the README block so version-consistency.yml rejects partial updates.
       - name: Update latest release markers
         if: steps.release.outputs.skip == 'false'
         shell: bash
@@ -122,6 +121,23 @@ jobs:
               readme.write_text(updated, encoding="utf-8")
 
           version = tag[1:]
+          build_props = Path("Directory.Build.props")
+          with build_props.open(encoding="utf-8", newline="") as handle:
+              build_props_text = handle.read()
+          build_props_updated, marker_count = re.subn(
+              r"(<PublishedTemplatePackageVersion>)[^<]+(</PublishedTemplatePackageVersion>)",
+              lambda match: f"{match.group(1)}{version}{match.group(2)}",
+              build_props_text,
+          )
+          if marker_count != 1:
+              raise SystemExit(
+                  "Directory.Build.props PublishedTemplatePackageVersion marker "
+                  f"count is {marker_count}, expected 1."
+              )
+          if build_props_updated != build_props_text:
+              with build_props.open("w", encoding="utf-8", newline="") as handle:
+                  handle.write(build_props_updated)
+
           support = Path("SUPPORT.md")
           with support.open(encoding="utf-8", newline="") as handle:
               support_text = handle.read()
@@ -206,12 +222,13 @@ jobs:
           commit-message: "docs: synchronize published release references"
           title: "docs: synchronize published release references"
           body: |
-            Updates README, SUPPORT, the documentation homepage, and pinned template packaging examples after publishing `${{ steps.release.outputs.tag }}`.
+            Updates the published-package verification baseline, README, SUPPORT, the documentation homepage, and pinned template packaging examples after publishing `${{ steps.release.outputs.tag }}`.
           branch: docs/update-latest-release
           base: main
           delete-branch: true
           add-paths: |
             README.md
+            Directory.Build.props
             SUPPORT.md
             docs/index.md
             docs/articles/template-packaging.md

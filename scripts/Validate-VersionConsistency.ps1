@@ -124,6 +124,7 @@ function Get-RegexGroupValue {
 
 $directoryVersionPrefix = Get-ProjectProperty 'Directory.Build.props' 'VersionPrefix'
 $directoryVersionSuffix = Get-ProjectProperty 'Directory.Build.props' 'VersionSuffix' $false
+$publishedTemplatePackageVersion = Get-ProjectProperty 'Directory.Build.props' 'PublishedTemplatePackageVersion'
 $directoryVersionSuffix = if ($null -eq $directoryVersionSuffix) { '' } else { $directoryVersionSuffix }
 $resolvedDirectoryVersion = Resolve-Version $directoryVersionPrefix $directoryVersionSuffix
 
@@ -187,6 +188,8 @@ else {
 # The latest published release can trail the repository version while the next
 # release is prepared, but it can never be newer than the repository version.
 if ($null -ne $publishedReleaseVersion) {
+    Assert-Equal $publishedTemplatePackageVersion $publishedReleaseVersion 'Directory.Build.props published template package version'
+
     $publishedSemanticVersion = $null
     $expectedSemanticVersion = $null
 
@@ -303,15 +306,27 @@ if (-not $ExpectedVersion.Contains('-')) {
     $releaseNotesFile = "docs/articles/release-notes-$($ExpectedVersion.Replace('.', '')).md"
     $releaseNotes = Get-RequiredFileText $releaseNotesFile
     Assert-Matches $releaseNotes "(?m)^#\s+NetCoreApplicationTemplate\s+$escapedVersion\s+Release\s+Notes\s*$" 'Stable release notes heading'
+
+    if (-not [string]::IsNullOrWhiteSpace($TagName) -and
+        $releaseNotes.Contains('**Candidate status:**', [System.StringComparison]::Ordinal)) {
+        Add-Failure "$releaseNotesFile still contains the candidate-status notice. Remove it before creating '$TagName'."
+    }
 }
 
 $changelog = Get-RequiredFileText 'CHANGELOG.md'
-$changelogMatch = [regex]::Match($changelog, '(?m)^##\s+(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)\s+-\s+\d{4}-\d{2}-\d{2}\s*$')
+$changelogMatch = [regex]::Match(
+    $changelog,
+    '(?m)^##\s+(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)\s+-\s+(?<date>\d{4}-\d{2}-\d{2}|Unreleased)\s*$')
 if ($changelogMatch.Success) {
-    Assert-Equal $changelogMatch.Groups['version'].Value $ExpectedVersion 'CHANGELOG latest released version heading'
+    Assert-Equal $changelogMatch.Groups['version'].Value $ExpectedVersion 'CHANGELOG latest version heading'
+
+    if (-not [string]::IsNullOrWhiteSpace($TagName) -and
+        $changelogMatch.Groups['date'].Value -eq 'Unreleased') {
+        Add-Failure "CHANGELOG.md still marks $ExpectedVersion as Unreleased. Replace it with the publication date before creating '$TagName'."
+    }
 }
 else {
-    Add-Failure 'CHANGELOG latest released version heading was not found.'
+    Add-Failure 'CHANGELOG latest version heading was not found.'
 }
 
 if (-not [string]::IsNullOrWhiteSpace($TagName)) {
