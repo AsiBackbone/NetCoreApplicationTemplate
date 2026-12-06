@@ -186,17 +186,42 @@ public sealed class RepositoryLintTests
         string workflow = File.ReadAllText(Path.Combine(solutionRoot, ".github", "workflows", "ci.yml"));
 
         int spiderIndex = plan.IndexOf("  - type: spider", StringComparison.Ordinal);
-        int activeScanIndex = plan.IndexOf("  - type: activeScan", StringComparison.Ordinal);
+        int activeScanConfigIndex = plan.IndexOf("  - type: activeScan-config", StringComparison.Ordinal);
+        int activeScanIndex = plan.IndexOf(
+            "  - type: activeScan",
+            activeScanConfigIndex + "  - type: activeScan-config".Length,
+            StringComparison.Ordinal);
         int passiveWaitIndex = plan.IndexOf("  - type: passiveScan-wait", StringComparison.Ordinal);
+        int exportIndex = plan.IndexOf("  - type: export", StringComparison.Ordinal);
 
-        Assert.True(spiderIndex >= 0 && activeScanIndex > spiderIndex && passiveWaitIndex > activeScanIndex);
-        Assert.Contains("maxDuration: 3           # minutes", plan, StringComparison.Ordinal);
+        Assert.True(
+            spiderIndex >= 0 &&
+            activeScanConfigIndex > spiderIndex &&
+            activeScanIndex > activeScanConfigIndex &&
+            passiveWaitIndex > activeScanIndex &&
+            exportIndex > passiveWaitIndex);
+        Assert.Contains(
+            "maxDuration: 3           # minutes",
+            plan[spiderIndex..activeScanConfigIndex],
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "maxDuration: 3           # minutes",
+            plan[passiveWaitIndex..exportIndex],
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "maxRuleDurationInMins: 1",
+            plan[activeScanConfigIndex..activeScanIndex],
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "maxScanDurationInMins: 2",
+            plan[activeScanConfigIndex..activeScanIndex],
+            StringComparison.Ordinal);
+        Assert.Contains("threadPerHost: 2", plan[activeScanConfigIndex..activeScanIndex], StringComparison.Ordinal);
         Assert.Contains("context: ncat-loopback", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
         Assert.Contains("defaultStrength: Low", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
-        Assert.Contains("maxRuleDurationInMins: 1", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
-        Assert.Contains("maxScanDurationInMins: 2", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
         Assert.Matches(
-            @"(?ms)policyDefinition:\s+defaultStrength: Low\s+rules:\s+#.*?\s+- id: 10106\s+name: HTTP Only Site\s+threshold: Off",
+            "(?ms)policyDefinition:\\s+defaultStrength: Low\\s+rules:\\s+#.*?\\s+- id: 10106\\s+" +
+            "name: HTTP Only Site\\s+threshold: \"Off\"",
             plan[activeScanIndex..passiveWaitIndex]);
         Assert.Contains("timeout --kill-after=30s 12m docker run", workflow, StringComparison.Ordinal);
         Assert.Contains("timeout-minutes: 15", workflow, StringComparison.Ordinal);

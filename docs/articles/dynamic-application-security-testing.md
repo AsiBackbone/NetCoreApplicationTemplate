@@ -50,7 +50,8 @@ The plan is checked in at `.zap/ncat-unauthenticated.yaml` and uses the ZAP Auto
 | `passiveScan-config` | Passive rules scan in-scope traffic only, with no per-rule alert cap, so the gate sees every instance | - |
 | `requestor` | Requests the passive-scan canary (below), then seeds `/health/live` and `/health/ready`, which are not linked from rendered pages | - |
 | `spider` | Starts at `/Account/Login` and discovers linked pages with GET requests. Forms are parsed but never submitted | 3 minutes, depth 5 |
-| `activeScan` | Actively tests only URLs in the reviewed `ncat-loopback` context, using Low attack strength and two threads per host | 2 minutes overall; 1 minute per rule |
+| `activeScan-config` | Configures the active scanner with two threads per host and explicit duration limits | 2 minutes overall; 1 minute per rule |
+| `activeScan` | Actively tests only URLs in the reviewed `ncat-loopback` context, using Low attack strength | Limits configured by the preceding job |
 | `passiveScan-wait` | Waits for passive analysis to finish | 3 minutes |
 | `export` | Writes every URL in the session to `ncat-zap-urls.txt` for the scope guard | - |
 | `report` | Writes `ncat-zap-report.json` and `ncat-zap-report.html` | - |
@@ -109,10 +110,11 @@ rejects non-local values with `Url.IsLocalUrl`, and never uses it as a file-syst
 `/Login` with no evidence and Low confidence. NCAT maintainers own the suppression and must review it if the action's
 return-URL validation changes or the value is ever used for file-backed input.
 
-The active scan is authorized only against the disposable loopback target. Its complete phase is bounded to 2 minutes,
-each rule is bounded to 1 minute, and it uses Low attack strength with two threads per host. The whole container run is
-bounded by `timeout 12m`, and the step has a 15-minute `timeout-minutes` backstop. ZAP exit code `2` (plan warnings) is
-reported as a workflow warning. Any other non-zero exit code, including a timeout, fails the job.
+The active scan is authorized only against the disposable loopback target. A preceding `activeScan-config` job bounds
+the complete phase to 2 minutes and every rule to 1 minute, with two threads per host. The `activeScan` job uses Low
+attack strength. The whole container run is bounded by `timeout 12m`, and the step has a 15-minute `timeout-minutes`
+backstop. ZAP exit code `2` (plan warnings) is reported as a workflow warning. Any other non-zero exit code, including a
+timeout, fails the job.
 
 Active rule 10106 (*HTTP Only Site*) is disabled in the plan. That rule probes an HTTP site's HTTPS variant, which
 creates `https://localhost:8080` outside the exact authorized origin. The generated CI target is intentionally HTTP on

@@ -66,12 +66,15 @@ jobs:
 
   # The target is disposable and explicitly authorized for active testing. Keep this scan inside the reviewed context,
   # use low attack strength, and bound both every rule and the complete active-scan phase.
-  - type: activeScan
+  - type: activeScan-config
     parameters:
-      context: ncat-loopback
       maxRuleDurationInMins: 1
       maxScanDurationInMins: 2
       threadPerHost: 2
+
+  - type: activeScan
+    parameters:
+      context: ncat-loopback
     policyDefinition:
       defaultStrength: Low
       rules:
@@ -80,7 +83,7 @@ jobs:
         # and review this exclusion if the generated CI target gains TLS or the authorized origin changes.
         - id: 10106
           name: HTTP Only Site
-          threshold: Off
+          threshold: "Off"
 
   - type: passiveScan-wait
     parameters:
