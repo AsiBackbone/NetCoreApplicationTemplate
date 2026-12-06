@@ -218,6 +218,15 @@ public sealed class RepositoryLintTests
             StringComparison.Ordinal);
         Assert.Contains("threadPerHost: 2", plan[activeScanConfigIndex..activeScanIndex], StringComparison.Ordinal);
         Assert.Contains("context: ncat-loopback", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
+        Assert.Contains(
+            "maxRuleDurationInMins: 1",
+            plan[activeScanIndex..passiveWaitIndex],
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "maxScanDurationInMins: 2",
+            plan[activeScanIndex..passiveWaitIndex],
+            StringComparison.Ordinal);
+        Assert.Contains("threadPerHost: 2", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
         Assert.Contains("defaultStrength: Low", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
         Assert.Matches(
             "(?ms)policyDefinition:\\s+defaultStrength: Low\\s+rules:\\s+#.*?\\s+- id: 10106\\s+" +

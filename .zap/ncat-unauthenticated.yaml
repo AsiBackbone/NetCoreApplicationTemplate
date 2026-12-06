@@ -75,6 +75,11 @@ jobs:
   - type: activeScan
     parameters:
       context: ncat-loopback
+      # Repeat the global scanner limits on the job itself. ZAP documents these parameters on both activeScan-config
+      # and activeScan; keeping both prevents a version-specific precedence change from making either limit unlimited.
+      maxRuleDurationInMins: 1
+      maxScanDurationInMins: 2
+      threadPerHost: 2
     policyDefinition:
       defaultStrength: Low
       rules:
