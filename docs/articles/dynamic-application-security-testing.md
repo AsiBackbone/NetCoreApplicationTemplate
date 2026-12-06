@@ -108,6 +108,12 @@ each rule is bounded to 1 minute, and it uses Low attack strength with two threa
 bounded by `timeout 12m`, and the step has a 15-minute `timeout-minutes` backstop. ZAP exit code `2` (plan warnings) is
 reported as a workflow warning. Any other non-zero exit code, including a timeout, fails the job.
 
+Active rule 10106 (*HTTP Only Site*) is disabled in the plan. That rule probes an HTTP site's HTTPS variant, which
+creates `https://localhost:8080` outside the exact authorized origin. The generated CI target is intentionally HTTP on
+loopback, while production TLS termination is outside this scan's assurance boundary. NCAT maintainers own this narrow
+rule exclusion and must review it if the generated CI target gains TLS or the authorized origin changes. The scope guard
+remains strict; it is not relaxed to accommodate the probe.
+
 The image is the official ZAP stable image, `ghcr.io/zaproxy/zaproxy`, pinned by immutable digest in the `ZAP_IMAGE`
 variable at the top of `ci.yml`. A trailing comment records the matching version. When updating it, resolve the new
 `stable` digest and update the digest and the comment together.

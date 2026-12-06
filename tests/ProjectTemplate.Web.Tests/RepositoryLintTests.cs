@@ -195,6 +195,9 @@ public sealed class RepositoryLintTests
         Assert.Contains("defaultStrength: Low", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
         Assert.Contains("maxRuleDurationInMins: 1", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
         Assert.Contains("maxScanDurationInMins: 2", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
+        Assert.Matches(
+            @"(?ms)policyDefinition:\s+defaultStrength: Low\s+rules:\s+#.*?\s+- id: 10106\s+name: HTTP Only Site\s+threshold: Off",
+            plan[activeScanIndex..passiveWaitIndex]);
         Assert.Contains("timeout --kill-after=30s 12m docker run", workflow, StringComparison.Ordinal);
         Assert.Contains("timeout-minutes: 15", workflow, StringComparison.Ordinal);
     }

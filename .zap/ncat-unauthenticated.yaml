@@ -69,10 +69,18 @@ jobs:
   - type: activeScan
     parameters:
       context: ncat-loopback
-      defaultStrength: Low
       maxRuleDurationInMins: 1
       maxScanDurationInMins: 2
       threadPerHost: 2
+    policyDefinition:
+      defaultStrength: Low
+      rules:
+        # Rule 10106 (HTTP Only Site) probes the HTTPS variant of an HTTP origin. That creates a second origin at
+        # https://localhost:8080, which this loopback-only plan must never request. Owner: NCAT maintainers. Re-enable
+        # and review this exclusion if the generated CI target gains TLS or the authorized origin changes.
+        - id: 10106
+          name: HTTP Only Site
+          threshold: Off
 
   - type: passiveScan-wait
     parameters:
