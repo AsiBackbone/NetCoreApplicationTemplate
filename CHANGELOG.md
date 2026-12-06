@@ -8,6 +8,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Security
 
+* Added a strictly bounded OWASP ZAP active-scan phase for the disposable package-generated loopback application. The
+  scan uses Low attack strength, a two-minute overall bound, a one-minute per-rule bound, and the existing scope guard,
+  alert gate, report publication, and unconditional cleanup required by issue #767.
 * Changed CI Harden-Runner enforcement from audit to block by default after
   three successful cross-platform block-mode soak runs on `main`, including a
   run after Dependabot updated Harden-Runner to 2.24.0. The checked-in endpoint

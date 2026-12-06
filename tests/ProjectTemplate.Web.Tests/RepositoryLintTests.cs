@@ -175,6 +175,31 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
+    /// Verifies that the authorized ZAP active scan and each surrounding discovery/analysis phase have explicit time
+    /// bounds, with a workflow-level backstop around the complete container run.
+    /// </summary>
+    [Fact]
+    public void ZapAutomationPlan_BoundsSpiderActiveScanAndOverallRun()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string plan = File.ReadAllText(Path.Combine(solutionRoot, ".zap", "ncat-unauthenticated.yaml"));
+        string workflow = File.ReadAllText(Path.Combine(solutionRoot, ".github", "workflows", "ci.yml"));
+
+        int spiderIndex = plan.IndexOf("  - type: spider", StringComparison.Ordinal);
+        int activeScanIndex = plan.IndexOf("  - type: activeScan", StringComparison.Ordinal);
+        int passiveWaitIndex = plan.IndexOf("  - type: passiveScan-wait", StringComparison.Ordinal);
+
+        Assert.True(spiderIndex >= 0 && activeScanIndex > spiderIndex && passiveWaitIndex > activeScanIndex);
+        Assert.Contains("maxDuration: 3           # minutes", plan, StringComparison.Ordinal);
+        Assert.Contains("context: ncat-loopback", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
+        Assert.Contains("defaultStrength: Low", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
+        Assert.Contains("maxRuleDurationInMins: 1", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
+        Assert.Contains("maxScanDurationInMins: 2", plan[activeScanIndex..passiveWaitIndex], StringComparison.Ordinal);
+        Assert.Contains("timeout --kill-after=30s 12m docker run", workflow, StringComparison.Ordinal);
+        Assert.Contains("timeout-minutes: 15", workflow, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Verifies that recursive template package inputs exclude local SQLite database artifacts.
     /// </summary>
     /// <param name="contentRoot">The recursive content root declared by the template package project.</param>

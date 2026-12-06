@@ -1,6 +1,6 @@
 # OWASP ZAP Automation Framework plan for the package-generated NCAT application (#767).
 #
-# Bounded, unauthenticated discovery and passive analysis, with no active scan. The plan only produces reports. The CI
+# Bounded, unauthenticated discovery, active scanning, and passive analysis. The plan only produces reports. The CI
 # summary step (scripts/Write-ZapDastSummary.ps1) enforces the scope guard, the passive-scan canary, and the alert gate:
 # unsuppressed Medium or High alerts fail CI. Accept an alert only through a narrow, reviewed entry in
 # .zap/alert-suppressions.json; see docs/articles/dynamic-application-security-testing.md.
@@ -63,6 +63,16 @@ jobs:
       postForm: false          # Discovery only: forms are parsed but never submitted.
       parseRobotsTxt: true
       parseSitemapXml: true
+
+  # The target is disposable and explicitly authorized for active testing. Keep this scan inside the reviewed context,
+  # use low attack strength, and bound both every rule and the complete active-scan phase.
+  - type: activeScan
+    parameters:
+      context: ncat-loopback
+      defaultStrength: Low
+      maxRuleDurationInMins: 1
+      maxScanDurationInMins: 2
+      threadPerHost: 2
 
   - type: passiveScan-wait
     parameters:
