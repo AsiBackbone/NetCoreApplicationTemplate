@@ -133,9 +133,12 @@ or cancelled scan.
 
 ## Runner egress
 
-The pinned image is pulled from GitHub Container Registry, so `ALLOWED_ENDPOINTS_SMOKE` includes `ghcr.io:443` and
-`pkg-containers.githubusercontent.com:443`. Those are the only allow-list additions for the scan. Validate any image
-change by dispatching CI with `egress_policy=block`, as described in
+CI defaults to Harden-Runner block mode. The pinned image is pulled from GitHub Container Registry, so
+`ALLOWED_ENDPOINTS_SMOKE` includes `ghcr.io:443` and `pkg-containers.githubusercontent.com:443`. Those are the only
+allow-list additions required by the scan. Validate any image change with the default block-mode CI run. If a required
+connection is denied, preserve the failed run, dispatch the same commit once with `egress_policy=audit`, and compare
+the Harden-Runner insights before adding only the exact justified `host:port`. Do not add wildcard registry or CDN
+domains. The full diagnostic procedure is in
 [Build Quality and Reproducibility](build-quality.md#runner-egress-policy).
 
 ## Local reproduction

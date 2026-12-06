@@ -243,7 +243,7 @@ Protected files should be added when they control security, trust boundaries, re
 
 ## Runner Egress Policy
 
-CI hardens the build, smoke-test and option-matrix jobs with [Harden-Runner](https://github.com/step-security/harden-runner). The policy is driven by the `EGRESS_POLICY` workflow environment variable, which defaults to `audit`: outbound calls are recorded but never blocked.
+CI hardens the build, smoke-test and option-matrix jobs with [Harden-Runner](https://github.com/step-security/harden-runner). The policy is driven by the `EGRESS_POLICY` workflow environment variable and defaults to `block`, so outbound calls outside the applicable allow-list fail the job. Pull-request, push, tag and ordinary manual runs all use block mode unless a maintainer explicitly selects the diagnostic `audit` override.
 
 `ci.yml` also carries the allow-lists the jobs are expected to need:
 
@@ -252,18 +252,19 @@ CI hardens the build, smoke-test and option-matrix jobs with [Harden-Runner](htt
 | `ALLOWED_ENDPOINTS_DOTNET` | Build validation, build repeatability, template option matrix | GitHub Actions infrastructure, the .NET SDK installer, and NuGet restore |
 | `ALLOWED_ENDPOINTS_SMOKE` | Template smoke test | The same endpoints, plus `aka.ms` (the `dotnet-install` channel redirect used on Windows and macOS), the container registries used by the scaffolded Docker build and Compose run, and GitHub Container Registry for the pinned OWASP ZAP image ([Dynamic Application Security Testing](dynamic-application-security-testing.md)) |
 
-Harden-Runner ignores `allowed-endpoints` while the policy is `audit`, so the lists are inert until block mode is used.
+Harden-Runner enforces these lists in the default block mode. Audit mode records outbound calls without blocking them and therefore must be used only as a temporary diagnostic override, not as a way to make a failing change pass.
 
 Keep both lists as folded (`>-`) YAML scalars so each entry is separated by a space. The Harden-Runner agent splits `allowed-endpoints` on spaces only. A newline-separated (`|`) list reaches the agent as a single malformed entry, so only the first host is allowed and every other endpoint is blocked.
 
-To move to blocking:
+When a legitimate dependency or runner change is blocked:
 
-1. Run the workflow manually (`workflow_dispatch`) with `egress_policy` set to `block`.
-2. Compare the Harden-Runner insights for that run against the allow-lists and add any endpoint that was blocked but is legitimately required.
-3. Repeat until a full run, including the cross-platform smoke test and option matrix, passes in block mode.
-4. Change the `EGRESS_POLICY` default in `ci.yml` to `block`.
+1. Keep the failing block-mode run as evidence of the exact job and connection that was denied.
+2. Dispatch the same commit manually with `egress_policy` set to `audit` so Harden-Runner can record the attempted calls without relaxing the checked-in default.
+3. Compare the Harden-Runner insights from both runs and identify the exact required `host:port` and the step or dependency that consumes it.
+4. Add only that endpoint to the narrowest applicable list, with a nearby comment naming its consumer. Do not add a wildcard CDN or unrelated domain merely because it appeared in audit output.
+5. Rerun the complete workflow in block mode and require every cross-platform smoke-test and option-matrix job to pass before merging.
 
-Harden-Runner enforces block mode on the Linux, Windows and macOS runners, so the cross-platform smoke-test legs are covered by `ALLOWED_ENDPOINTS_SMOKE`. A green block-mode run still records some denied lookups: certificate revocation checks (DigiCert, Sectigo, Microsoft and Symantec OCSP/CRL hosts), NuGet search (`azuresearch-*.nuget.org`), Windows connectivity probes and macOS system services. None of them is needed for the build, so they are deliberately left off the lists.
+Harden-Runner enforces block mode on the Linux, Windows and macOS runners, so the cross-platform smoke-test legs are covered by `ALLOWED_ENDPOINTS_SMOKE`. A green block-mode run can still record denied lookups: certificate revocation checks (DigiCert, Sectigo, Microsoft and Symantec OCSP/CRL hosts), NuGet search (`azuresearch-*.nuget.org`), Windows connectivity probes and macOS system services. None of them is needed for the build, so they are deliberately left off the lists. Do not allow-list a denied lookup unless a required job actually fails without it.
 
 ## Dependency Upgrade Policy
 

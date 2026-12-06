@@ -6,6 +6,16 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ## Unreleased
 
+### Security
+
+* Changed CI Harden-Runner enforcement from audit to block by default after
+  three successful cross-platform block-mode soak runs on `main`, including a
+  run after Dependabot updated Harden-Runner to 2.24.0. The checked-in endpoint
+  lists remain narrowly scoped and folded as space-separated YAML scalars; no
+  endpoint was added. Manual dispatch retains an explicit audit override for
+  diagnosing a newly blocked dependency before a justified endpoint is added
+  and the complete workflow is rerun in block mode (#771).
+
 ## 2.11.13 - 2026-12-05
 
 ### Added

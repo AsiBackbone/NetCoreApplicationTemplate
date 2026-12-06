@@ -151,6 +151,30 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
+    /// Verifies that CI enforces its reviewed egress allow-lists by default while retaining an explicit audit-mode
+    /// diagnostic override.
+    /// </summary>
+    [Fact]
+    public void CiWorkflow_DefaultsHardenRunnerToBlockAndRetainsAuditOverride()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string workflow = File.ReadAllText(Path.Combine(solutionRoot, ".github", "workflows", "ci.yml"));
+
+        Assert.Contains("default: block", workflow, StringComparison.Ordinal);
+        Assert.Contains("- audit", workflow, StringComparison.Ordinal);
+        Assert.Contains(
+            "EGRESS_POLICY: ${{ github.event.inputs.egress_policy || 'block' }}",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "EGRESS_POLICY: ${{ github.event.inputs.egress_policy || 'audit' }}",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.Matches(@"(?m)^  ALLOWED_ENDPOINTS_DOTNET: >-$", workflow);
+        Assert.Matches(@"(?m)^  ALLOWED_ENDPOINTS_SMOKE: >-$", workflow);
+    }
+
+    /// <summary>
     /// Verifies that recursive template package inputs exclude local SQLite database artifacts.
     /// </summary>
     /// <param name="contentRoot">The recursive content root declared by the template package project.</param>
