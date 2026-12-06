@@ -203,6 +203,38 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
+    /// Verifies that the active-scan path-traversal suppression stays limited to the login return URL and remains
+    /// backed by the controller's local-URL validation.
+    /// </summary>
+    [Fact]
+    public void ZapPathTraversalSuppression_RemainsNarrowAndBackedByLocalUrlValidation()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string suppressionsPath = Path.Combine(solutionRoot, ".zap", "alert-suppressions.json");
+        using var suppressions = System.Text.Json.JsonDocument.Parse(
+            File.ReadAllText(suppressionsPath));
+
+        System.Text.Json.JsonElement suppression = Assert.Single(
+            suppressions.RootElement.GetProperty("suppressions").EnumerateArray(),
+            candidate => candidate.GetProperty("pluginId").GetString() == "6");
+
+        Assert.Equal(
+            @"^http://localhost:8080/Account/Login\?ReturnUrl=.*$",
+            suppression.GetProperty("urlPattern").GetString());
+        Assert.Equal("NCAT maintainers", suppression.GetProperty("owner").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(suppression.GetProperty("rationale").GetString()));
+        Assert.False(string.IsNullOrWhiteSpace(suppression.GetProperty("reviewCondition").GetString()));
+
+        string accountController = File.ReadAllText(Path.Combine(
+            solutionRoot,
+            "src",
+            "ProjectTemplate.Web",
+            "Controllers",
+            "AccountController.cs"));
+        Assert.Contains("Url.IsLocalUrl(safeReturnUrl)", accountController, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Verifies that recursive template package inputs exclude local SQLite database artifacts.
     /// </summary>
     /// <param name="contentRoot">The recursive content root declared by the template package project.</param>

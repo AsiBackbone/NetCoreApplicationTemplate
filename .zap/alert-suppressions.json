@@ -1,3 +1,11 @@
 {
-  "suppressions": []
+  "suppressions": [
+    {
+      "pluginId": "6",
+      "urlPattern": "^http://localhost:8080/Account/Login\\?ReturnUrl=.*$",
+      "rationale": "Scanner limitation: AccountController treats ReturnUrl only as a redirect target, rejects non-local values with Url.IsLocalUrl, and never uses it as a file-system path. ZAP reported attack /Login with no evidence and Low confidence.",
+      "owner": "NCAT maintainers",
+      "reviewCondition": "Revisit if AccountController.Login changes ReturnUrl validation or begins using the value for file-backed input."
+    }
+  ]
 }

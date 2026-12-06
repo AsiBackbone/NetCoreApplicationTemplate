@@ -70,8 +70,8 @@ fails when any Medium or High alert has at least one instance that no suppressio
 failing rule and its unsuppressed instance count. An alert that reports a count but lists no instances is never treated
 as suppressed. Low and Informational alerts are always reported and never fail the job.
 
-`.zap/alert-suppressions.json` is the only place to accept an alert. It is reviewed like code, and it currently holds no
-entries. Each entry covers one rule on one anchored URL pattern:
+`.zap/alert-suppressions.json` is the only place to accept an alert. It is reviewed like code. Each entry covers one
+rule on one anchored URL pattern:
 
 ```json
 {
@@ -102,6 +102,12 @@ This blocks catch-alls such as `^http://localhost:8080/.*$` and prefix patterns 
 Every suppression covers exactly one path. There is no way to suppress a whole rule, a path prefix, or a whole risk
 level. The job summary reports suppressed instance counts and lists unused suppressions, so stale
 entries are visible and can be removed.
+
+The file contains one reviewed scanner-limitation suppression: active rule 6 (*Path Traversal*) on the exact
+`/Account/Login?ReturnUrl=...` query shape. `AccountController.Login` treats `ReturnUrl` only as a redirect target,
+rejects non-local values with `Url.IsLocalUrl`, and never uses it as a file-system path. ZAP reported the local value
+`/Login` with no evidence and Low confidence. NCAT maintainers own the suppression and must review it if the action's
+return-URL validation changes or the value is ever used for file-backed input.
 
 The active scan is authorized only against the disposable loopback target. Its complete phase is bounded to 2 minutes,
 each rule is bounded to 1 minute, and it uses Low attack strength with two threads per host. The whole container run is
@@ -207,7 +213,9 @@ All five stages are complete:
 1. **Report-only scan (done, #768).** Bounded spider and passive analysis, reports, job summary, scope guard, and the
    passive-scan canary.
 2. **Triage (done).** Across the stage-1 runs, the only alert was the deliberate canary (rule 10024, Informational).
-3. **Suppressions (done).** Triage justified none, so `.zap/alert-suppressions.json` is empty.
+3. **Suppressions (done).** Passive-rollout triage justified none. The later active-scan phase added one narrow
+   scanner-limitation suppression for path-traversal rule 6 on `/Account/Login?ReturnUrl=...`; its rationale, owner,
+   and review condition are recorded in `.zap/alert-suppressions.json` and under [Alert gate](#alert-gate).
 4. **Regression fixture (done, #770).** A temporary branch disabled the generated application's security headers with
    `ContosoSecurityPortal__SecurityHeaders__Enabled=false`. ZAP raised Medium alerts 10038 (CSP header not set) and
    10020 (missing anti-clickjacking header), and the gate failed the job. Low alert 10021 was reported without failing.
