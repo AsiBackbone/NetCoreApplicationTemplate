@@ -14,21 +14,21 @@ on:
   workflow_dispatch:
     inputs:
       egress_policy:
-        description: 'Harden-Runner egress policy for this run. Use block to trial the allow-list before changing the default.'
+        description: 'Harden-Runner egress policy for this run. Use audit only to diagnose a blocked endpoint.'
         type: choice
-        default: audit
+        default: block
         options:
-          - audit
           - block
+          - audit
 
 permissions:
   contents: read
 
 env:
   CONFIGURATION: Release
-  # Harden-Runner runs in audit mode by default. Run the workflow manually with egress_policy=block to trial the
-  # allow-lists below against a real run before changing this default. See docs/articles/build-quality.md.
-  EGRESS_POLICY: ${{ github.event.inputs.egress_policy || 'audit' }}
+  # Harden-Runner blocks outbound calls by default. A manual audit-mode dispatch is a temporary diagnostic path for
+  # identifying a newly required endpoint before adding a narrowly justified allow-list entry. See build-quality.md.
+  EGRESS_POLICY: ${{ github.event.inputs.egress_policy || 'block' }}
   # Endpoints required to restore NuGet packages, install the .NET SDK, and talk to GitHub Actions infrastructure.
   # Keep the lists as folded (>-) scalars: the Harden-Runner agent splits allowed-endpoints on spaces only, so a
   # newline-separated (|) list collapses into a single malformed entry and blocks everything else.
