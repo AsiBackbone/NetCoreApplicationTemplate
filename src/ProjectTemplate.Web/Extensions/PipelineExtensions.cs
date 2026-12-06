@@ -1,5 +1,6 @@
 using ProjectTemplate.Web.Authentication.Extensions;
 using ProjectTemplate.Web.ErrorHandling;
+using ProjectTemplate.Web.Localization;
 
 namespace ProjectTemplate.Web.Extensions;
 
@@ -49,14 +50,17 @@ public static class PipelineExtensions
         // CORS is intentionally not enabled by default in the template. If your app needs cross-origin
         // access, register an explicit policy with AddCors and insert UseCors between routing and auth.
 
-        // 8. Rate limiting after routing when endpoint-specific policies are used.
+        // 8. Request localization after routing and before endpoint behavior reads culture.
+        app.UseApplicationLocalization();
+
+        // 9. Rate limiting after routing when endpoint-specific policies are used.
         app.UseRateLimiter();
 
-        // 9. Authentication and authorization.
+        // 10. Authentication and authorization.
         app.UseApplicationAuthentication();
         app.UseAuthorization();
 
-        // 10. Endpoint mapping.
+        // 11. Endpoint mapping.
         app.MapControllers();
         app.MapRazorPages();
 

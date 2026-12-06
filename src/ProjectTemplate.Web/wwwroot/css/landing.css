@@ -17,6 +17,24 @@ body {
         linear-gradient(135deg, #f6f8fa 0%, #ffffff 100%);
 }
 
+.skip-link {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    z-index: 10;
+    padding: 0.75rem 1rem;
+    border: 2px solid currentColor;
+    border-radius: 0.5rem;
+    background: #ffffff;
+    color: #24292f;
+    font-weight: 700;
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: translateY(0);
+}
+
 .landing-shell {
     min-height: 100vh;
     display: grid;
@@ -116,10 +134,23 @@ h1 {
 
 .primary-link:focus,
 .secondary-link:focus,
+.primary-link:focus-visible,
+.secondary-link:focus-visible,
 .primary-link:hover,
 .secondary-link:hover {
     outline: 3px solid rgba(9, 105, 218, 0.22);
     outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+    .hero-card,
+    .feature-card,
+    .primary-link,
+    .secondary-link,
+    .skip-link {
+        border: 1px solid CanvasText;
+        forced-color-adjust: auto;
+    }
 }
 
 @media (max-width: 760px) {

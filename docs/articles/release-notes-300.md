@@ -59,6 +59,21 @@ Authentication and authorization still control every operation. Consumers
 that expose the document outside Development should validate PathBase/server
 values, response contracts and client or gateway compatibility.
 
+## Accessibility and localization
+
+Template-owned browser pages now expose culture-aware `lang` and `dir`
+metadata, skip navigation, visible keyboard focus, and forced-colors behavior.
+Repository integration tests protect those document-shell contracts, while the
+project accessibility policy requires manual keyboard, screen-reader, contrast,
+zoom/reflow, and forced-colors evidence for presentation-affecting releases.
+
+The generated application registers ASP.NET Core localization and validates
+`ProjectTemplate:Localization`. Standard query-string, cookie, and
+`Accept-Language` providers select only configured cultures; the applied
+culture is reported through `Content-Language`. Template-owned UI strings live
+in a neutral resource file so consumers can add culture-specific resources
+without rewriting the generated views.
+
 ## Data integrity and background recovery
 
 EF Core 11 validation covers SQLite and SQL Server 2019 compatibility,

@@ -36,9 +36,13 @@ public sealed class MvcViewLayoutTests
         Assert.Equal(expectedStatusCode, response.StatusCode);
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
         Assert.Contains("<!DOCTYPE html>", content, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("<html lang=\"en\">", content, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("<html lang=\"en-US\" dir=\"ltr\">", content, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("<meta charset=\"utf-8\"", content, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("href=\"/css/landing.css?v=", content, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("<main class=\"landing-shell\">", content, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("class=\"skip-link\" href=\"#main-content\"", content, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "<main class=\"landing-shell\" id=\"main-content\" tabindex=\"-1\">",
+            content,
+            StringComparison.OrdinalIgnoreCase);
     }
 }

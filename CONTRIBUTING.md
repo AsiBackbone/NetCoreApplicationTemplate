@@ -16,6 +16,24 @@ AsiBackbone projects use a controlled-contribution model to preserve architectur
 
 Some repositories restrict pull request creation to authorized collaborators. These restrictions do not prevent independent forks or modifications permitted by the applicable license. Unsolicited changes developed without prior agreement may not be reviewed or accepted. Public issues and discussions remain the preferred starting point for outside participation.
 
+## Developer Certificate of Origin
+
+Every non-trivial human-authored commit created after adoption of the repository's DCO policy must certify the contribution under the [Developer Certificate of Origin, Version 1.1](https://developercertificate.org/). Add a trailer matching the commit author by using:
+
+```powershell
+git commit --signoff
+```
+
+The commit message must contain:
+
+```text
+Signed-off-by: Contributor Name <contributor@example.com>
+```
+
+The sign-off certifies legal authorization to contribute; it is not the same as a cryptographic commit signature. If a commit is missing its sign-off, amend it with `git commit --amend --signoff` before review. For a series of unpublished commits, use an interactive rebase to amend each commit and coordinate any history rewrite with affected collaborators.
+
+The complete policy, automation exemptions, and prospective enforcement boundary are documented in [DCO.md](DCO.md). The DCO validation check must pass before a human-authored contribution is accepted.
+
 ## Community Standards
 
 Participation in this repository is governed by the [Code of Conduct](CODE_OF_CONDUCT.md), with project-specific expectations summarized in [Community Standards](COMMUNITY_STANDARDS.md). Decision authority and maintainer roles are defined in [Governance](GOVERNANCE.md).
@@ -249,6 +267,9 @@ GitHub Actions workflows should use explicit workflow or job-level permissions, 
 
 - [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Community Standards](COMMUNITY_STANDARDS.md)
+- [Developer Certificate of Origin](DCO.md)
+- [Accessibility](ACCESSIBILITY.md)
+- [Project Roadmap](ROADMAP.md)
 - [Governance](GOVERNANCE.md)
 - [Support Policy](SUPPORT.md)
 - [Maintainers](MAINTAINERS.md)

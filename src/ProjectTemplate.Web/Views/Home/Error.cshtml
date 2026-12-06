@@ -1,17 +1,17 @@
 @model ProjectTemplate.Web.Models.ErrorViewModel
 
 @{
-    ViewData["Title"] = Model.Title;
+    ViewData["Title"] = Localizer[Model.Title];
 }
 
-<h1>@Model.Title</h1>
+<h1>@Localizer[Model.Title]</h1>
 
-<p>@Model.Message</p>
+<p>@Localizer[Model.Message]</p>
 
 @if (Model.ShowRequestId)
 {
     <p>
-        <strong>Request ID:</strong>
+        <strong>@Localizer["Request ID:"]</strong>
         <code>@Model.RequestId</code>
     </p>
 }

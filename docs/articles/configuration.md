@@ -221,6 +221,7 @@ Validated configuration areas include:
 - `ProjectTemplate:DataProtection`
 - `ProjectTemplate:DataAccess`
 - `ProjectTemplate:ForwardedHeaders`
+- `ProjectTemplate:Localization`
 - `ProjectTemplate:OpenTelemetry`
 - `ProjectTemplate:RateLimiting`
 - `ProjectTemplate:RequestLogging`
@@ -228,6 +229,8 @@ Validated configuration areas include:
 - `ProjectTemplate:SecurityPosture`
 
 Invalid startup-sensitive values fail application startup rather than being silently corrected. This helps catch unsafe or malformed production configuration before the application begins serving requests.
+
+`ProjectTemplate:Localization` defines the default and supported request cultures. Culture names must be valid .NET culture names, and the default must appear in the supported list. See [Localization](localization.md) for the request providers, resource layout, and extension procedure.
 
 ## Production Review Checklist
 

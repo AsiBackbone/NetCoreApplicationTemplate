@@ -97,6 +97,9 @@ release cadence.
 See [SUPPORT.md](SUPPORT.md) for the complete support policy and version
 lifecycle.
 
+The [project roadmap](ROADMAP.md) records planned and explicitly out-of-scope
+work through December 2027.
+
 ## What This Template Secures by Default
 
 The default scaffold enables cookie authentication as the session handler. It does not include local user accounts, a credential form, a seeded user, or an enabled external provider. Cookie authentication stores an identity after a sign-in flow succeeds; it does not verify credentials or provide a login path by itself.
@@ -219,7 +222,12 @@ dotnet test --configuration Release
 ## Documentation
 
 - [Published documentation](https://asibackbone.github.io/NetCoreApplicationTemplate/)
+- [Project roadmap](ROADMAP.md)
+- [Accessibility policy](ACCESSIBILITY.md)
+- [Developer Certificate of Origin](DCO.md)
 - [Getting Started](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/getting-started.html)
+- [Localization](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/localization.html)
+- [Accessibility](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/accessibility.html)
 - [Authentication](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/authentication.html)
 - [Production Authentication Hardening](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/authentication-hardening.html)
 - [Authorization](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/authorization.html)

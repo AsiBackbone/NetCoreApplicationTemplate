@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using ProjectTemplate.Web.Authentication.Extensions;
 using ProjectTemplate.Web.ErrorHandling;
 using ProjectTemplate.Web.Extensions;
+using ProjectTemplate.Web.Localization;
 using Serilog;
 
 Activity.DefaultIdFormat = ActivityIdFormat.W3C;
@@ -28,7 +29,11 @@ try
     // Validate antiforgery tokens on every unsafe (POST, PUT, PATCH, DELETE) MVC request by default, so consumer
     // actions are protected without opting in. Use [IgnoreAntiforgeryToken] only for endpoints that do not rely
     // on ambient (cookie) credentials.
-    builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+    builder.Services.AddApplicationLocalization(builder.Configuration);
+    builder.Services
+        .AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()))
+        .AddViewLocalization()
+        .AddDataAnnotationsLocalization();
     builder.Services.AddApplicationApiVersioning(builder.Configuration);
     builder.Services.AddApplicationOpenApi(builder.Configuration, builder.Environment);
     builder.Services.AddRazorPages();

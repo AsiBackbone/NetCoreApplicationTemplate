@@ -11,6 +11,8 @@ This section is the task-oriented implementation reference for the .NET Core App
 
 - [Project Structure](project-structure.md)
 - [Configuration](configuration.md)
+- [Localization](localization.md)
+- [Accessibility](accessibility.md)
 - [Middleware Pipeline](middleware.md)
 - [Authentication](authentication.md)
 - [Production Authentication Hardening](authentication-hardening.md)
@@ -48,6 +50,7 @@ This section is the task-oriented implementation reference for the .NET Core App
 
 ## Release & Compatibility
 
+- [Project Roadmap](roadmap.md)
 - [.NET 11 Baseline and Release Isolation](dotnet-11-baseline.md)
 - [Documentation Currency Review (2026-11-18)](documentation-currency-review-2026-11-18.md)
 - [Build Quality and Reproducibility](build-quality.md)

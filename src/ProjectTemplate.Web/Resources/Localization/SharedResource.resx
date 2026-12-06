@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Skip to content" xml:space="preserve"><value>Skip to content</value></data>
+  <data name=".NET Core Application Template" xml:space="preserve"><value>.NET Core Application Template</value></data>
+  <data name="ASP.NET Core Baseline" xml:space="preserve"><value>ASP.NET Core Baseline</value></data>
+  <data name="A reusable, production-oriented starting point for secure, maintainable, and extensible ASP.NET Core applications." xml:space="preserve"><value>A reusable, production-oriented starting point for secure, maintainable, and extensible ASP.NET Core applications.</value></data>
+  <data name="Template focus areas" xml:space="preserve"><value>Template focus areas</value></data>
+  <data name="Secure defaults" xml:space="preserve"><value>Secure defaults</value></data>
+  <data name="Security headers, forwarded headers, rate limiting, and authentication-ready structure." xml:space="preserve"><value>Security headers, forwarded headers, rate limiting, and authentication-ready structure.</value></data>
+  <data name="Operational clarity" xml:space="preserve"><value>Operational clarity</value></data>
+  <data name="Structured logging, health checks, telemetry, centralized errors, and Problem Details." xml:space="preserve"><value>Structured logging, health checks, telemetry, centralized errors, and Problem Details.</value></data>
+  <data name="Template ready" xml:space="preserve"><value>Template ready</value></data>
+  <data name="Documented architecture, CI validation, EF Core patterns, and a path to template packaging." xml:space="preserve"><value>Documented architecture, CI validation, EF Core patterns, and a path to template packaging.</value></data>
+  <data name="Project links" xml:space="preserve"><value>Project links</value></data>
+  <data name="View Repository" xml:space="preserve"><value>View Repository</value></data>
+  <data name="Read Documentation" xml:space="preserve"><value>Read Documentation</value></data>
+  <data name="Sign In" xml:space="preserve"><value>Sign In</value></data>
+  <data name="No sign-in provider is configured. Cookie authentication stores authenticated sessions, but it does not create user accounts or verify credentials. Enable and configure an external provider or add a host-owned identity flow before requiring users to sign in." xml:space="preserve"><value>No sign-in provider is configured. Cookie authentication stores authenticated sessions, but it does not create user accounts or verify credentials. Enable and configure an external provider or add a host-owned identity flow before requiring users to sign in.</value></data>
+  <data name="Select an external authentication provider to continue." xml:space="preserve"><value>Select an external authentication provider to continue.</value></data>
+  <data name="Sign in with {0}" xml:space="preserve"><value>Sign in with {0}</value></data>
+  <data name="Access Denied" xml:space="preserve"><value>Access Denied</value></data>
+  <data name="You do not have permission to access this resource." xml:space="preserve"><value>You do not have permission to access this resource.</value></data>
+  <data name="If you believe you reached this page in error, return to the application home page and try again." xml:space="preserve"><value>If you believe you reached this page in error, return to the application home page and try again.</value></data>
+  <data name="Return home" xml:space="preserve"><value>Return home</value></data>
+  <data name="Request ID:" xml:space="preserve"><value>Request ID:</value></data>
+  <data name="Bad Request" xml:space="preserve"><value>Bad Request</value></data>
+  <data name="Unauthorized" xml:space="preserve"><value>Unauthorized</value></data>
+  <data name="Forbidden" xml:space="preserve"><value>Forbidden</value></data>
+  <data name="Page Not Found" xml:space="preserve"><value>Page Not Found</value></data>
+  <data name="Too Many Requests" xml:space="preserve"><value>Too Many Requests</value></data>
+  <data name="Application Error" xml:space="preserve"><value>Application Error</value></data>
+  <data name="The request could not be processed." xml:space="preserve"><value>The request could not be processed.</value></data>
+  <data name="Authentication is required to access this resource." xml:space="preserve"><value>Authentication is required to access this resource.</value></data>
+  <data name="The requested page could not be found." xml:space="preserve"><value>The requested page could not be found.</value></data>
+  <data name="Too many requests were received. Please try again later." xml:space="preserve"><value>Too many requests were received. Please try again later.</value></data>
+  <data name="An unexpected error occurred while processing the request." xml:space="preserve"><value>An unexpected error occurred while processing the request.</value></data>
+</root>

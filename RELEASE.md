@@ -43,6 +43,8 @@ Complete these checks before tagging a stable release:
 - Confirm scaffolded output matches `eng/scaffold-manifest.default.json`.
 - Confirm scaffolded output contains no maintainer-only files.
 - Confirm the template package ID remains `NetCoreApplicationTemplate` unless the release is intentionally changing package identity.
+- Run `./eng/Validate-Dco.ps1` and confirm every non-exempt commit after the recorded enforcement boundary has a matching DCO sign-off.
+- For user-interface or documentation-presentation changes, record keyboard-only, screen-reader, contrast, zoom/reflow, and forced-colors validation under [ACCESSIBILITY.md](ACCESSIBILITY.md), including any known limitations or tracking issues.
 
 ## 3. Artifact Confirmation
 

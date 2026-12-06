@@ -1,17 +1,13 @@
 @{
-    ViewData["Title"] = "Access Denied";
+    ViewData["Title"] = Localizer["Access Denied"];
 }
 
-<h1>Access Denied</h1>
+<h1>@Localizer["Access Denied"]</h1>
+
+<p>@Localizer["You do not have permission to access this resource."]</p>
+
+<p>@Localizer["If you believe you reached this page in error, return to the application home page and try again."]</p>
 
 <p>
-    You do not have permission to access this resource.
-</p>
-
-<p>
-    If you believe you reached this page in error, return to the application home page and try again.
-</p>
-
-<p>
-    <a href="/">Return home</a>
+    <a href="/">@Localizer["Return home"]</a>
 </p>

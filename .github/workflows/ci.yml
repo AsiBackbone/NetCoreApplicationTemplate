@@ -150,6 +150,10 @@ jobs:
           ./eng/Validate-AgentGovernance.ps1 -SelfTest
           ./eng/Validate-AgentGovernance.ps1
 
+      - name: Validate Developer Certificate of Origin sign-offs
+        shell: pwsh
+        run: ./eng/Validate-Dco.ps1
+
       - name: Restore dependencies
         shell: pwsh
         run: |

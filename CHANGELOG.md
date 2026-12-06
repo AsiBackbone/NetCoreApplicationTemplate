@@ -22,6 +22,12 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Changed
 
+* Internationalized template-owned browser text with validated request-culture
+  configuration, neutral resources, culture-aware document metadata, and
+  documented localization extension points.
+* Strengthened the generated browser accessibility baseline with skip
+  navigation, visible keyboard focus, forced-colors behavior, right-to-left
+  document direction, and integration-test coverage.
 * Added native ASP.NET Core OpenAPI generation with configuration-driven
   exposure: enabled in Development and disabled by default outside Development.
   API version negotiation and Sunset behavior remain unchanged, and no
@@ -41,6 +47,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Added
 
+* Added a public December 2026 through December 2027 roadmap, an accessibility
+  policy and validation checklist, and a prospective Developer Certificate of
+  Origin policy with automated commit-trailer validation.
 * Added a clean .NET 11 template-package consumer gate that installs one exact
   candidate from an isolated feed and validates all six authentication/database
   combinations through manifest checks, locked restore, Release build, and the

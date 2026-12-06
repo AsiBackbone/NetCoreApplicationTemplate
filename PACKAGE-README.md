@@ -2,7 +2,7 @@
 
 # .NET Core Application Template
 
-A reusable `dotnet new` template for creating a production-oriented ASP.NET Core application baseline with structured logging, security headers, forwarded headers, rate limiting, centralized error handling, cookie authentication, authenticated-by-default routed endpoints, policy-based authorization, and EF Core-ready structure.
+A reusable `dotnet new` template for creating a production-oriented ASP.NET Core application baseline with structured logging, security headers, forwarded headers, rate limiting, centralized error handling, cookie authentication, authenticated-by-default routed endpoints, policy-based authorization, localization support, accessible page structure, and EF Core-ready structure.
 
 The template is a baseline, not a finished, penetration-tested, or certified application: each generated application still needs its own configuration, threat analysis, deployment controls, testing, and security review.
 
@@ -108,6 +108,8 @@ dotnet new uninstall NetCoreApplicationTemplate
 - GitHub repository: https://github.com/AsiBackbone/NetCoreApplicationTemplate
 - Published documentation: https://asibackbone.github.io/NetCoreApplicationTemplate/
 - Template packaging documentation: https://asibackbone.github.io/NetCoreApplicationTemplate/articles/template-packaging.html
+- Localization guidance: https://asibackbone.github.io/NetCoreApplicationTemplate/articles/localization.html
+- Accessibility guidance: https://asibackbone.github.io/NetCoreApplicationTemplate/articles/accessibility.html
 - Community questions and feedback: https://github.com/orgs/AsiBackbone/discussions
 - Changelog: CHANGELOG.md
 - License: LICENSE.txt

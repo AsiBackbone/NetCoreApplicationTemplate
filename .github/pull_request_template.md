@@ -13,6 +13,11 @@
 - [ ] Ran `dotnet tool run docfx -- .\\docs\\docfx.json --warningsAsErrors`.
 - [ ] Not applicable / explained below.
 
+## Contribution certification
+
+- [ ] Every non-trivial human-authored commit includes a `Signed-off-by` trailer matching its author, as required by [DCO.md](../DCO.md).
+- [ ] Not applicable — this pull request contains only exempt repository-platform merge commits or identified automation commits.
+
 ## Documentation Guardrails
 
 For documentation changes:
