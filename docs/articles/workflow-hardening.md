@@ -58,13 +58,18 @@ allowlist because some GitHub-hosted artifact and CDN destinations are dynamic.
 | --- | --- |
 | GitHub source, API, release and artifact operations | `github.com`, `api.github.com`, `*.githubusercontent.com`, `*.actions.githubusercontent.com` |
 | GitHub OIDC and attestations | `token.actions.githubusercontent.com`, GitHub API and attestation service endpoints surfaced by the pinned GitHub actions |
-| NuGet restore and Trusted Publishing | `api.nuget.org`, `globalcdn.nuget.org`; `nuget.pkg.github.com` for the explicitly supported GitHub Packages path |
+| NuGet restore and Trusted Publishing | `api.nuget.org`, `globalcdn.nuget.org` |
 | .NET SDK/package acquisition | Microsoft .NET download/CDN endpoints surfaced by `actions/setup-dotnet` when the requested SDK is not already present |
 | GHCR publication and pulls | `ghcr.io` plus the GitHub container storage endpoints returned by GHCR |
 | Base image pulls during Docker builds | Microsoft Container Registry and Docker registry/auth/CDN endpoints required by the repository Dockerfile |
 | Trivy vulnerability database and scanner support | Aqua Security/GHCR endpoints used by the pinned `aquasecurity/trivy-action` |
 | Keyless container and package signing and verification | GitHub OIDC plus Sigstore Fulcio, Rekor, timestamp, and trusted-root/TUF distribution endpoints used by Cosign |
 | GitHub-hosted artifact/cache transfer | Ephemeral GitHub Actions/Azure-backed storage hosts issued to the current workflow run |
+
+GitHub validates the complete permission graph of a called reusable workflow before it evaluates that workflow's
+job conditions. Both stable-release container calls therefore grant the full permission superset declared by
+`publish-container.yml`; the scan-only `build-scan` job still narrows its runtime token to `contents: read` and
+`security-events: write`.
 
 When audit output shows a previously undocumented destination, determine which
 step initiated it before adding it to this inventory. Unexpected endpoints are a

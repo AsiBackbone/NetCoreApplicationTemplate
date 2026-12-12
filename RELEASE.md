@@ -27,12 +27,14 @@ git checkout -b release/vMAJOR.MINOR.PATCH
 
 Complete these checks before tagging a stable release:
 
-- Run `./scripts/Test-RepositorySecurityControls.ps1 -FailOnUnavailable` with a repository-administrator `gh` login and confirm it passes. The audit is read-only and verifies secret scanning, push protection, the `main` ruleset and its required checks, and required reviewers on `template-package-publish` against [`eng/repository-controls`](eng/repository-controls/README.md).
+- Run `./scripts/Test-RepositorySecurityControls.ps1 -FailOnUnavailable` with a repository-administrator `gh` login and confirm it passes. The audit is read-only and verifies secret scanning, push protection, the `main` ruleset and its required checks, and the no-reviewer state of `template-package-publish` against [`eng/repository-controls`](eng/repository-controls/README.md).
 - Complete the manual items in the [Repository Security Profile](docs/articles/repository-security-profile.md#verification-checklist) verification checklist.
-- Confirm the production release tag will point to the release commit after it is merged into `main`, not to an unmerged release branch commit.
+- Confirm the production release tag will point to the current protected `main` tip after the release pull request is merged. The stable-release workflow enforces this provenance before preflight.
 - Confirm CI passes on the release branch.
 - Confirm CodeQL/security scanning passes.
 - Confirm dependency/audit scanning has no unresolved release-blocking findings.
+- Confirm the stable-release container preflight builds and scans the exact retained image archive before the protected
+  NuGet publication job can start, and fails on every HIGH or CRITICAL finding.
 - Run `./scripts/Validate-VersionConsistency.ps1`.
 - Confirm the version in `Directory.Build.props`, `eng/NetCoreApplicationTemplate.Template.csproj`, `CITATION.cff`, README examples, package documentation, and the latest `CHANGELOG.md` heading is aligned.
 - Confirm tag/version agreement checks are part of the release gate.
@@ -86,11 +88,14 @@ Current NuGet.org publication uses NuGet Trusted Publishing through GitHub Actio
 Recommended order:
 
 1. Confirm NuGet Trusted Publishing is configured for the current package identity.
-2. Confirm the `template-package-publish` GitHub environment requires deliberate maintainer approval. This approval also gates container publication, which runs only after the package job succeeds.
-3. Run the `Publish Template Package` workflow manually with `skip_publish` enabled to confirm packing and artifact generation.
-4. Review generated `.nupkg` metadata before publishing to NuGet.org.
-5. Publish only after manual approval.
-6. Confirm the published NuGet package page, README, package icon, package version, package ID, repository URL, license, authorship metadata, and tags render correctly.
+2. Confirm the stable-release container preflight succeeds and retains the exact scanned image and evidence artifacts.
+3. Confirm the `template-package-publish` GitHub environment exists without required reviewers or a wait timer. The
+   environment remains attached to the publish job for NuGet Trusted Publishing identity.
+4. Run the `Publish Template Package` workflow manually to confirm packing and artifact generation. Manual dispatch is
+   always pack-only and cannot publish a package.
+5. Review generated `.nupkg` metadata before publishing to NuGet.org.
+6. Create the release tag only when the candidate is ready for automatic publication after preflight.
+7. Confirm the published NuGet package page, README, package icon, package version, package ID, repository URL, license, authorship metadata, and tags render correctly.
 
 ## 5. Package Signing Policy Confirmation
 

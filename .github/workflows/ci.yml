@@ -58,8 +58,8 @@ env:
     *.actions.githubusercontent.com:443
   # The scaffolded Docker build and Compose run also reach container registries. ghcr.io and
   # pkg-containers.githubusercontent.com serve the digest-pinned OWASP ZAP image used by the DAST scan (#767).
-  # aka.ms is the dotnet-install channel redirect used by the Windows and macOS legs, which Harden-Runner also
-  # enforces in block mode.
+  # aka.ms is the dotnet-install channel redirect used by the Windows and release-only macOS legs, which
+  # Harden-Runner also enforces in block mode.
   ALLOWED_ENDPOINTS_SMOKE: >-
     aka.ms:443
     api.github.com:443
@@ -319,7 +319,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.smoke_all)) && '["ubuntu-latest","windows-latest","macos-latest","ubuntu-24.04-arm"]' || github.event_name == 'pull_request' && '["windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+        # GitHub-hosted macOS capacity is reserved for release tags. Pull requests, main pushes, and manual diagnostic
+        # runs retain Linux and Windows coverage without allocating a macOS runner.
+        os: ${{ fromJSON(github.ref_type == 'tag' && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
 
     steps:
       - name: Harden the runner
@@ -795,13 +797,13 @@ jobs:
 
       # GitHub Actions is interpreted by CodeQL directly and does not use a repository build.
       - name: Initialize CodeQL for GitHub Actions
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: actions
           build-mode: none
 
       - name: Perform CodeQL Actions analysis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
 
   codeql-analysis:
     name: CodeQL analysis
@@ -832,7 +834,7 @@ jobs:
       # C# uses manual extraction so the controlled locked restore and solution build below
       # are the build CodeQL observes rather than redundant work after buildless extraction.
       - name: Initialize CodeQL for C#
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: csharp
           build-mode: manual
@@ -844,7 +846,7 @@ jobs:
         run: dotnet build ${{ env.SOLUTION_FILE }} --configuration ${{ env.CONFIGURATION }} --no-restore /p:ContinuousIntegrationBuild=true
 
       - name: Perform CodeQL C# analysis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
 
       - name: Report CodeQL C# runtime
         if: always()

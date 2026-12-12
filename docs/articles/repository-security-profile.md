@@ -24,23 +24,22 @@ GitHub repository, branch-protection, security-analysis, and environment setting
 | Force pushes / branch deletion on `main` | Disabled | Preserve protected history and the stable integration branch. |
 | `release/*` branches | Short-lived preparation branches | They do not carry independent publishing authority; production tags come from the release commit merged into `main`. |
 | Merged head-branch cleanup | Automatic deletion enabled | Keep `main` as the only permanent branch; tags, releases, artifacts, and merged commits preserve release evidence. |
-| `template-package-publish` environment | Deliberate maintainer approval required | Protect NuGet publication and Trusted Publishing OIDC use. This approval is the single human gate for a stable release. |
-| Container publication | Runs only after the approved package job | `Publish Container` is called by `Publish Stable Release` after the package job succeeds, so GHCR publication, signing, provenance, and release-evidence writes inherit the `template-package-publish` approval. It has no environment of its own. |
+| `template-package-publish` environment | Exists without reviewer or timer waits | Preserve the NuGet Trusted Publishing OIDC environment identity while allowing publication to proceed automatically after container preflight. |
+| Container publication | Preflight before package; publish afterward | `Publish Stable Release` scans and retains the exact image before the package job, then publishes that retained image after the package job succeeds. It has no environment of its own. |
 
 ## Required Status Check Baseline
 
-The `main` branch requires the following 13 check contexts. The authoritative list is [`main-branch-ruleset.json`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/eng/repository-controls/main-branch-ruleset.json). The first four are repository-wide build and security controls:
+The `main` branch requires the following 12 check contexts. The authoritative list is [`main-branch-ruleset.json`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/eng/repository-controls/main-branch-ruleset.json). The first four are repository-wide build and security controls:
 
 - `CodeQL analysis`
 - `Build validation`
 - `Build repeatability` ([build repeatability verification](build-quality.md#build-repeatability-verification))
 - `Dependency review`
 
-The remaining nine checks validate the template's cross-platform and generated-option surface and must not be removed when the shared controls change:
+The remaining eight checks validate the template's pull-request cross-platform and generated-option surface and must not be removed when the shared controls change:
 
 - `Template smoke test (ubuntu-latest)`
 - `Template smoke test (windows-latest)`
-- `Template smoke test (macos-latest)`
 - `Template options (cookie + none)`
 - `Template options (cookie + sqlite)`
 - `Template options (cookie + sqlserver)`
@@ -49,6 +48,10 @@ The remaining nine checks validate the template's cross-platform and generated-o
 - `Template options (none + sqlserver)`
 
 `Template smoke test (ubuntu-latest)` also runs the [OWASP ZAP scan](dynamic-application-security-testing.md) of the package-generated application. Its scope guard, passive-scan canary, time bound, and gate on unsuppressed Medium or High alerts are therefore required controls as well, carried by that check rather than by a context of their own.
+
+`Template smoke test (macos-latest)` is release-only because GitHub-hosted macOS runner capacity is limited. It is
+created for release tags rather than pull requests or `main` pushes, and the package publication workflow waits for
+that tag check to succeed before publishing to NuGet.org.
 
 These names are GitHub check contexts and must match their workflow job names exactly. Adding, removing, or renaming a required workflow job requires a coordinated update to the live ruleset, `main-branch-ruleset.json`, and this list so pull requests remain correctly gated.
 
@@ -97,7 +100,7 @@ protected main
     -> release pull request and validation
     -> merge back to protected main
     -> create vMAJOR.MINOR.PATCH tag on that merged main commit
-    -> protected template-package-publish environment, then container publication
+    -> container preflight, package publication, then retained-container publication
 ```
 
 If a release branch becomes long-lived, accepts independent changes, or is used as a direct publication source, protect it equivalently to `main` before using that model.
@@ -123,11 +126,11 @@ Long-lived publishing credentials should not be introduced where federated or sc
 The v2.x profile is designed to preserve the existing release workflows rather than add protection that would block them:
 
 - `Publish Template Package` keeps `id-token: write` on the publish job for NuGet Trusted Publishing and Cosign keyless signing of the exact `.nupkg`, and uses the `template-package-publish` environment.
-- `Publish Container` keeps write permissions isolated to the publish job, signs the pushed digest with cosign keyless signing, and emits provenance/attestation evidence. `Publish Stable Release` runs it only after the approved package job succeeds, so it needs no environment or approval of its own.
-- Release tags that trigger these workflows must point to the release commit already merged into `main`.
-- Environment approval remains the human publication gate after the tag is created.
+- `Publish Container` keeps write permissions isolated to the publish job, signs the pushed digest with cosign keyless signing, and emits provenance/attestation evidence. `Publish Stable Release` runs preflight before the package job and publishes the retained image afterward, so it needs no environment of its own.
+- Release tags that trigger these workflows must point to the current protected `main` tip produced by a merged pull request. The stable-release workflow verifies both conditions before container preflight.
+- The package environment remains part of the Trusted Publishing identity but has no required-reviewer rule or wait timer.
 
-Required signed commits are intentionally separate from artifact signing. Deferring source-commit enforcement does not remove NuGet OIDC trust, container digest signing, environment approval, or provenance controls.
+Required signed commits are intentionally separate from artifact signing. Deferring source-commit enforcement does not remove NuGet OIDC trust, container digest signing, container preflight, or provenance controls.
 
 ## Transition Beyond the Solo-Maintainer Profile
 
@@ -154,7 +157,7 @@ At that transition, explicitly review:
 The desired state for the controls GitHub's API exposes is versioned in [`eng/repository-controls`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/eng/repository-controls/README.md):
 
 - `main-branch-ruleset.json` records the `main` ruleset: deletion and force-push protection, linear history, pull-request requirements and allowed merge methods, the required status checks, the CodeQL code-scanning thresholds, Copilot code review, and bypass actors.
-- `repository-settings.json` records secret scanning, push protection, Dependabot security updates, secret validity checks (preferred), merged-branch cleanup, and the `template-package-publish` reviewer requirement.
+- `repository-settings.json` records secret scanning, push protection, Dependabot security updates, secret validity checks (preferred), merged-branch cleanup, and the requirement that `template-package-publish` have no required reviewers.
 
 [`scripts/Test-RepositorySecurityControls.ps1`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/scripts/Test-RepositorySecurityControls.ps1) compares the live repository with that manifest. It is read-only: it sends only GET requests, has no apply mode, and its self-test checks both by inspecting its own source. Each control reports `Match`, `Drift`, `Missing`, or `Unavailable`. `Unavailable` means GitHub did not return the value to the current token. Such a control is unverified, never assumed compliant.
 
@@ -188,7 +191,7 @@ The administrator drift audit verifies these items:
 [ ] General approval count remains 0 until an independent reviewer exists.
 [ ] Most-recent-push approval remains disabled until an independent reviewer exists.
 [ ] The ruleset has no bypass actors, matching the manifest's empty bypass_actors list.
-[ ] template-package-publish requires deliberate maintainer approval.
+[ ] template-package-publish exists without required reviewers or a wait timer.
 [ ] Merged head branches are deleted automatically.
 ```
 

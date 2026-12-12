@@ -16,7 +16,7 @@ Package-based validation is preferred because it verifies the actual distributio
 | Template identity | `AsiBackbone.NetCoreApplicationTemplate.CSharp` |
 | Template group identity | `AsiBackbone.NetCoreApplicationTemplate` |
 | Source replacement token | `ProjectTemplate` |
-| Current package version | `2.11.13` |
+| Current package version | `2.11.15` |
 
 The version above and the pinned NuGet install command describe the latest **published stable release**, not necessarily an unpublished candidate prepared on `main`. The [documentation homepage](../index.md) links the reviewed release and its notes; `Directory.Build.props` identifies a locally built candidate. The post-publication release-update PR synchronizes the published references.
 
@@ -153,13 +153,13 @@ The release gate runs `eng/Test-TemplatePackageSignaturePolicy.ps1` against sign
 Install the published package from NuGet:
 
 ```powershell
-dotnet new install NetCoreApplicationTemplate::2.11.13
+dotnet new install NetCoreApplicationTemplate::2.11.15
 ```
 
 Install a locally packed package:
 
 ```powershell
-dotnet new install ./artifacts/template-package/NetCoreApplicationTemplate.2.11.13.nupkg
+dotnet new install ./artifacts/template-package/NetCoreApplicationTemplate.2.11.15.nupkg
 ```
 
 ## Create a New Project from the Template
@@ -274,7 +274,9 @@ Local repository install is useful during template development, but package-base
 
 The CI workflow packs the template package, installs the generated `.nupkg`, scaffolds a new project with `dotnet new netcoreapp-template`, validates the scaffolded output and its required lock files against the golden manifest, restores in locked mode, builds the generated output, runs generated tests, and uninstalls the template package.
 
-The smoke test runs on Linux, Windows, and macOS so path handling and package install behavior are validated across supported runner environments.
+The smoke test runs on Linux and Windows for pull requests. Release tags add macOS, and package publication waits for
+that release-only check so path handling and package installation are validated across all supported runner
+environments without consuming limited macOS runner capacity on every pull request.
 
 On Linux runners, CI also validates the Docker consumer path from the generated scaffolded output. The Docker restore layer copies each required project lock file before running `dotnet restore --locked-mode`. This Docker smoke test builds the generated Docker image, validates `docker compose config`, starts the generated Compose application, verifies `/health/live`, captures Compose logs for diagnostics, and tears down the Compose stack during cleanup.
 

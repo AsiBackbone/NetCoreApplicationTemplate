@@ -73,9 +73,9 @@ carries NuGet.org's repository signature, verifiable with `dotnet nuget verify`.
 ## Current Release
 
 <!-- BEGIN LATEST_RELEASE -->
-Current release: __[Release 2.11.13](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/tag/v2.11.13)__
+Current release: __[Release 2.11.15](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/tag/v2.11.15)__
 
-Tag: `v2.11.13`
+Tag: `v2.11.15`
 <!-- END LATEST_RELEASE -->
 
 ## Maintenance Status
@@ -152,7 +152,7 @@ Health routes are explicitly anonymous at the application layer for infrastructu
 Install the published package:
 
 ```powershell
-dotnet new install NetCoreApplicationTemplate::2.11.13
+dotnet new install NetCoreApplicationTemplate::2.11.15
 ```
 
 For local package validation, install the packed package directly:

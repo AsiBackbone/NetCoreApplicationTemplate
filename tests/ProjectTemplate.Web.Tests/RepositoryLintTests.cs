@@ -175,6 +175,138 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
+    /// Verifies that stable publication scans the exact retained container artifact before the protected NuGet job
+    /// starts, and that container publication reuses that artifact instead of rebuilding it after approval.
+    /// </summary>
+    [Fact]
+    public void StableRelease_ScansExactContainerBeforeNuGetPublication()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string stableWorkflow = File.ReadAllText(Path.Combine(
+            solutionRoot,
+            ".github",
+            "workflows",
+            "publish-stable-release.yml"));
+        string containerWorkflow = File.ReadAllText(Path.Combine(
+            solutionRoot,
+            ".github",
+            "workflows",
+            "publish-container.yml"));
+
+        int prepareContainerIndex = stableWorkflow.IndexOf("  prepare-container:", StringComparison.Ordinal);
+        int publishPackageIndex = stableWorkflow.IndexOf("  publish-template-package:", StringComparison.Ordinal);
+        int publishContainerIndex = stableWorkflow.IndexOf("  publish-container:", StringComparison.Ordinal);
+        int updateReadmeIndex = stableWorkflow.IndexOf("  update-readme:", StringComparison.Ordinal);
+
+        Assert.True(
+            prepareContainerIndex >= 0 &&
+            publishPackageIndex > prepareContainerIndex &&
+            publishContainerIndex > publishPackageIndex &&
+            updateReadmeIndex > publishContainerIndex);
+        Assert.Contains("- prepare-container", stableWorkflow[publishPackageIndex..publishContainerIndex], StringComparison.Ordinal);
+        Assert.Contains("- prepare-container", stableWorkflow[publishContainerIndex..], StringComparison.Ordinal);
+        Assert.Contains("scan_only: true", stableWorkflow[prepareContainerIndex..publishPackageIndex], StringComparison.Ordinal);
+        Assert.Contains("reuse_prepared_artifacts: true", stableWorkflow[publishContainerIndex..], StringComparison.Ordinal);
+
+        string prepareContainerJob = stableWorkflow[prepareContainerIndex..publishPackageIndex];
+        Assert.Contains("actions: read", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("artifact-metadata: write", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("attestations: write", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("contents: write", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("id-token: write", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("packages: write", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("security-events: write", prepareContainerJob, StringComparison.Ordinal);
+
+        string publishContainerJob = stableWorkflow[publishContainerIndex..updateReadmeIndex];
+        Assert.Contains("security-events: write", publishContainerJob, StringComparison.Ordinal);
+
+        Assert.Contains("inputs.scan_only == false", containerWorkflow, StringComparison.Ordinal);
+        Assert.Contains("inputs.reuse_prepared_artifacts == false", containerWorkflow, StringComparison.Ordinal);
+        Assert.Contains("name: container-image", containerWorkflow, StringComparison.Ordinal);
+        Assert.Contains("name: container-release-evidence", containerWorkflow, StringComparison.Ordinal);
+        Assert.Matches(
+            @"(?s)name: container-image.*?retention-days: 30",
+            containerWorkflow);
+
+        int thresholdIndex = containerWorkflow.IndexOf(
+            "Enforce container vulnerability threshold from reusable result",
+            StringComparison.Ordinal);
+        int imageUploadIndex = containerWorkflow.IndexOf("name: container-image", thresholdIndex, StringComparison.Ordinal);
+        int publishJobIndex = containerWorkflow.IndexOf("  publish:", StringComparison.Ordinal);
+
+        Assert.True(thresholdIndex >= 0 && imageUploadIndex > thresholdIndex && publishJobIndex > imageUploadIndex);
+        Assert.Contains("Download scanned image artifact", containerWorkflow[publishJobIndex..], StringComparison.Ordinal);
+        Assert.Contains("docker load --input artifacts/container-image.tar", containerWorkflow[publishJobIndex..], StringComparison.Ordinal);
+        Assert.DoesNotContain("- name: Build container image", containerWorkflow[publishJobIndex..], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Verifies that macOS runner capacity is reserved for release tags and remains a package-publication gate.
+    /// </summary>
+    [Fact]
+    public void CiWorkflow_RunsMacOsSmokeOnlyForReleaseTags()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string ciWorkflow = File.ReadAllText(Path.Combine(solutionRoot, ".github", "workflows", "ci.yml"));
+        string packageWorkflow = File.ReadAllText(Path.Combine(
+            solutionRoot,
+            ".github",
+            "workflows",
+            "publish-template-package.yml"));
+
+        Assert.Contains("github.ref_type == 'tag'", ciWorkflow, StringComparison.Ordinal);
+        Assert.Contains("[\"ubuntu-latest\",\"windows-latest\",\"macos-latest\"]", ciWorkflow, StringComparison.Ordinal);
+        Assert.Contains("[\"ubuntu-latest\",\"windows-latest\"]", ciWorkflow, StringComparison.Ordinal);
+        Assert.Contains("\"Template smoke test (macos-latest)\"", packageWorkflow, StringComparison.Ordinal);
+        Assert.Contains("\"CodeQL analysis\"", packageWorkflow, StringComparison.Ordinal);
+        Assert.Contains("\"Dependency review\"", packageWorkflow, StringComparison.Ordinal);
+        Assert.Contains("SOURCE_PR_HEAD", packageWorkflow, StringComparison.Ordinal);
+        Assert.Contains("Waiting for required release checks", packageWorkflow, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Verifies that automated publication accepts only a tag on the current protected main pull-request commit.
+    /// </summary>
+    [Fact]
+    public void StableRelease_RequiresProtectedMainTipProvenance()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string stableWorkflow = File.ReadAllText(Path.Combine(
+            solutionRoot,
+            ".github",
+            "workflows",
+            "publish-stable-release.yml"));
+
+        Assert.Contains("verify-release-source:", stableWorkflow, StringComparison.Ordinal);
+        Assert.Contains("tag_commit", stableWorkflow, StringComparison.Ordinal);
+        Assert.Contains("main_commit", stableWorkflow, StringComparison.Ordinal);
+        Assert.Contains("merge_commit_sha", stableWorkflow, StringComparison.Ordinal);
+        Assert.Contains("needs: verify-release-source", stableWorkflow, StringComparison.Ordinal);
+        Assert.Contains("source_pr_head:", stableWorkflow, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Verifies that a manual package workflow run can build release artifacts but cannot publish them.
+    /// </summary>
+    [Fact]
+    public void TemplatePackageWorkflow_ManualDispatchIsPackOnly()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string packageWorkflow = File.ReadAllText(Path.Combine(
+            solutionRoot,
+            ".github",
+            "workflows",
+            "publish-template-package.yml"));
+
+        Assert.Contains("github.event_name == 'push'", packageWorkflow, StringComparison.Ordinal);
+        Assert.Contains("github.ref_type == 'tag'", packageWorkflow, StringComparison.Ordinal);
+        Assert.Contains("needs.verify-ci.result == 'success'", packageWorkflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("publish_source:", packageWorkflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("nuget.pkg.github.com", packageWorkflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("packages: write", packageWorkflow, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Verifies that the authorized ZAP active scan and each surrounding discovery/analysis phase have explicit time
     /// bounds, with a workflow-level backstop around the complete container run.
     /// </summary>

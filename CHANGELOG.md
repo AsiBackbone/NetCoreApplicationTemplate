@@ -99,8 +99,50 @@ The following work established the preview baseline on 2026-12-02.
   serviceable on `main`. Existing generated applications are unchanged, and
   rollback consists of returning to the latest published 2.x package.
 
+### Fixed
+
+* Granted both stable-release container calls the reusable workflow's validated permission superset while retaining
+  each called job's narrower runtime token, preventing release-tag runs from failing during workflow startup.
+
+## 2.11.15 - 2026-12-12
+
+### Changed
+
+* Moved the final ASP.NET Core 10.0.16 runtime stage from Ubuntu 24.04 to Microsoft's Azure Linux 3.0 image while
+  retaining the .NET 10 target, Microsoft runtime family, built-in non-root user, and port 8080 contract.
+* Reordered stable publication so the exact exported container candidate passes the fail-closed Trivy HIGH/CRITICAL
+  gate before the NuGet publication job can start. Container publication later consumes that retained archive rather
+  than rebuilding it, and the package environment no longer pauses for reviewer approval.
+* Reserved the macOS template smoke test for release tags instead of every pull request. The publication workflow now
+  waits for that release-only check, while the protected `main` baseline retains the other 12 required checks.
+* Restricted manual template-package workflow runs to pack-and-validate only. NuGet publication is now reachable only
+  from the provenance-gated stable tag workflow.
+
 ### Security
 
+* Removed the `libc6` and `libc-bin` findings for CVE-2026-136270 that blocked the 2.11.14 signed-container release.
+  Trivy 0.70.0 with a fresh vulnerability database reported no HIGH or CRITICAL findings in the replacement Microsoft
+  Azure Linux 3.0 ASP.NET runtime image during release preparation.
+* Prevented a container vulnerability failure from leaving another partially published release: failed container
+  preflight now blocks GitHub package evidence attachment and NuGet publication.
+* Enforced release-tag provenance before automated publication: the tag must resolve to the current protected `main`
+  tip produced by a merged pull request, and every baseline check plus the release-only macOS smoke test must pass.
+
+## 2.11.14 - 2026-12-12
+
+### Changed
+
+* Updated the .NET 10 Microsoft dependencies to 10.0.16, including a central pin for
+  `Microsoft.Bcl.Cryptography` 10.0.16, and refreshed all affected lock files (#792).
+* Updated the pinned .NET SDK container image from 10.0.404 to 10.0.405 and refreshed the pinned ASP.NET Core 10.0
+  runtime image digest while retaining the .NET 10 tags and `net10.0` target (#793).
+* Updated the pinned CodeQL action from 4.39.5 to 4.39.6 (#794).
+
+### Security
+
+* Remediated the high-severity `Microsoft.Bcl.Cryptography` transitive dependency vulnerability
+  [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) without suppressions or weakened audit
+  enforcement (#792).
 * Added a strictly bounded OWASP ZAP active-scan phase for the disposable package-generated loopback application. The
   scan uses Low attack strength, a two-minute overall bound, a one-minute per-rule bound, and the existing scope guard,
   alert gate, report publication, and unconditional cleanup required by issue #767. Active rule 10106 is disabled

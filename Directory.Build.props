@@ -3,15 +3,13 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <LangVersion>15.0</LangVersion>
-
     <!-- Shared repository/package validation parameters. Keep scripts and workflows from inventing parallel identities. -->
     <ReleaseConfiguration>Release</ReleaseConfiguration>
     <SolutionFile>NetCoreApplicationTemplate.slnx</SolutionFile>
     <TemplatePackageProject>eng/NetCoreApplicationTemplate.Template.csproj</TemplatePackageProject>
     <TemplatePackageId>NetCoreApplicationTemplate</TemplatePackageId>
     <TemplateShortName>netcoreapp-template</TemplateShortName>
-    <PublishedTemplatePackageVersion>2.11.13</PublishedTemplatePackageVersion>
+    <PublishedTemplatePackageVersion>2.11.15</PublishedTemplatePackageVersion>
 
     <VersionPrefix>3.0.0</VersionPrefix>
     <VersionSuffix></VersionSuffix>

@@ -76,10 +76,6 @@
             "integration_id": 15368
           },
           {
-            "context": "Template smoke test (macos-latest)",
-            "integration_id": 15368
-          },
-          {
             "context": "Template options (cookie + none)",
             "integration_id": 15368
           },
