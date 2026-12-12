@@ -8,18 +8,15 @@ on:
         required: false
         type: boolean
         default: false
+      source_pr_head:
+        description: 'Head commit of the merged release pull request, used for PR-only check verification.'
+        required: false
+        type: string
+        default: ''
 
+  # Manual runs intentionally stop after pack-and-validate. Production
+  # publication is reachable only through the provenance-gated tag workflow.
   workflow_dispatch:
-    inputs:
-      publish_source:
-        description: 'Package source URL used by dotnet nuget push.'
-        required: true
-        default: 'https://nuget.pkg.github.com/AsiBackbone/index.json'
-      skip_publish:
-        description: 'Pack only and skip dotnet nuget push.'
-        required: true
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -40,7 +37,7 @@ jobs:
   verify-ci:
     name: Verify CI passed for tagged commit
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 50
     if: github.ref_type == 'tag'
     permissions:
       checks: read
@@ -50,12 +47,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
+          SOURCE_PR_HEAD: ${{ inputs.source_pr_head }}
         shell: bash
         run: |
           set -euo pipefail
           required=(
+            "CodeQL analysis"
             "Build validation"
             "Build repeatability"
+            "Dependency review"
             "Template smoke test (ubuntu-latest)"
             "Template smoke test (windows-latest)"
             "Template smoke test (macos-latest)"
@@ -66,12 +66,56 @@ jobs:
             "Template options (none + sqlserver)"
             "Template options (none + none)"
           )
-          runs=$(gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100" --paginate \
-            --jq '.check_runs[] | select(.conclusion=="success") | .name')
-          for name in "${required[@]}"; do
-            grep -Fxq "$name" <<<"$runs" || { echo "Missing successful check: $name"; exit 1; }
+          if [[ -z "${SOURCE_PR_HEAD:-}" ]]; then
+            echo "The protected-main provenance job did not provide a release pull-request head."
+            exit 1
+          fi
+
+          deadline=$((SECONDS + 2700))
+          while (( SECONDS < deadline )); do
+            runs=$(gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100")
+            source_pr_runs=$(gh api "repos/$REPO/commits/$SOURCE_PR_HEAD/check-runs?per_page=100")
+            pending=()
+
+            for name in "${required[@]}"; do
+              check_runs="$runs"
+              if [[ "$name" == "Dependency review" ]]; then
+                check_runs="$source_pr_runs"
+              fi
+
+              state=$(jq -r --arg name "$name" '
+                [.check_runs[] | select(.name == $name)]
+                | sort_by(.started_at // .created_at)
+                | reverse
+                | if length == 0 then "missing\t"
+                  else "\(.[0].status)\t\(.[0].conclusion // "")"
+                  end
+              ' <<<"$check_runs")
+              IFS=$'\t' read -r status conclusion <<<"$state"
+
+              if [[ "$status" == "completed" && "$conclusion" == "success" ]]; then
+                continue
+              fi
+
+              if [[ "$status" == "completed" ]]; then
+                echo "Required check failed: $name ($conclusion)"
+                exit 1
+              fi
+
+              pending+=("$name ($status)")
+            done
+
+            if (( ${#pending[@]} == 0 )); then
+              echo "All required release checks succeeded."
+              exit 0
+            fi
+
+            printf 'Waiting for required release checks: %s\n' "${pending[*]}"
+            sleep 15
           done
 
+          printf 'Timed out waiting for required release checks: %s\n' "${pending[*]}"
+          exit 1
   pack-template:
     name: Pack template package
     runs-on: ubuntu-24.04
@@ -182,17 +226,17 @@ jobs:
     permissions:
       attestations: write
       contents: write
-      packages: write
       id-token: write
 
     environment:
       name: template-package-publish
 
     if: >-
-      ${{ !cancelled() && inputs.skip_publish == false &&
+      ${{ !cancelled() && github.event_name == 'push' &&
+          github.ref_type == 'tag' &&
+          inputs.skip_publish == false &&
           needs.pack-template.result == 'success' &&
-          (needs.verify-ci.result == 'success' ||
-           (needs.verify-ci.result == 'skipped' && github.ref_type != 'tag')) }}
+          needs.verify-ci.result == 'success' }}
 
     steps:
       - name: Harden the runner (Audit outbound calls)
@@ -371,27 +415,9 @@ jobs:
       - name: Resolve package source
         id: source
         shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REQUESTED_PACKAGE_SOURCE: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_source || '' }}
         run: |
           set -euo pipefail
-
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            case "$REQUESTED_PACKAGE_SOURCE" in
-              https://api.nuget.org/v3/index.json|https://nuget.pkg.github.com/AsiBackbone/index.json)
-                package_source="$REQUESTED_PACKAGE_SOURCE"
-                ;;
-              *)
-                echo "Unsupported package source: $REQUESTED_PACKAGE_SOURCE"
-                exit 1
-                ;;
-            esac
-          else
-            package_source="https://api.nuget.org/v3/index.json"
-          fi
-
-          printf 'url=%s\n' "$package_source" >> "$GITHUB_OUTPUT"
+          printf 'url=%s\n' 'https://api.nuget.org/v3/index.json' >> "$GITHUB_OUTPUT"
 
       - name: NuGet login
         if: steps.source.outputs.url == 'https://api.nuget.org/v3/index.json'
@@ -404,7 +430,6 @@ jobs:
         shell: bash
         env:
           NUGET_TRUSTED_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PACKAGE_SOURCE: ${{ steps.source.outputs.url }}
         run: |
           set -euo pipefail
@@ -417,17 +442,12 @@ jobs:
             exit 1
           fi
 
-          api_key="$NUGET_TRUSTED_API_KEY"
-          if [ "$PACKAGE_SOURCE" = "https://nuget.pkg.github.com/AsiBackbone/index.json" ]; then
-            api_key="$GITHUB_TOKEN"
-          fi
-
-          if [ -z "$api_key" ]; then
-            echo "Package source requires an API key. Configure NUGET_TRUSTED_API_KEY or publish to GitHub Packages with GITHUB_TOKEN."
+          if [ -z "$NUGET_TRUSTED_API_KEY" ]; then
+            echo "NuGet Trusted Publishing did not provide an API key."
             exit 1
           fi
 
           dotnet nuget push "$package" \
-            --api-key "$api_key" \
+            --api-key "$NUGET_TRUSTED_API_KEY" \
             --source "$PACKAGE_SOURCE" \
             --skip-duplicate

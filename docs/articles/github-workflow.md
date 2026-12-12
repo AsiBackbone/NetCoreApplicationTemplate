@@ -85,7 +85,7 @@ Current validation includes:
 - Coverage report generation.
 - Initial coverage threshold enforcement.
 - CodeQL analysis.
-- Template package smoke testing on Linux, Windows, and macOS.
+- Template package smoke testing on Linux and Windows for pull requests, with macOS added for release tags.
 - Scaffolded Docker support file verification.
 
 The CI trigger scope is intentionally limited to:
@@ -142,7 +142,11 @@ To check locally after a DocFX build, or against the live site:
 
 The Publish Template Package workflow publishes release tags and can also be run manually for pack-only validation. NuGet.org publication uses NuGet Trusted Publishing through GitHub Actions OIDC rather than a long-lived NuGet API key. For tags, the workflow also generates and attests evidence for the exact `.nupkg`, signs it with a Cosign keyless blob signature, verifies the bundle against the exact release-tag workflow identity, then attaches the package, its `*.sigstore.json` bundle, its SPDX SBOM, and its SHA-256 package manifest to the GitHub Release. It downloads the package and bundle back from the public release and verifies them again before NuGet publication.
 
-The publish job uses the `template-package-publish` GitHub environment. Keep deliberate maintainer approval on that environment, and keep `id-token: write` scoped only to the job that performs Trusted Publishing login and package signing. Changes to package publishing, environment names, OIDC identity, package ownership, or registry targets require security/release review before the next stable tag.
+The publish job uses the `template-package-publish` GitHub environment for the NuGet Trusted Publishing identity.
+Keep that environment free of required reviewers and wait timers so publication proceeds automatically after
+container preflight, and keep `id-token: write` scoped only to the job that performs Trusted Publishing login and
+package signing. Changes to package publishing, environment names, OIDC identity, package ownership, or registry
+targets require security/release review before the next stable tag.
 
 ## Container Publishing
 
@@ -152,7 +156,13 @@ The Publish Container workflow runs as part of `Publish Stable Release`, which s
 v*.*.*
 ```
 
-The workflow builds the Docker image, scans it with Trivy, uploads SARIF results, generates a container SPDX SBOM, publishes the image to GitHub Container Registry, signs the pushed digest with Cosign keyless signing, generates build provenance attestation metadata, and verifies both against the exact release-tag workflow identity. It then downloads the package workflow's evidence, package, and Sigstore bundle from the GitHub Release, creates the unified release evidence manifest, uploads the complete durable asset set, and verifies that the public release contains every required asset.
+Before the package job starts, container preflight builds and exports the exact Docker image, scans it with Trivy,
+uploads SARIF results, generates a container SPDX SBOM, enforces the vulnerability threshold, and retains the image
+and evidence. After NuGet publication, the workflow loads that retained image without rebuilding it, publishes it to
+GitHub Container Registry, signs the pushed digest with Cosign keyless signing, generates build provenance attestation
+metadata, and verifies both against the exact release-tag workflow identity. It then downloads the package workflow's
+evidence, package, and Sigstore bundle from the GitHub Release, creates the unified release evidence manifest, uploads
+the complete durable asset set, and verifies that the public release contains every required asset.
 
 The published image is:
 
@@ -162,7 +172,8 @@ ghcr.io/asibackbone/netcoreapplicationtemplate
 
 Stable tags publish the full version tag, the major tag, and `latest`. Prerelease tags publish only the full version tag.
 
-Container publication has no environment of its own. `Publish Stable Release` runs it only after the package job succeeds, so the deliberate maintainer approval on `template-package-publish` is the single manual gate for both NuGet and GHCR publication.
+Container publication has no environment of its own. `Publish Stable Release` starts it only after container preflight
+and the package job succeed. The package environment has no reviewer or timer wait.
 
 See [Container Release Publishing](container-publish.md) for details.
 

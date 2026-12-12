@@ -171,8 +171,12 @@ The CI workflow additionally:
 - Packs and installs the template package.
 - Scaffolds a consumer project.
 - Verifies expected scaffolded files and excluded maintainer files.
-- Builds and tests scaffolded output on Linux, Windows, and macOS.
+- Builds and tests scaffolded output on Linux and Windows for pull requests, and on Linux, Windows, and macOS for release tags.
 - Builds and tests all six supported `authProvider` / `dbProvider` combinations on Linux.
+
+The stable-release workflow additionally builds the production container, exports and scans the exact image archive,
+and enforces the HIGH/CRITICAL Trivy threshold before the protected NuGet publication job can start. Successful
+container publication later consumes that retained archive rather than rebuilding it.
 
 ### Template Option Matrix
 
@@ -190,7 +194,10 @@ Every matrix entry:
 The supported combinations and their option-specific expectations are defined in
 `eng/template-option-matrix.json` and published in the [Template Option Support Matrix](template-option-matrix.md).
 
-The matrix is intentionally Linux-only because the default `cookie` + `sqlite` scaffold already retains Linux, Windows, and macOS coverage. Runtime-heavy Docker build, Compose, and health-probe validation also remains on that representative default Linux smoke path rather than running for every option combination.
+The matrix is intentionally Linux-only because the default `cookie` + `sqlite` scaffold retains Linux and Windows
+coverage for every pull request and adds macOS coverage for release tags. Runtime-heavy Docker build, Compose, and
+health-probe validation also remains on that representative default Linux smoke path rather than running for every
+option combination.
 
 Matrix concurrency is capped at three entries and every matrix job has a 20-minute timeout. This bounds runner pressure and prevents a single stalled combination from extending CI indefinitely while still allowing the six combinations to complete in parallel waves.
 
@@ -250,7 +257,7 @@ CI hardens the build, smoke-test and option-matrix jobs with [Harden-Runner](htt
 | Variable | Used by | Covers |
 |:---|:---|:---|
 | `ALLOWED_ENDPOINTS_DOTNET` | Build validation, build repeatability, template option matrix | GitHub Actions infrastructure, the .NET SDK installer, and NuGet restore |
-| `ALLOWED_ENDPOINTS_SMOKE` | Template smoke test | The same endpoints, plus `aka.ms` (the `dotnet-install` channel redirect used on Windows and macOS), the container registries used by the scaffolded Docker build and Compose run, and GitHub Container Registry for the pinned OWASP ZAP image ([Dynamic Application Security Testing](dynamic-application-security-testing.md)) |
+| `ALLOWED_ENDPOINTS_SMOKE` | Template smoke test | The same endpoints, plus `aka.ms` (the `dotnet-install` channel redirect used on Windows and release-only macOS), the container registries used by the scaffolded Docker build and Compose run, and GitHub Container Registry for the pinned OWASP ZAP image ([Dynamic Application Security Testing](dynamic-application-security-testing.md)) |
 
 Harden-Runner enforces these lists in the default block mode. Audit mode records outbound calls without blocking them and therefore must be used only as a temporary diagnostic override, not as a way to make a failing change pass.
 
@@ -264,7 +271,12 @@ When a legitimate dependency or runner change is blocked:
 4. Add only that endpoint to the narrowest applicable list, with a nearby comment naming its consumer. Do not add a wildcard CDN or unrelated domain merely because it appeared in audit output.
 5. Rerun the complete workflow in block mode and require every cross-platform smoke-test and option-matrix job to pass before merging.
 
-Harden-Runner enforces block mode on the Linux, Windows and macOS runners, so the cross-platform smoke-test legs are covered by `ALLOWED_ENDPOINTS_SMOKE`. A green block-mode run can still record denied lookups: certificate revocation checks (DigiCert, Sectigo, Microsoft and Symantec OCSP/CRL hosts), NuGet search (`azuresearch-*.nuget.org`), Windows connectivity probes and macOS system services. None of them is needed for the build, so they are deliberately left off the lists. Do not allow-list a denied lookup unless a required job actually fails without it.
+Harden-Runner enforces block mode on the Linux, Windows, and release-only macOS runners, so the cross-platform
+smoke-test legs are covered by `ALLOWED_ENDPOINTS_SMOKE`. A green block-mode run can still record denied lookups:
+certificate revocation checks (DigiCert, Sectigo, Microsoft and Symantec OCSP/CRL hosts), NuGet search
+(`azuresearch-*.nuget.org`), Windows connectivity probes, and macOS system services. None of them is needed for the
+build, so they are deliberately left off the lists. Do not allow-list a denied lookup unless a required job actually
+fails without it.
 
 ## Dependency Upgrade Policy
 

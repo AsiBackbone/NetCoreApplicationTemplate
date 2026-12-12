@@ -12,7 +12,8 @@ The release workflow publishes the repository image to GitHub Container Registry
 ghcr.io/asibackbone/netcoreapplicationtemplate
 ```
 
-A tag push matching `v*.*.*` starts the `Publish Stable Release` workflow, which runs the container release workflow after the template package job succeeds.
+A tag push matching `v*.*.*` starts the `Publish Stable Release` workflow. It runs container preflight before the
+template package job and publishes the retained container only after the package job succeeds.
 
 Stable semantic version tags publish:
 
@@ -26,25 +27,43 @@ Prerelease tags publish the full version tag only and do not update `latest` or 
 
 ## Release Safety Gate
 
-Container publication has no GitHub environment of its own. `Publish Stable Release` calls it only after the template package job succeeds, and that job targets the `template-package-publish` environment. The single maintainer approval on that environment therefore gates both NuGet and GHCR publication for a release tag.
+Container publication has no GitHub environment of its own. `Publish Stable Release` first builds, scans, and retains the
+exact container candidate without publishing it. Only a successful HIGH/CRITICAL vulnerability gate allows the
+template package job to use the `template-package-publish` environment. NuGet and GHCR publication then proceed
+automatically for the release tag after automated preflight succeeds.
 
-The `template-package-publish` environment is an ongoing publication boundary, not a one-time bootstrap step. Keep deliberate maintainer approval enabled so every production release has a manual approval gate:
+The `template-package-publish` environment remains the NuGet Trusted Publishing identity boundary, but it must not
+have a required-reviewer rule or wait timer:
 
 - Environment name: `template-package-publish`
-- Required reviewers: repository owner or maintainer
+- Required reviewers: none
+- Wait timer: none
 - Deployment branches and tags: allow release tags created from the protected `main` release commit
 
-The [repository-control drift audit](repository-security-profile.md#drift-audit) checks that this environment exists and still requires reviewers.
+The [repository-control drift audit](repository-security-profile.md#drift-audit) checks that this environment exists
+without required reviewers.
 
 ## Build and Scan Flow
 
-The workflow builds the Docker image from the repository Dockerfile, exports it to a tar archive, scans that archive, generates release evidence, and only then publishes.
+The workflow builds the Docker image from the repository Dockerfile, exports it to a tar archive, scans that archive,
+and generates release evidence before NuGet publication can start. After package publication succeeds, container
+publication downloads and publishes that exact retained tar archive instead of rebuilding the image.
 
 Scanning runs through `aquasecurity/trivy-action`, pinned by commit SHA like every other action in this repository. Two properties follow from that. The scanner reads the exported archive rather than querying the Docker daemon, so no step mounts `/var/run/docker.sock` into a scanner container. And the Trivy version comes from the pinned action rather than a mutable image tag, so Dependabot's `github-actions` ecosystem proposes scanner updates alongside every other action.
 
-The two tag-driven publish workflows cooperate to produce one durable release evidence set. The template-package workflow generates the SPDX SBOM and provenance for the exact `.nupkg`, signs that `.nupkg` with a Cosign keyless blob signature, attaches the package, its Sigstore bundle, and its evidence to the GitHub Release, verifies the anonymously downloaded package against the bundle, and only then publishes to NuGet.org. The container workflow publishes and signs the OCI digest, verifies the digest signature and provenance, downloads the package, bundle, and package evidence from the GitHub Release, verifies them again, assembles the unified manifest, attaches the complete set, and fails if any required asset is absent.
+The two tag-driven publish workflows cooperate to produce one durable release evidence set. The container workflow's
+preflight call builds and scans the exact image archive first. The template-package workflow then generates the SPDX
+SBOM and provenance for the exact `.nupkg`, signs that `.nupkg` with a Cosign keyless blob signature, attaches the
+package, its Sigstore bundle, and its evidence to the GitHub Release, verifies the anonymously downloaded package
+against the bundle, and only then publishes to NuGet.org. After package publication, the container workflow reuses
+the retained, scanned image archive, publishes and signs its OCI digest, verifies the digest signature and provenance,
+downloads the package, bundle, and package evidence from the GitHub Release, verifies them again, assembles the
+unified manifest, attaches the complete set, and fails if any required asset is absent.
 
-Review and approve the `template-package-publish` deployment for the release tag. Container publication starts automatically after the approved package job succeeds. If the package job fails or is rejected, the container job does not run; if the container job fails after the package was published, rerun the failed job after confirming the expected artifacts rather than publishing a new tag.
+If the vulnerability gate fails, the protected package job never starts and neither NuGet nor GHCR receives the
+candidate. Container publication starts automatically after the package job succeeds and consumes the preflight
+artifacts from the same workflow run. If package or container publication fails, follow the
+rollback and hotfix guidance rather than moving or rewriting the release tag.
 
 Release evidence includes:
 
@@ -233,7 +252,8 @@ Release `v2.9.0` was backfilled from its retained original container evidence an
 
 ```text
 [ ] Confirm the release tag follows semantic versioning and resolves to the release commit already merged into `main`.
-[ ] Confirm the `template-package-publish` environment still requires deliberate maintainer approval, which also gates container publication.
+[ ] Confirm that release commit is the current protected `main` tip produced by a merged pull request.
+[ ] Confirm the `template-package-publish` environment exists without required reviewers or a wait timer.
 [ ] Confirm CI and template smoke tests are passing.
 [ ] Confirm Docker build succeeds locally or in CI.
 [ ] Confirm Trivy scan has no unaccepted Critical or High findings.
