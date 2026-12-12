@@ -196,11 +196,13 @@ public sealed class RepositoryLintTests
         int prepareContainerIndex = stableWorkflow.IndexOf("  prepare-container:", StringComparison.Ordinal);
         int publishPackageIndex = stableWorkflow.IndexOf("  publish-template-package:", StringComparison.Ordinal);
         int publishContainerIndex = stableWorkflow.IndexOf("  publish-container:", StringComparison.Ordinal);
+        int updateReadmeIndex = stableWorkflow.IndexOf("  update-readme:", StringComparison.Ordinal);
 
         Assert.True(
             prepareContainerIndex >= 0 &&
             publishPackageIndex > prepareContainerIndex &&
-            publishContainerIndex > publishPackageIndex);
+            publishContainerIndex > publishPackageIndex &&
+            updateReadmeIndex > publishContainerIndex);
         Assert.Contains("- prepare-container", stableWorkflow[publishPackageIndex..publishContainerIndex], StringComparison.Ordinal);
         Assert.Contains("- prepare-container", stableWorkflow[publishContainerIndex..], StringComparison.Ordinal);
         Assert.Contains("scan_only: true", stableWorkflow[prepareContainerIndex..publishPackageIndex], StringComparison.Ordinal);
@@ -214,6 +216,9 @@ public sealed class RepositoryLintTests
         Assert.Contains("id-token: write", prepareContainerJob, StringComparison.Ordinal);
         Assert.Contains("packages: write", prepareContainerJob, StringComparison.Ordinal);
         Assert.Contains("security-events: write", prepareContainerJob, StringComparison.Ordinal);
+
+        string publishContainerJob = stableWorkflow[publishContainerIndex..updateReadmeIndex];
+        Assert.Contains("security-events: write", publishContainerJob, StringComparison.Ordinal);
 
         Assert.Contains("inputs.scan_only == false", containerWorkflow, StringComparison.Ordinal);
         Assert.Contains("inputs.reuse_prepared_artifacts == false", containerWorkflow, StringComparison.Ordinal);
