@@ -206,6 +206,15 @@ public sealed class RepositoryLintTests
         Assert.Contains("scan_only: true", stableWorkflow[prepareContainerIndex..publishPackageIndex], StringComparison.Ordinal);
         Assert.Contains("reuse_prepared_artifacts: true", stableWorkflow[publishContainerIndex..], StringComparison.Ordinal);
 
+        string prepareContainerJob = stableWorkflow[prepareContainerIndex..publishPackageIndex];
+        Assert.Contains("actions: read", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("artifact-metadata: write", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("attestations: write", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("contents: read", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("id-token: write", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("packages: write", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("security-events: write", prepareContainerJob, StringComparison.Ordinal);
+
         Assert.Contains("inputs.scan_only == false", containerWorkflow, StringComparison.Ordinal);
         Assert.Contains("inputs.reuse_prepared_artifacts == false", containerWorkflow, StringComparison.Ordinal);
         Assert.Contains("name: container-image", containerWorkflow, StringComparison.Ordinal);
