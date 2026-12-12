@@ -76,7 +76,7 @@ _disableToc: true
 
 | Area | Current reference |
 |:---|:---|
-| Current release | [2.11.13](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/tag/v2.11.13) ([release notes](articles/release-notes-21113.md)) |
+| Current release | [2.11.15](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/tag/v2.11.15) ([release notes](articles/release-notes-21115.md)) |
 | Supported platform | .NET 10.0 |
 | Template package | [NetCoreApplicationTemplate on NuGet](https://www.nuget.org/packages/NetCoreApplicationTemplate) |
 | Template short name | `netcoreapp-template` |
