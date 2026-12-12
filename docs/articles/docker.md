@@ -19,9 +19,10 @@ docker build -t projecttemplate-web:dev .
 The Dockerfile uses a multi-stage build:
 
 - `mcr.microsoft.com/dotnet/sdk:10.0` for restore and publish.
-- `mcr.microsoft.com/dotnet/aspnet:10.0` for the runtime image.
+- `mcr.microsoft.com/dotnet/aspnet:10.0-azurelinux3.0` for the runtime image.
 
-The runtime image runs as the built-in non-root .NET container user and exposes port `8080`.
+The Azure Linux 3.0 runtime image remains on the Microsoft-supported .NET 10 line, runs as the built-in non-root .NET
+container user, and exposes port `8080`.
 
 ## Run with Docker
 

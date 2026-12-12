@@ -174,6 +174,10 @@ The CI workflow additionally:
 - Builds and tests scaffolded output on Linux, Windows, and macOS.
 - Builds and tests all six supported `authProvider` / `dbProvider` combinations on Linux.
 
+The stable-release workflow additionally builds the production container, exports and scans the exact image archive,
+and enforces the HIGH/CRITICAL Trivy threshold before the protected NuGet publication job can start. Successful
+container publication later consumes that retained archive rather than rebuilding it.
+
 ### Template Option Matrix
 
 The template supports two authentication choices (`cookie`, `none`) and three database choices (`sqlite`, `sqlserver`, `none`). CI validates the complete six-combination cross product on Linux in addition to the default cross-platform smoke test.

@@ -15,8 +15,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prepare-container:
+    name: Build and scan exact container candidate
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/publish-container.yml
+    with:
+      scan_only: true
+
   publish-template-package:
     name: Publish template package evidence and package
+    needs: prepare-container
     permissions:
       attestations: write
       checks: read
@@ -29,7 +39,9 @@ jobs:
 
   publish-container:
     name: Publish signed container and complete release evidence
-    needs: publish-template-package
+    needs:
+      - prepare-container
+      - publish-template-package
     permissions:
       actions: read
       artifact-metadata: write
@@ -37,8 +49,9 @@ jobs:
       contents: write
       id-token: write
       packages: write
-      security-events: write
     uses: ./.github/workflows/publish-container.yml
+    with:
+      reuse_prepared_artifacts: true
 
   update-readme:
     name: Request README release update

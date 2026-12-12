@@ -81,7 +81,11 @@ The phrase **secure baseline** in this project refers to concrete controls: clos
 
 Repository-host protections are treated as part of the project's supply-chain boundary rather than as an implicit GitHub administrator default. The required state is documented in [Repository Security Profile](docs/articles/repository-security-profile.md).
 
-The maintained posture requires secret scanning and secret-scanning push protection, Dependabot security updates, pull-request flow and the documented required status checks on `main`, disabled force pushes and branch deletion on `main`, and deliberate maintainer approval for the `template-package-publish` environment. That approval gates both NuGet and container publication for a release tag.
+The maintained posture requires secret scanning and secret-scanning push protection, Dependabot security updates,
+pull-request flow and the documented required status checks on `main`, disabled force pushes and branch deletion on
+`main`, and deliberate maintainer approval for the `template-package-publish` environment. A fail-closed container
+preflight must succeed before that approval can be requested; the approval then gates both NuGet publication and
+publication of the exact retained, scanned container artifact for a release tag.
 
 These controls are GitHub repository, branch-protection, security-analysis, and environment settings. They are not stored in git, their state cannot be inferred from committed workflow YAML, and no build, container, or package release workflow changes them.
 

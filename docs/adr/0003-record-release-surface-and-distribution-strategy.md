@@ -100,7 +100,9 @@ URL segment versioning is the default because it is visible in documentation, lo
 Use Microsoft .NET container images with a multi-stage Dockerfile:
 
 - `mcr.microsoft.com/dotnet/sdk:<major.minor>` for restore, build, and publish stages.
-- `mcr.microsoft.com/dotnet/aspnet:<major.minor>` for the final runtime image.
+- `mcr.microsoft.com/dotnet/aspnet:<major.minor>-azurelinux3.0` for the final runtime image. A different
+  Microsoft-supported Linux variant may replace it through normal release review when vulnerability posture or
+  runtime compatibility requires the change.
 - A non-root runtime user where supported by the selected .NET image.
 - A documented default HTTP container port.
 

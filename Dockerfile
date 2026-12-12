@@ -23,7 +23,7 @@ RUN dotnet publish "src/ProjectTemplate.Web/ProjectTemplate.Web.csproj" \
     /p:UseAppHost=false \
     /p:ContinuousIntegrationBuild=true
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-azurelinux3.0@sha256:1d1cc18e4952d44d45a89efb21b4f70bc8a1a9b64eccea575dcf5c1b2c99b2ea AS final
 WORKDIR /app
 
 ENV ASPNETCORE_URLS=http://+:8080 \

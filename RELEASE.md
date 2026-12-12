@@ -33,6 +33,8 @@ Complete these checks before tagging a stable release:
 - Confirm CI passes on the release branch.
 - Confirm CodeQL/security scanning passes.
 - Confirm dependency/audit scanning has no unresolved release-blocking findings.
+- Confirm the stable-release container preflight builds and scans the exact retained image archive before the protected
+  NuGet publication job can start, and fails on every HIGH or CRITICAL finding.
 - Run `./scripts/Validate-VersionConsistency.ps1`.
 - Confirm the version in `Directory.Build.props`, `eng/NetCoreApplicationTemplate.Template.csproj`, `CITATION.cff`, README examples, package documentation, and the latest `CHANGELOG.md` heading is aligned.
 - Confirm tag/version agreement checks are part of the release gate.
@@ -82,11 +84,13 @@ Current NuGet.org publication uses NuGet Trusted Publishing through GitHub Actio
 Recommended order:
 
 1. Confirm NuGet Trusted Publishing is configured for the current package identity.
-2. Confirm the `template-package-publish` GitHub environment requires deliberate maintainer approval. This approval also gates container publication, which runs only after the package job succeeds.
-3. Run the `Publish Template Package` workflow manually with `skip_publish` enabled to confirm packing and artifact generation.
-4. Review generated `.nupkg` metadata before publishing to NuGet.org.
-5. Publish only after manual approval.
-6. Confirm the published NuGet package page, README, package icon, package version, package ID, repository URL, license, authorship metadata, and tags render correctly.
+2. Confirm the stable-release container preflight succeeds and retains the exact scanned image and evidence artifacts.
+3. Confirm the `template-package-publish` GitHub environment requires deliberate maintainer approval. The environment
+   is reached only after container preflight and also gates later publication of the retained image.
+4. Run the `Publish Template Package` workflow manually with `skip_publish` enabled to confirm packing and artifact generation.
+5. Review generated `.nupkg` metadata before publishing to NuGet.org.
+6. Publish only after preflight and manual approval.
+7. Confirm the published NuGet package page, README, package icon, package version, package ID, repository URL, license, authorship metadata, and tags render correctly.
 
 ## 5. Package Signing Policy Confirmation
 

@@ -175,6 +175,55 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
+    /// Verifies that stable publication scans the exact retained container artifact before the protected NuGet job
+    /// starts, and that container publication reuses that artifact instead of rebuilding it after approval.
+    /// </summary>
+    [Fact]
+    public void StableRelease_ScansExactContainerBeforeNuGetPublication()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string stableWorkflow = File.ReadAllText(Path.Combine(
+            solutionRoot,
+            ".github",
+            "workflows",
+            "publish-stable-release.yml"));
+        string containerWorkflow = File.ReadAllText(Path.Combine(
+            solutionRoot,
+            ".github",
+            "workflows",
+            "publish-container.yml"));
+
+        int prepareContainerIndex = stableWorkflow.IndexOf("  prepare-container:", StringComparison.Ordinal);
+        int publishPackageIndex = stableWorkflow.IndexOf("  publish-template-package:", StringComparison.Ordinal);
+        int publishContainerIndex = stableWorkflow.IndexOf("  publish-container:", StringComparison.Ordinal);
+
+        Assert.True(
+            prepareContainerIndex >= 0 &&
+            publishPackageIndex > prepareContainerIndex &&
+            publishContainerIndex > publishPackageIndex);
+        Assert.Contains("needs: prepare-container", stableWorkflow[publishPackageIndex..publishContainerIndex], StringComparison.Ordinal);
+        Assert.Contains("- prepare-container", stableWorkflow[publishContainerIndex..], StringComparison.Ordinal);
+        Assert.Contains("scan_only: true", stableWorkflow[prepareContainerIndex..publishPackageIndex], StringComparison.Ordinal);
+        Assert.Contains("reuse_prepared_artifacts: true", stableWorkflow[publishContainerIndex..], StringComparison.Ordinal);
+
+        Assert.Contains("inputs.scan_only == false", containerWorkflow, StringComparison.Ordinal);
+        Assert.Contains("inputs.reuse_prepared_artifacts == false", containerWorkflow, StringComparison.Ordinal);
+        Assert.Contains("name: container-image", containerWorkflow, StringComparison.Ordinal);
+        Assert.Contains("name: container-release-evidence", containerWorkflow, StringComparison.Ordinal);
+
+        int thresholdIndex = containerWorkflow.IndexOf(
+            "Enforce container vulnerability threshold from reusable result",
+            StringComparison.Ordinal);
+        int imageUploadIndex = containerWorkflow.IndexOf("name: container-image", thresholdIndex, StringComparison.Ordinal);
+        int publishJobIndex = containerWorkflow.IndexOf("  publish:", StringComparison.Ordinal);
+
+        Assert.True(thresholdIndex >= 0 && imageUploadIndex > thresholdIndex && publishJobIndex > imageUploadIndex);
+        Assert.Contains("Download scanned image artifact", containerWorkflow[publishJobIndex..], StringComparison.Ordinal);
+        Assert.Contains("docker load --input artifacts/container-image.tar", containerWorkflow[publishJobIndex..], StringComparison.Ordinal);
+        Assert.DoesNotContain("- name: Build container image", containerWorkflow[publishJobIndex..], StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Verifies that the authorized ZAP active scan and each surrounding discovery/analysis phase have explicit time
     /// bounds, with a workflow-level backstop around the complete container run.
     /// </summary>
