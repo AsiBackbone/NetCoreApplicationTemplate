@@ -8,8 +8,8 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Fixed
 
-* Granted the stable-release container preflight call the reusable workflow's validated permission superset while
-  retaining the scan job's narrow runtime token, preventing release-tag runs from failing during workflow startup.
+* Granted both stable-release container calls the reusable workflow's validated permission superset while retaining
+  each called job's narrower runtime token, preventing release-tag runs from failing during workflow startup.
 
 ## 2.11.15 - 2026-12-12
 
