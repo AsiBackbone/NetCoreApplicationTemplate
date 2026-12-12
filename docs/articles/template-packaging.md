@@ -261,7 +261,9 @@ Local repository install is useful during template development, but package-base
 
 The CI workflow packs the template package, installs the generated `.nupkg`, scaffolds a new project with `dotnet new netcoreapp-template`, validates the scaffolded output and its required lock files against the golden manifest, restores in locked mode, builds the generated output, runs generated tests, and uninstalls the template package.
 
-The smoke test runs on Linux, Windows, and macOS so path handling and package install behavior are validated across supported runner environments.
+The smoke test runs on Linux and Windows for pull requests. Release tags add macOS, and package publication waits for
+that release-only check so path handling and package installation are validated across all supported runner
+environments without consuming limited macOS runner capacity on every pull request.
 
 On Linux runners, CI also validates the Docker consumer path from the generated scaffolded output. The Docker restore layer copies each required project lock file before running `dotnet restore --locked-mode`. This Docker smoke test builds the generated Docker image, validates `docker compose config`, starts the generated Compose application, verifies `/health/live`, captures Compose logs for diagnostics, and tears down the Compose stack during cleanup.
 

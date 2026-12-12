@@ -15,6 +15,8 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Reordered stable publication so the exact exported container candidate passes the fail-closed Trivy HIGH/CRITICAL
   gate before the NuGet publication job can start. Container publication later consumes that retained archive rather
   than rebuilding it, and the package environment no longer pauses for reviewer approval.
+* Reserved the macOS template smoke test for release tags instead of every pull request. The publication workflow now
+  waits for that release-only check, while the protected `main` baseline retains the other 12 required checks.
 
 ### Security
 

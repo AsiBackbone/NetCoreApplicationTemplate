@@ -227,6 +227,27 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
+    /// Verifies that macOS runner capacity is reserved for release tags and remains a package-publication gate.
+    /// </summary>
+    [Fact]
+    public void CiWorkflow_RunsMacOsSmokeOnlyForReleaseTags()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string ciWorkflow = File.ReadAllText(Path.Combine(solutionRoot, ".github", "workflows", "ci.yml"));
+        string packageWorkflow = File.ReadAllText(Path.Combine(
+            solutionRoot,
+            ".github",
+            "workflows",
+            "publish-template-package.yml"));
+
+        Assert.Contains("github.ref_type == 'tag'", ciWorkflow, StringComparison.Ordinal);
+        Assert.Contains("[\"ubuntu-latest\",\"windows-latest\",\"macos-latest\"]", ciWorkflow, StringComparison.Ordinal);
+        Assert.Contains("[\"ubuntu-latest\",\"windows-latest\"]", ciWorkflow, StringComparison.Ordinal);
+        Assert.Contains("\"Template smoke test (macos-latest)\"", packageWorkflow, StringComparison.Ordinal);
+        Assert.Contains("Waiting for required release checks", packageWorkflow, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Verifies that the authorized ZAP active scan and each surrounding discovery/analysis phase have explicit time
     /// bounds, with a workflow-level backstop around the complete container run.
     /// </summary>

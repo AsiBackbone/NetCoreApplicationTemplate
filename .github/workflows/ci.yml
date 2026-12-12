@@ -51,8 +51,8 @@ env:
     *.actions.githubusercontent.com:443
   # The scaffolded Docker build and Compose run also reach container registries. ghcr.io and
   # pkg-containers.githubusercontent.com serve the digest-pinned OWASP ZAP image used by the DAST scan (#767).
-  # aka.ms is the dotnet-install channel redirect used by the Windows and macOS legs, which Harden-Runner also
-  # enforces in block mode.
+  # aka.ms is the dotnet-install channel redirect used by the Windows and release-only macOS legs, which
+  # Harden-Runner also enforces in block mode.
   ALLOWED_ENDPOINTS_SMOKE: >-
     aka.ms:443
     api.github.com:443
@@ -306,10 +306,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-          - windows-latest
-          - macos-latest
+        # GitHub-hosted macOS capacity is reserved for release tags. Pull requests, main pushes, and manual diagnostic
+        # runs retain Linux and Windows coverage without allocating a macOS runner.
+        os: ${{ fromJSON(github.ref_type == 'tag' && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
 
     steps:
       - name: Harden the runner

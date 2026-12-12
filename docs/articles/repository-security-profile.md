@@ -36,11 +36,10 @@ The `main` branch requires the following 13 check contexts. The authoritative li
 - `Build repeatability` ([build repeatability verification](build-quality.md#build-repeatability-verification))
 - `Dependency review`
 
-The remaining nine checks validate the template's cross-platform and generated-option surface and must not be removed when the shared controls change:
+The remaining eight checks validate the template's pull-request cross-platform and generated-option surface and must not be removed when the shared controls change:
 
 - `Template smoke test (ubuntu-latest)`
 - `Template smoke test (windows-latest)`
-- `Template smoke test (macos-latest)`
 - `Template options (cookie + none)`
 - `Template options (cookie + sqlite)`
 - `Template options (cookie + sqlserver)`
@@ -49,6 +48,10 @@ The remaining nine checks validate the template's cross-platform and generated-o
 - `Template options (none + sqlserver)`
 
 `Template smoke test (ubuntu-latest)` also runs the [OWASP ZAP scan](dynamic-application-security-testing.md) of the package-generated application. Its scope guard, passive-scan canary, time bound, and gate on unsuppressed Medium or High alerts are therefore required controls as well, carried by that check rather than by a context of their own.
+
+`Template smoke test (macos-latest)` is release-only because GitHub-hosted macOS runner capacity is limited. It is
+created for release tags rather than pull requests or `main` pushes, and the package publication workflow waits for
+that tag check to succeed before publishing to NuGet.org.
 
 These names are GitHub check contexts and must match their workflow job names exactly. Adding, removing, or renaming a required workflow job requires a coordinated update to the live ruleset, `main-branch-ruleset.json`, and this list so pull requests remain correctly gated.
 

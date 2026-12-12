@@ -85,7 +85,7 @@ Current validation includes:
 - Coverage report generation.
 - Initial coverage threshold enforcement.
 - CodeQL analysis.
-- Template package smoke testing on Linux, Windows, and macOS.
+- Template package smoke testing on Linux and Windows for pull requests, with macOS added for release tags.
 - Scaffolded Docker support file verification.
 
 The CI trigger scope is intentionally limited to:

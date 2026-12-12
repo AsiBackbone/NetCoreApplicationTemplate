@@ -30,6 +30,9 @@ environment has no required-reviewer rule or wait timer. After package publicati
 publishes the retained, already-scanned image archive from the same workflow run. It does not rebuild the image after
 the gate, and the retained image and evidence artifacts remain available for 30 days.
 
+To conserve limited GitHub-hosted macOS capacity, pull requests retain Linux and Windows template smoke tests while
+release tags add the macOS leg. Package publication waits for that release-only macOS result before NuGet publication.
+
 ## Compatibility
 
 This is a backward-compatible patch release for the feature-complete 2.x line. The package ID, template identities,
