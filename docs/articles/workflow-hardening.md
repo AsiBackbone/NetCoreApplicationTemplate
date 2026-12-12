@@ -66,6 +66,11 @@ allowlist because some GitHub-hosted artifact and CDN destinations are dynamic.
 | Keyless container and package signing and verification | GitHub OIDC plus Sigstore Fulcio, Rekor, timestamp, and trusted-root/TUF distribution endpoints used by Cosign |
 | GitHub-hosted artifact/cache transfer | Ephemeral GitHub Actions/Azure-backed storage hosts issued to the current workflow run |
 
+GitHub validates the complete permission graph of a called reusable workflow before it evaluates that workflow's
+job conditions. The stable-release container preflight therefore grants its reusable-workflow call the full permission
+superset declared by `publish-container.yml`; the scan-only `build-scan` job still narrows its runtime token to
+`contents: read` and `security-events: write`.
+
 When audit output shows a previously undocumented destination, determine which
 step initiated it before adding it to this inventory. Unexpected endpoints are a
 security signal, not an automatic allowlist update.

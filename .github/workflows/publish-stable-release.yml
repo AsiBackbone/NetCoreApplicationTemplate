@@ -64,8 +64,17 @@ jobs:
   prepare-container:
     name: Build and scan exact container candidate
     needs: verify-release-source
+    # GitHub validates a reusable workflow's complete permission graph before
+    # evaluating job-level conditions. Grant the call the superset required by
+    # publish-container.yml; its scan-only build-scan job still narrows its
+    # token to contents:read and security-events:write.
     permissions:
-      contents: read
+      actions: read
+      artifact-metadata: write
+      attestations: write
+      contents: write
+      id-token: write
+      packages: write
       security-events: write
     uses: ./.github/workflows/publish-container.yml
     with:
