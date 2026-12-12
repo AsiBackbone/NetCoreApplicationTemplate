@@ -210,7 +210,7 @@ public sealed class RepositoryLintTests
         Assert.Contains("actions: read", prepareContainerJob, StringComparison.Ordinal);
         Assert.Contains("artifact-metadata: write", prepareContainerJob, StringComparison.Ordinal);
         Assert.Contains("attestations: write", prepareContainerJob, StringComparison.Ordinal);
-        Assert.Contains("contents: read", prepareContainerJob, StringComparison.Ordinal);
+        Assert.Contains("contents: write", prepareContainerJob, StringComparison.Ordinal);
         Assert.Contains("id-token: write", prepareContainerJob, StringComparison.Ordinal);
         Assert.Contains("packages: write", prepareContainerJob, StringComparison.Ordinal);
         Assert.Contains("security-events: write", prepareContainerJob, StringComparison.Ordinal);

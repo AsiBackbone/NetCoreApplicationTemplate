@@ -62,14 +62,14 @@ allowlist because some GitHub-hosted artifact and CDN destinations are dynamic.
 | .NET SDK/package acquisition | Microsoft .NET download/CDN endpoints surfaced by `actions/setup-dotnet` when the requested SDK is not already present |
 | GHCR publication and pulls | `ghcr.io` plus the GitHub container storage endpoints returned by GHCR |
 | Base image pulls during Docker builds | Microsoft Container Registry and Docker registry/auth/CDN endpoints required by the repository Dockerfile |
+| Trivy vulnerability database and scanner support | Aqua Security/GHCR endpoints used by the pinned `aquasecurity/trivy-action` |
+| Keyless container and package signing and verification | GitHub OIDC plus Sigstore Fulcio, Rekor, timestamp, and trusted-root/TUF distribution endpoints used by Cosign |
+| GitHub-hosted artifact/cache transfer | Ephemeral GitHub Actions/Azure-backed storage hosts issued to the current workflow run |
 
 GitHub validates the complete permission graph of a called reusable workflow before it evaluates that workflow's
 job conditions. The stable-release container preflight therefore grants its reusable-workflow call the full permission
 superset declared by `publish-container.yml`; the scan-only `build-scan` job still narrows its runtime token to
 `contents: read` and `security-events: write`.
-| Trivy vulnerability database and scanner support | Aqua Security/GHCR endpoints used by the pinned `aquasecurity/trivy-action` |
-| Keyless container and package signing and verification | GitHub OIDC plus Sigstore Fulcio, Rekor, timestamp, and trusted-root/TUF distribution endpoints used by Cosign |
-| GitHub-hosted artifact/cache transfer | Ephemeral GitHub Actions/Azure-backed storage hosts issued to the current workflow run |
 
 When audit output shows a previously undocumented destination, determine which
 step initiated it before adding it to this inventory. Unexpected endpoints are a
