@@ -272,6 +272,27 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
+    /// Verifies that a manual package workflow run can build release artifacts but cannot publish them.
+    /// </summary>
+    [Fact]
+    public void TemplatePackageWorkflow_ManualDispatchIsPackOnly()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string packageWorkflow = File.ReadAllText(Path.Combine(
+            solutionRoot,
+            ".github",
+            "workflows",
+            "publish-template-package.yml"));
+
+        Assert.Contains("github.event_name == 'push'", packageWorkflow, StringComparison.Ordinal);
+        Assert.Contains("github.ref_type == 'tag'", packageWorkflow, StringComparison.Ordinal);
+        Assert.Contains("needs.verify-ci.result == 'success'", packageWorkflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("publish_source:", packageWorkflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("nuget.pkg.github.com", packageWorkflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("packages: write", packageWorkflow, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Verifies that the authorized ZAP active scan and each surrounding discovery/analysis phase have explicit time
     /// bounds, with a workflow-level backstop around the complete container run.
     /// </summary>

@@ -87,7 +87,8 @@ Recommended order:
 2. Confirm the stable-release container preflight succeeds and retains the exact scanned image and evidence artifacts.
 3. Confirm the `template-package-publish` GitHub environment exists without required reviewers or a wait timer. The
    environment remains attached to the publish job for NuGet Trusted Publishing identity.
-4. Run the `Publish Template Package` workflow manually with `skip_publish` enabled to confirm packing and artifact generation.
+4. Run the `Publish Template Package` workflow manually to confirm packing and artifact generation. Manual dispatch is
+   always pack-only and cannot publish a package.
 5. Review generated `.nupkg` metadata before publishing to NuGet.org.
 6. Create the release tag only when the candidate is ready for automatic publication after preflight.
 7. Confirm the published NuGet package page, README, package icon, package version, package ID, repository URL, license, authorship metadata, and tags render correctly.

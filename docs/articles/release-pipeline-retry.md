@@ -55,4 +55,4 @@ This fail-fast behavior is intentional: ordering is represented by workflow depe
 
 ## Production entry point
 
-For a production stable release, create the `vMAJOR.MINOR.PATCH` tag only after the release commit is merged into protected `main`. Do not use the reusable container workflow as an independent production release entry point. Manual template-package runs remain useful for pack-only validation through `skip_publish`.
+For a production stable release, create the `vMAJOR.MINOR.PATCH` tag only after the release commit is merged into protected `main`. Do not use the reusable container workflow as an independent production release entry point. Manual template-package runs are always pack-only and cannot publish a package.

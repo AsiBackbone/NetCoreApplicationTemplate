@@ -14,17 +14,9 @@ on:
         type: string
         default: ''
 
+  # Manual runs intentionally stop after pack-and-validate. Production
+  # publication is reachable only through the provenance-gated tag workflow.
   workflow_dispatch:
-    inputs:
-      publish_source:
-        description: 'Package source URL used by dotnet nuget push.'
-        required: true
-        default: 'https://nuget.pkg.github.com/AsiBackbone/index.json'
-      skip_publish:
-        description: 'Pack only and skip dotnet nuget push.'
-        required: true
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -234,17 +226,17 @@ jobs:
     permissions:
       attestations: write
       contents: write
-      packages: write
       id-token: write
 
     environment:
       name: template-package-publish
 
     if: >-
-      ${{ !cancelled() && inputs.skip_publish == false &&
+      ${{ !cancelled() && github.event_name == 'push' &&
+          github.ref_type == 'tag' &&
+          inputs.skip_publish == false &&
           needs.pack-template.result == 'success' &&
-          (needs.verify-ci.result == 'success' ||
-           (needs.verify-ci.result == 'skipped' && github.ref_type != 'tag')) }}
+          needs.verify-ci.result == 'success' }}
 
     steps:
       - name: Harden the runner (Audit outbound calls)
@@ -423,27 +415,9 @@ jobs:
       - name: Resolve package source
         id: source
         shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REQUESTED_PACKAGE_SOURCE: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_source || '' }}
         run: |
           set -euo pipefail
-
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            case "$REQUESTED_PACKAGE_SOURCE" in
-              https://api.nuget.org/v3/index.json|https://nuget.pkg.github.com/AsiBackbone/index.json)
-                package_source="$REQUESTED_PACKAGE_SOURCE"
-                ;;
-              *)
-                echo "Unsupported package source: $REQUESTED_PACKAGE_SOURCE"
-                exit 1
-                ;;
-            esac
-          else
-            package_source="https://api.nuget.org/v3/index.json"
-          fi
-
-          printf 'url=%s\n' "$package_source" >> "$GITHUB_OUTPUT"
+          printf 'url=%s\n' 'https://api.nuget.org/v3/index.json' >> "$GITHUB_OUTPUT"
 
       - name: NuGet login
         if: steps.source.outputs.url == 'https://api.nuget.org/v3/index.json'
@@ -456,7 +430,6 @@ jobs:
         shell: bash
         env:
           NUGET_TRUSTED_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PACKAGE_SOURCE: ${{ steps.source.outputs.url }}
         run: |
           set -euo pipefail
@@ -469,17 +442,12 @@ jobs:
             exit 1
           fi
 
-          api_key="$NUGET_TRUSTED_API_KEY"
-          if [ "$PACKAGE_SOURCE" = "https://nuget.pkg.github.com/AsiBackbone/index.json" ]; then
-            api_key="$GITHUB_TOKEN"
-          fi
-
-          if [ -z "$api_key" ]; then
-            echo "Package source requires an API key. Configure NUGET_TRUSTED_API_KEY or publish to GitHub Packages with GITHUB_TOKEN."
+          if [ -z "$NUGET_TRUSTED_API_KEY" ]; then
+            echo "NuGet Trusted Publishing did not provide an API key."
             exit 1
           fi
 
           dotnet nuget push "$package" \
-            --api-key "$api_key" \
+            --api-key "$NUGET_TRUSTED_API_KEY" \
             --source "$PACKAGE_SOURCE" \
             --skip-duplicate

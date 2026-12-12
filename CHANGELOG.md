@@ -17,6 +17,8 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   than rebuilding it, and the package environment no longer pauses for reviewer approval.
 * Reserved the macOS template smoke test for release tags instead of every pull request. The publication workflow now
   waits for that release-only check, while the protected `main` baseline retains the other 12 required checks.
+* Restricted manual template-package workflow runs to pack-and-validate only. NuGet publication is now reachable only
+  from the provenance-gated stable tag workflow.
 
 ### Security
 
