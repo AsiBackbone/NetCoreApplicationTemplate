@@ -252,6 +252,7 @@ Release `v2.9.0` was backfilled from its retained original container evidence an
 
 ```text
 [ ] Confirm the release tag follows semantic versioning and resolves to the release commit already merged into `main`.
+[ ] Confirm that release commit is the current protected `main` tip produced by a merged pull request.
 [ ] Confirm the `template-package-publish` environment exists without required reviewers or a wait timer.
 [ ] Confirm CI and template smoke tests are passing.
 [ ] Confirm Docker build succeeds locally or in CI.

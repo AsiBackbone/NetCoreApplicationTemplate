@@ -29,7 +29,7 @@ GitHub repository, branch-protection, security-analysis, and environment setting
 
 ## Required Status Check Baseline
 
-The `main` branch requires the following 13 check contexts. The authoritative list is [`main-branch-ruleset.json`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/eng/repository-controls/main-branch-ruleset.json). The first four are repository-wide build and security controls:
+The `main` branch requires the following 12 check contexts. The authoritative list is [`main-branch-ruleset.json`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/eng/repository-controls/main-branch-ruleset.json). The first four are repository-wide build and security controls:
 
 - `CodeQL analysis`
 - `Build validation`
@@ -127,7 +127,7 @@ The v2.x profile is designed to preserve the existing release workflows rather t
 
 - `Publish Template Package` keeps `id-token: write` on the publish job for NuGet Trusted Publishing and Cosign keyless signing of the exact `.nupkg`, and uses the `template-package-publish` environment.
 - `Publish Container` keeps write permissions isolated to the publish job, signs the pushed digest with cosign keyless signing, and emits provenance/attestation evidence. `Publish Stable Release` runs preflight before the package job and publishes the retained image afterward, so it needs no environment of its own.
-- Release tags that trigger these workflows must point to the release commit already merged into `main`.
+- Release tags that trigger these workflows must point to the current protected `main` tip produced by a merged pull request. The stable-release workflow verifies both conditions before container preflight.
 - The package environment remains part of the Trusted Publishing identity but has no required-reviewer rule or wait timer.
 
 Required signed commits are intentionally separate from artifact signing. Deferring source-commit enforcement does not remove NuGet OIDC trust, container digest signing, container preflight, or provenance controls.

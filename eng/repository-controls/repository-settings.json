@@ -21,7 +21,8 @@
     {
       "name": "template-package-publish",
       "level": "Required",
-      "requireReviewers": false
+      "requireReviewers": false,
+      "waitTimerMinutes": 0
     }
   ]
 }

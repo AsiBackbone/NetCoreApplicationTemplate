@@ -33,6 +33,10 @@ the gate, and the retained image and evidence artifacts remain available for 30 
 To conserve limited GitHub-hosted macOS capacity, pull requests retain Linux and Windows template smoke tests while
 release tags add the macOS leg. Package publication waits for that release-only macOS result before NuGet publication.
 
+Because publication no longer waits for environment approval, the stable-release workflow now fails closed unless the
+release tag resolves to the current protected `main` tip produced by a merged pull request. It also verifies all 12
+baseline checks—using the merged pull-request head for the PR-only dependency review—and the release-only macOS check.
+
 ## Compatibility
 
 This is a backward-compatible patch release for the feature-complete 2.x line. The package ID, template identities,

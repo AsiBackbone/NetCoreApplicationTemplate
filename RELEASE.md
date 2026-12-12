@@ -29,7 +29,7 @@ Complete these checks before tagging a stable release:
 
 - Run `./scripts/Test-RepositorySecurityControls.ps1 -FailOnUnavailable` with a repository-administrator `gh` login and confirm it passes. The audit is read-only and verifies secret scanning, push protection, the `main` ruleset and its required checks, and the no-reviewer state of `template-package-publish` against [`eng/repository-controls`](eng/repository-controls/README.md).
 - Complete the manual items in the [Repository Security Profile](docs/articles/repository-security-profile.md#verification-checklist) verification checklist.
-- Confirm the production release tag will point to the release commit after it is merged into `main`, not to an unmerged release branch commit.
+- Confirm the production release tag will point to the current protected `main` tip after the release pull request is merged. The stable-release workflow enforces this provenance before preflight.
 - Confirm CI passes on the release branch.
 - Confirm CodeQL/security scanning passes.
 - Confirm dependency/audit scanning has no unresolved release-blocking findings.

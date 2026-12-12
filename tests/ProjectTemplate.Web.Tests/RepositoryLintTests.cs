@@ -201,7 +201,7 @@ public sealed class RepositoryLintTests
             prepareContainerIndex >= 0 &&
             publishPackageIndex > prepareContainerIndex &&
             publishContainerIndex > publishPackageIndex);
-        Assert.Contains("needs: prepare-container", stableWorkflow[publishPackageIndex..publishContainerIndex], StringComparison.Ordinal);
+        Assert.Contains("- prepare-container", stableWorkflow[publishPackageIndex..publishContainerIndex], StringComparison.Ordinal);
         Assert.Contains("- prepare-container", stableWorkflow[publishContainerIndex..], StringComparison.Ordinal);
         Assert.Contains("scan_only: true", stableWorkflow[prepareContainerIndex..publishPackageIndex], StringComparison.Ordinal);
         Assert.Contains("reuse_prepared_artifacts: true", stableWorkflow[publishContainerIndex..], StringComparison.Ordinal);
@@ -244,7 +244,31 @@ public sealed class RepositoryLintTests
         Assert.Contains("[\"ubuntu-latest\",\"windows-latest\",\"macos-latest\"]", ciWorkflow, StringComparison.Ordinal);
         Assert.Contains("[\"ubuntu-latest\",\"windows-latest\"]", ciWorkflow, StringComparison.Ordinal);
         Assert.Contains("\"Template smoke test (macos-latest)\"", packageWorkflow, StringComparison.Ordinal);
+        Assert.Contains("\"CodeQL analysis\"", packageWorkflow, StringComparison.Ordinal);
+        Assert.Contains("\"Dependency review\"", packageWorkflow, StringComparison.Ordinal);
+        Assert.Contains("SOURCE_PR_HEAD", packageWorkflow, StringComparison.Ordinal);
         Assert.Contains("Waiting for required release checks", packageWorkflow, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Verifies that automated publication accepts only a tag on the current protected main pull-request commit.
+    /// </summary>
+    [Fact]
+    public void StableRelease_RequiresProtectedMainTipProvenance()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string stableWorkflow = File.ReadAllText(Path.Combine(
+            solutionRoot,
+            ".github",
+            "workflows",
+            "publish-stable-release.yml"));
+
+        Assert.Contains("verify-release-source:", stableWorkflow, StringComparison.Ordinal);
+        Assert.Contains("tag_commit", stableWorkflow, StringComparison.Ordinal);
+        Assert.Contains("main_commit", stableWorkflow, StringComparison.Ordinal);
+        Assert.Contains("merge_commit_sha", stableWorkflow, StringComparison.Ordinal);
+        Assert.Contains("needs: verify-release-source", stableWorkflow, StringComparison.Ordinal);
+        Assert.Contains("source_pr_head:", stableWorkflow, StringComparison.Ordinal);
     }
 
     /// <summary>

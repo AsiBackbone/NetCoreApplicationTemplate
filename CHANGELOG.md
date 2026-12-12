@@ -25,6 +25,8 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   Azure Linux 3.0 ASP.NET runtime image during release preparation.
 * Prevented a container vulnerability failure from leaving another partially published release: failed container
   preflight now blocks GitHub package evidence attachment and NuGet publication.
+* Enforced release-tag provenance before automated publication: the tag must resolve to the current protected `main`
+  tip produced by a merged pull request, and every baseline check plus the release-only macOS smoke test must pass.
 
 ## 2.11.14 - 2026-12-12
 
