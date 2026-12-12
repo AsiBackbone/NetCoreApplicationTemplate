@@ -6,7 +6,7 @@ Version 3.0 moves the generated baseline to .NET 11 and makes deployment securit
 
 Move shared SDK build parameters to the repository-root `Directory.Build.props` and package versions to `Directory.Packages.props`. The 3.0 generated baseline targets `net11.0`, uses C# 15, enables nullable reference types, implicit usings, analyzers, warnings-as-errors, deterministic builds, locked restore, and Central Package Management. Do not copy versions or these shared build parameters into individual project files.
 
-Pin SDK 11.0.100 in `global.json`, refresh every `packages.lock.json` with the approved central versions, and validate with locked restore before building.
+Pin SDK 11.0.101 or a later 11.0.1xx patch in `global.json`, refresh every `packages.lock.json` with the approved central versions, and validate with locked restore before building.
 
 ## Configuration precedence
 

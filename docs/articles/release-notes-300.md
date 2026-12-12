@@ -4,9 +4,10 @@
 > below becomes valid only after protected publication and post-publication
 > verification succeed. Remove this notice before creating the stable tag.
 
-3.0.0 is the .NET 11 major release of NetCoreApplicationTemplate. It moves the
-generated baseline to SDK 11.0.100, `net11.0`, C# 15 and aligned ASP.NET Core
-and EF Core 11 dependencies. .NET 11 is a Standard Term Support release;
+3.0.0 is the .NET 11 major release of NetCoreApplicationTemplate. The current
+ candidate baseline uses SDK 11.0.101, .NET/ASP.NET Core runtime 11.0.1,
+ `net11.0`, C# 15 and aligned ASP.NET Core/EF Core 11.0.1 dependencies. .NET 11
+ is a Standard Term Support release;
 consumers must remain current on supported servicing patches.
 
 The 2.x/.NET 10 line remains independently serviceable under the repository

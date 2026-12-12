@@ -6,11 +6,17 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ## 3.0.0 - Unreleased
 
+### Changed
+
+* Updated the .NET 11 baseline to SDK 11.0.101, .NET/ASP.NET Core runtime 11.0.1,
+  aligned Microsoft framework packages 11.0.1, and refreshed the digest-pinned
+  SDK and ASP.NET runtime container images.
+
 ### Breaking changes
 
 * Moved the generated application baseline from .NET 10 to .NET 11 STS, SDK
-  11.0.100, `net11.0`, C# 15 and the aligned ASP.NET Core and EF Core 11
-  packages. Existing generated applications are not modified; follow the 2.x
+  11.0.101, runtime and aligned ASP.NET Core/EF Core packages 11.0.1, `net11.0`,
+  and C# 15. Existing generated applications are not modified; follow the 2.x
   to 3.0 migration guide and retain a tested rollback branch or artifact.
 * Non-Development startup now rejects missing, empty or wildcard
   `AllowedHosts` by default and rejects enabled OpenID Connect providers that

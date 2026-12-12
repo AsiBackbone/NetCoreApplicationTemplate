@@ -30,7 +30,7 @@ and the [Security Policy](SECURITY.md).
 
 ## Try the Generated App in Five Minutes
 
-Evaluating whether this ASP.NET Core baseline fits your application? Scaffold a disposable app from the published 2.x template package and see its secure defaults without cloning or building this repository. The published package needs the .NET 10 SDK (10.0.400 or a later 10.0.4xx patch); the isolated 3.0 preview branch needs .NET SDK 11.0.100 or a later 11.0.1xx patch.
+Evaluating whether this ASP.NET Core baseline fits your application? Scaffold a disposable app from the published 2.x template package and see its secure defaults without cloning or building this repository. The published package needs the .NET 10 SDK (10.0.400 or a later 10.0.4xx patch); the isolated 3.0 preview branch needs .NET SDK 11.0.101 or a later 11.0.1xx patch.
 
 ```bash
 dotnet new install NetCoreApplicationTemplate

@@ -4,7 +4,7 @@ This guide explains how to clone, build, test, run, and locally document the .NE
 
 ## Prerequisites
 
-- .NET SDK 11.0.100 or a later 11.0.1xx patch
+- .NET SDK 11.0.101 or a later 11.0.1xx patch
 - Git
 - Visual Studio 2026 or another .NET-capable editor
 - Optional: EF Core CLI tools

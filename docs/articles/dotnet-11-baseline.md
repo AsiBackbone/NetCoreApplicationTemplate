@@ -21,20 +21,20 @@ an application that was already generated.
 
 | Surface | 3.0 preview baseline |
 |:---|:---|
-| SDK | 11.0.100, pinned by `global.json` |
+| SDK | 11.0.101, pinned by `global.json` |
 | Target framework | `net11.0` |
 | Language | C# 15 |
 | Package version | `3.0.0-preview.1` |
 | Test runner | Microsoft Testing Platform with Microsoft.NET.Test.Sdk 18.12.0 |
 | Local tools | DocFX 2.81.0 and ReportGenerator 5.6.1 |
-| Build container | `mcr.microsoft.com/dotnet/sdk:11.0.100@sha256:df45bb838cf806ad4436aac1bf2246187824dd6b87c7c6d08b35238a33a57112` |
-| Runtime container | `mcr.microsoft.com/dotnet/aspnet:11.0@sha256:529e320c926237e4e65460db697c580d8f83c0c573bb340e6846a7e8d46cb8bf` |
+| Build container | `mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d` |
+| Runtime container | `mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30` |
 
 GitHub Actions installs the SDK from `global.json`, so workflow jobs and local
 builds share the same feature-band authority. The local tool manifest cannot
 consume NuGet Central Package Management; its two tool versions remain pinned
-in the required `.config/dotnet-tools.json` format and were restored and run
-under SDK 11.0.100.
+in the required `.config/dotnet-tools.json` format. Original baseline validation
+used SDK 11.0.100; the current repository pin is SDK 11.0.101.
 
 ## Dependency alignment
 
@@ -45,14 +45,19 @@ Source Link and deterministic-build parameters remain centralized in
 
 The framework-coupled packages advanced to their stable .NET 11 releases:
 
-- ASP.NET Core authentication and MVC testing packages: 11.0.0.
+- ASP.NET Core authentication, MVC testing and OpenAPI packages: 11.0.1.
 - Entity Framework Core runtime, design, tools, SQLite and SQL Server packages:
-  11.0.0.
-- GitHub OAuth integration: 11.0.0.
-- Microsoft.Extensions options configuration integration: 11.0.0.
-- Source Link: 11.0.100.
-- Serilog ASP.NET Core and configuration integration: 11.0.0.
-- System.Drawing.Common and System.Security.Cryptography.Pkcs: 11.0.0.
+  11.0.1.
+- Microsoft.Extensions options configuration integration: 11.0.1.
+- Microsoft.Bcl.Cryptography, System.Drawing.Common and
+  System.Security.Cryptography.Pkcs: 11.0.1.
+- GitHub OAuth and Serilog integrations remain at their independently versioned
+  11.0.0 packages; Source Link remains 11.0.100.
+
+`Microsoft.Bcl.Cryptography` is centrally pinned because transitive dependencies
+still request older versions, including 10.0.2. The pin holds the resolved graph
+at the patched 11.0.1 version; the project lock files record it as
+`CentralTransitive`.
 
 `Microsoft.Extensions.Configuration.Abstractions` is no longer a direct
 reference. .NET 11's NuGet pruning analysis identified it as automatically
@@ -76,7 +81,7 @@ ignore the next framework major until a separate migration is approved.
 
 ## Validation evidence
 
-Validation on 2026-12-02 used SDK 11.0.100 and stable NuGet dependencies:
+The original baseline validation on 2026-12-02 used SDK 11.0.100 and the then-current stable NuGet dependencies; this is historical evidence for that baseline, not validation of the 11.0.1 servicing update:
 
 - Locked solution and template-project restores completed without NU1107,
   NU1605, audit warnings or other restore warnings.

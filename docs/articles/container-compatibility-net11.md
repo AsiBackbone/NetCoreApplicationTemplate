@@ -4,7 +4,7 @@ This checklist accompanies [the 2.x-to-3.0 migration guide](v2-to-v3-migration.m
 
 ## Platform and hardware gate
 
-The repository pins SDK `11.0.100` in `global.json`, an SDK image `mcr.microsoft.com/dotnet/sdk:11.0.100` and an ASP.NET runtime image `mcr.microsoft.com/dotnet/aspnet:11.0`. `Dockerfile` uses immutable `@sha256` references for both images. A digest identifies an immutable manifest/index; it does **not** prove all target machines can execute it or that the latest patched image is selected.
+The repository pins SDK `11.0.101` in `global.json`, an SDK image `mcr.microsoft.com/dotnet/sdk:11.0.101` and an ASP.NET runtime image `mcr.microsoft.com/dotnet/aspnet:11.0.1`. `Dockerfile` uses immutable `@sha256` references for both images. A digest identifies an immutable manifest/index; it does **not** prove all target machines can execute it or that the latest patched image is selected.
 
 - Record target OS, container runtime, host/VM CPU model, `docker info --format '{{.Architecture}}'`, and `docker buildx imagetools inspect` output for both pinned digests. Confirm the image index has the intended Linux architecture, e.g. `linux/amd64` or `linux/arm64`, before scheduling the workload.
 - For x86/x64 Linux, Windows or macOS hosts, .NET 11 updates its minimum CPU instruction baseline to **x86-64-v2**. Older x86/x64 CPUs and VM configurations masking the required instruction sets are unsupported. Check the actual execution host/VM, not only the build agent. Linux x86-64-v2 detection can be assisted by `ld-linux-x86-64.so.2 --help` on a compatible glibc host; confirm the runtime starts rather than relying only on flag inspection.
@@ -55,7 +55,7 @@ The runtime image's Dockerfile currently creates three writable directories in `
 
 ## Release evidence and remaining conditional work
 
-For a release candidate, record the actual tested commit, `global.json` SDK version, both base image digests, Docker platform(s), CI run URL, probe results, and host architecture/CPU checks. The baseline SDK/digest update belongs to the coordinated .NET 11 upgrade task; any digest replacement requires fresh build, scan and smoke-test evidence.
+For a release candidate, record the actual tested commit, `global.json` SDK version, both base image digests, Docker platform(s), CI run URL, probe results, and host architecture/CPU checks. Any future SDK or digest replacement requires fresh build, scan and smoke-test evidence.
 
 Review the tag-driven [container release workflow](container-publish.md) for Trivy Critical/High vulnerability gate, SBOM, OCI digest signature, provenance and their recorded verification commands. These are **release-time** controls: an untagged branch build cannot be described as a signed/scanned published image. Verify the exact digest actually being deployed, not a mutable `latest` tag. An image scan and signature check does not establish CPU compatibility or eliminate the need for runtime preflight.
 
