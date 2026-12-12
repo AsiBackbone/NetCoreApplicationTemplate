@@ -13,8 +13,8 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Moved the final ASP.NET Core 10.0.16 runtime stage from Ubuntu 24.04 to Microsoft's Azure Linux 3.0 image while
   retaining the .NET 10 target, Microsoft runtime family, built-in non-root user, and port 8080 contract.
 * Reordered stable publication so the exact exported container candidate passes the fail-closed Trivy HIGH/CRITICAL
-  gate before the protected NuGet publication job can start. Container publication later consumes that retained
-  archive rather than rebuilding it.
+  gate before the NuGet publication job can start. Container publication later consumes that retained archive rather
+  than rebuilding it, and the package environment no longer pauses for reviewer approval.
 
 ### Security
 
@@ -22,7 +22,7 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   Trivy 0.70.0 with a fresh vulnerability database reported no HIGH or CRITICAL findings in the replacement Microsoft
   Azure Linux 3.0 ASP.NET runtime image during release preparation.
 * Prevented a container vulnerability failure from leaving another partially published release: failed container
-  preflight now blocks GitHub package evidence attachment, protected-environment approval, and NuGet publication.
+  preflight now blocks GitHub package evidence attachment and NuGet publication.
 
 ## 2.11.14 - 2026-12-12
 

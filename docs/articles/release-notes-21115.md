@@ -22,11 +22,13 @@ same.
 ## Publication ordering
 
 Stable publication now builds the production container, exports it to a tar archive, scans that exact archive, and
-enforces the HIGH/CRITICAL threshold before the protected NuGet publication job can start. A failed container scan
+enforces the HIGH/CRITICAL threshold before the NuGet publication job can start. A failed container scan
 therefore leaves neither a NuGet package nor a GHCR image for the candidate version.
 
-After package approval and publication, the container job downloads and publishes the retained, already-scanned image
-archive from the same workflow run. It does not rebuild the image after the gate.
+The package job retains the `template-package-publish` environment for NuGet Trusted Publishing identity, but the
+environment has no required-reviewer rule or wait timer. After package publication, the container job downloads and
+publishes the retained, already-scanned image archive from the same workflow run. It does not rebuild the image after
+the gate, and the retained image and evidence artifacts remain available for 30 days.
 
 ## Compatibility
 

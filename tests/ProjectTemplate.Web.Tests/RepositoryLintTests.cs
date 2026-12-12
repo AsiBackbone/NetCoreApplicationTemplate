@@ -210,6 +210,9 @@ public sealed class RepositoryLintTests
         Assert.Contains("inputs.reuse_prepared_artifacts == false", containerWorkflow, StringComparison.Ordinal);
         Assert.Contains("name: container-image", containerWorkflow, StringComparison.Ordinal);
         Assert.Contains("name: container-release-evidence", containerWorkflow, StringComparison.Ordinal);
+        Assert.Matches(
+            @"(?s)name: container-image.*?retention-days: 30",
+            containerWorkflow);
 
         int thresholdIndex = containerWorkflow.IndexOf(
             "Enforce container vulnerability threshold from reusable result",

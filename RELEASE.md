@@ -27,7 +27,7 @@ git checkout -b release/vMAJOR.MINOR.PATCH
 
 Complete these checks before tagging a stable release:
 
-- Run `./scripts/Test-RepositorySecurityControls.ps1 -FailOnUnavailable` with a repository-administrator `gh` login and confirm it passes. The audit is read-only and verifies secret scanning, push protection, the `main` ruleset and its required checks, and required reviewers on `template-package-publish` against [`eng/repository-controls`](eng/repository-controls/README.md).
+- Run `./scripts/Test-RepositorySecurityControls.ps1 -FailOnUnavailable` with a repository-administrator `gh` login and confirm it passes. The audit is read-only and verifies secret scanning, push protection, the `main` ruleset and its required checks, and the no-reviewer state of `template-package-publish` against [`eng/repository-controls`](eng/repository-controls/README.md).
 - Complete the manual items in the [Repository Security Profile](docs/articles/repository-security-profile.md#verification-checklist) verification checklist.
 - Confirm the production release tag will point to the release commit after it is merged into `main`, not to an unmerged release branch commit.
 - Confirm CI passes on the release branch.
@@ -85,11 +85,11 @@ Recommended order:
 
 1. Confirm NuGet Trusted Publishing is configured for the current package identity.
 2. Confirm the stable-release container preflight succeeds and retains the exact scanned image and evidence artifacts.
-3. Confirm the `template-package-publish` GitHub environment requires deliberate maintainer approval. The environment
-   is reached only after container preflight and also gates later publication of the retained image.
+3. Confirm the `template-package-publish` GitHub environment exists without required reviewers or a wait timer. The
+   environment remains attached to the publish job for NuGet Trusted Publishing identity.
 4. Run the `Publish Template Package` workflow manually with `skip_publish` enabled to confirm packing and artifact generation.
 5. Review generated `.nupkg` metadata before publishing to NuGet.org.
-6. Publish only after preflight and manual approval.
+6. Create the release tag only when the candidate is ready for automatic publication after preflight.
 7. Confirm the published NuGet package page, README, package icon, package version, package ID, repository URL, license, authorship metadata, and tags render correctly.
 
 ## 5. Package Signing Policy Confirmation

@@ -12,7 +12,8 @@ The release workflow publishes the repository image to GitHub Container Registry
 ghcr.io/asibackbone/netcoreapplicationtemplate
 ```
 
-A tag push matching `v*.*.*` starts the `Publish Stable Release` workflow, which runs the container release workflow after the template package job succeeds.
+A tag push matching `v*.*.*` starts the `Publish Stable Release` workflow. It runs container preflight before the
+template package job and publishes the retained container only after the package job succeeds.
 
 Stable semantic version tags publish:
 
@@ -28,16 +29,19 @@ Prerelease tags publish the full version tag only and do not update `latest` or 
 
 Container publication has no GitHub environment of its own. `Publish Stable Release` first builds, scans, and retains the
 exact container candidate without publishing it. Only a successful HIGH/CRITICAL vulnerability gate allows the
-template package job to request the `template-package-publish` environment. The single maintainer approval on that
-environment therefore gates both NuGet and GHCR publication for a release tag after automated preflight succeeds.
+template package job to use the `template-package-publish` environment. NuGet and GHCR publication then proceed
+automatically for the release tag after automated preflight succeeds.
 
-The `template-package-publish` environment is an ongoing publication boundary, not a one-time bootstrap step. Keep deliberate maintainer approval enabled so every production release has a manual approval gate:
+The `template-package-publish` environment remains the NuGet Trusted Publishing identity boundary, but it must not
+have a required-reviewer rule or wait timer:
 
 - Environment name: `template-package-publish`
-- Required reviewers: repository owner or maintainer
+- Required reviewers: none
+- Wait timer: none
 - Deployment branches and tags: allow release tags created from the protected `main` release commit
 
-The [repository-control drift audit](repository-security-profile.md#drift-audit) checks that this environment exists and still requires reviewers.
+The [repository-control drift audit](repository-security-profile.md#drift-audit) checks that this environment exists
+without required reviewers.
 
 ## Build and Scan Flow
 
@@ -56,10 +60,9 @@ the retained, scanned image archive, publishes and signs its OCI digest, verifie
 downloads the package, bundle, and package evidence from the GitHub Release, verifies them again, assembles the
 unified manifest, attaches the complete set, and fails if any required asset is absent.
 
-Review and approve the `template-package-publish` deployment for the release tag only after container preflight
-succeeds. If the vulnerability gate fails, the protected package job never starts and neither NuGet nor GHCR receives
-the candidate. Container publication starts automatically after the approved package job succeeds and consumes the
-preflight artifacts from the same workflow run. If package or container publication fails after approval, follow the
+If the vulnerability gate fails, the protected package job never starts and neither NuGet nor GHCR receives the
+candidate. Container publication starts automatically after the package job succeeds and consumes the preflight
+artifacts from the same workflow run. If package or container publication fails, follow the
 rollback and hotfix guidance rather than moving or rewriting the release tag.
 
 Release evidence includes:
@@ -249,7 +252,7 @@ Release `v2.9.0` was backfilled from its retained original container evidence an
 
 ```text
 [ ] Confirm the release tag follows semantic versioning and resolves to the release commit already merged into `main`.
-[ ] Confirm the `template-package-publish` environment still requires deliberate maintainer approval, which also gates container publication.
+[ ] Confirm the `template-package-publish` environment exists without required reviewers or a wait timer.
 [ ] Confirm CI and template smoke tests are passing.
 [ ] Confirm Docker build succeeds locally or in CI.
 [ ] Confirm Trivy scan has no unaccepted Critical or High findings.

@@ -166,7 +166,7 @@ jobs:
           name: container-image
           path: artifacts/container-image.tar
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
 
   publish:
     name: Publish signed container image

@@ -841,7 +841,7 @@ function Compare-EnvironmentControls {
         $name = [string]$desiredEnvironment.name
         $level = [string]$desiredEnvironment.level
         $requireReviewers = [bool]$desiredEnvironment.requireReviewers
-        $expected = if ($requireReviewers) { 'exists with required reviewers' } else { 'exists' }
+        $expected = if ($requireReviewers) { 'exists with required reviewers' } else { 'exists without required reviewers' }
         $control = "Environment: $name"
 
         if (-not $Live.Environments.Available) {
@@ -858,11 +858,6 @@ function Compare-EnvironmentControls {
             continue
         }
 
-        if (-not $requireReviewers) {
-            New-ControlResult -Control $control -Level $level -Status Match -Expected $expected -Actual 'exists'
-            continue
-        }
-
         $reviewerRules = @(Get-Items -Value (Get-OptionalProperty -InputObject $liveEnvironment[0] -Name 'protection_rules').Value |
             Where-Object { [string](Get-OptionalProperty -InputObject $_ -Name 'type').Value -ceq 'required_reviewers' })
         $reviewerCount = 0
@@ -870,13 +865,20 @@ function Compare-EnvironmentControls {
             $reviewerCount += @(Get-Items -Value (Get-OptionalProperty -InputObject $rule -Name 'reviewers').Value).Count
         }
 
-        if ($reviewerCount -eq 0) {
+        if ($requireReviewers -and $reviewerCount -eq 0) {
             New-ControlResult -Control $control -Level $level -Status Drift -Expected $expected -Actual 'no required reviewers' `
                 -Detail 'Deployments to this environment are not held for deliberate maintainer approval.'
             continue
         }
 
-        New-ControlResult -Control $control -Level $level -Status Match -Expected $expected -Actual "$reviewerCount required reviewer(s)"
+        if (-not $requireReviewers -and $reviewerCount -gt 0) {
+            New-ControlResult -Control $control -Level $level -Status Drift -Expected $expected -Actual "$reviewerCount required reviewer(s)" `
+                -Detail 'Deployments to this environment must start without a reviewer approval wait.'
+            continue
+        }
+
+        $actual = if ($reviewerCount -eq 0) { 'no required reviewers' } else { "$reviewerCount required reviewer(s)" }
+        New-ControlResult -Control $control -Level $level -Status Match -Expected $expected -Actual $actual
     }
 }
 
@@ -1058,7 +1060,6 @@ function New-SelfTestLiveState {
   {
     "name": "template-package-publish",
     "protection_rules": [
-      { "type": "required_reviewers", "prevent_self_review": false, "reviewers": [ { "type": "User", "reviewer": { "login": "maintainer" } } ] },
       { "type": "branch_policy" }
     ]
   }
@@ -1376,10 +1377,13 @@ function Invoke-SelfTest {
                 $control = 'Environment: template-package-publish'
 
                 $live = New-SelfTestLiveState -Controls $controls
-                (@($live.Environments.Value | Where-Object name -eq 'template-package-publish')[0]).protection_rules = @([pscustomobject]@{ type = 'branch_policy' })
+                (@($live.Environments.Value | Where-Object name -eq 'template-package-publish')[0]).protection_rules = @(
+                    [pscustomobject]@{ type = 'required_reviewers'; prevent_self_review = $false; reviewers = @([pscustomobject]@{ type = 'User'; reviewer = [pscustomobject]@{ login = 'maintainer' } }) },
+                    [pscustomobject]@{ type = 'branch_policy' }
+                )
                 $results = @(Compare-RepositoryControls -Controls $controls -Live $live)
-                Assert-SelfTest -Condition ((Get-SelfTestResult -Results $results -Control $control).Status -eq 'Drift') -Message 'An environment without reviewers must be drift.'
-                Assert-SelfTest -Condition (-not (Get-AuditOutcome -Results $results).Passed) -Message 'A publishing environment without reviewers must fail the audit.'
+                Assert-SelfTest -Condition ((Get-SelfTestResult -Results $results -Control $control).Status -eq 'Drift') -Message 'An environment with reviewers must be drift when approval waits are disabled.'
+                Assert-SelfTest -Condition (-not (Get-AuditOutcome -Results $results).Passed) -Message 'A publishing environment with an unexpected reviewer wait must fail the audit.'
 
                 $live = New-SelfTestLiveState -Controls $controls
                 $live.Environments = New-ApiResult -Available $true -Value @($live.Environments.Value | Where-Object name -ne 'template-package-publish')

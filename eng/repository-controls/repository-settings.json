@@ -21,7 +21,7 @@
     {
       "name": "template-package-publish",
       "level": "Required",
-      "requireReviewers": true
+      "requireReviewers": false
     }
   ]
 }

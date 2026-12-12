@@ -83,9 +83,9 @@ Repository-host protections are treated as part of the project's supply-chain bo
 
 The maintained posture requires secret scanning and secret-scanning push protection, Dependabot security updates,
 pull-request flow and the documented required status checks on `main`, disabled force pushes and branch deletion on
-`main`, and deliberate maintainer approval for the `template-package-publish` environment. A fail-closed container
-preflight must succeed before that approval can be requested; the approval then gates both NuGet publication and
-publication of the exact retained, scanned container artifact for a release tag.
+`main`, and a `template-package-publish` environment without required reviewers or a wait timer. A fail-closed
+container preflight must succeed before NuGet publication can start; the package job retains the named environment
+for Trusted Publishing identity, and the exact retained, scanned container is published afterward.
 
 These controls are GitHub repository, branch-protection, security-analysis, and environment settings. They are not stored in git, their state cannot be inferred from committed workflow YAML, and no build, container, or package release workflow changes them.
 
