@@ -6,8 +6,21 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ## Unreleased
 
+## 2.11.14 - 2026-12-12
+
+### Changed
+
+* Updated the .NET 10 Microsoft dependencies to 10.0.16, including a central pin for
+  `Microsoft.Bcl.Cryptography` 10.0.16, and refreshed all affected lock files (#792).
+* Updated the pinned .NET SDK container image from 10.0.404 to 10.0.405 and refreshed the pinned ASP.NET Core 10.0
+  runtime image digest while retaining the .NET 10 tags and `net10.0` target (#793).
+* Updated the pinned CodeQL action from 4.39.5 to 4.39.6 (#794).
+
 ### Security
 
+* Remediated the high-severity `Microsoft.Bcl.Cryptography` transitive dependency vulnerability
+  [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) without suppressions or weakened audit
+  enforcement (#792).
 * Added a strictly bounded OWASP ZAP active-scan phase for the disposable package-generated loopback application. The
   scan uses Low attack strength, a two-minute overall bound, a one-minute per-rule bound, and the existing scope guard,
   alert gate, report publication, and unconditional cleanup required by issue #767. Active rule 10106 is disabled
