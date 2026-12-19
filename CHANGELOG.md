@@ -105,6 +105,20 @@ The following work established the preview baseline on 2026-12-02.
   serviceable on `main`. Existing generated applications are unchanged, and
   rollback consists of returning to the latest published 2.x package.
 
+## 2.11.16 - 2026-12-19
+
+### Changed
+
+* Reworked the ZAP DAST job summary to lead with the overall gate verdict, keep scope and scanner checks separate,
+  report detected, suppressed, and unsuppressed instance counts at every severity, and explain applied, unused, and
+  expired suppressions without copying sensitive request or response data.
+* Constrained the reviewed login `ReturnUrl` suppression by parameter, Low confidence, empty evidence, and an explicit
+  review date so changed or stronger scanner evidence remains unsuppressed.
+* Refreshed the pinned .NET 10.0.405 SDK container image digest while retaining the .NET 10 feature band and
+  `net10.0` target.
+* Updated pinned GitHub Actions, including Harden-Runner 2.24.1, CodeQL 4.39.7, the GitHub App token action 3.5.0,
+  and the release pull-request action 8.1.4.
+
 ### Fixed
 
 * Granted both stable-release container calls the reusable workflow's validated permission superset while retaining
