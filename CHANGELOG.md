@@ -6,6 +6,15 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ## Unreleased
 
+## 2.11.17 - 2026-12-19
+
+### Security
+
+* Applied exact Azure Linux 3.0 security package builds for `expat`, `pcre2`, and `zstd-libs` in the final runtime
+  image, remediating the nine HIGH findings that correctly stopped 2.11.16 publication. The base image remains pinned
+  by immutable digest, both x64 and ARM64 repositories provide the fixed builds, package caches are removed in the
+  same layer, and the fail-closed HIGH/CRITICAL release threshold remains unchanged.
+
 ## 2.11.16 - 2026-12-19
 
 ### Changed
