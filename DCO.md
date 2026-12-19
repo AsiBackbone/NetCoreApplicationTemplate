@@ -18,6 +18,11 @@ Signed-off-by: Contributor Name <contributor@example.com>
 
 Every non-trivial human-authored commit created after adoption of this policy must carry the trailer. Merge commits produced by the repository platform and commits authored by identified automation accounts are exempt because they do not represent a separate human contribution; the human-authored changes they integrate remain subject to this policy.
 
-The prospective enforcement boundary is recorded in `.dco.json`. Repository automation validates every non-exempt commit after that boundary. Maintainers must not disable or bypass the check to accept an unsigned human contribution.
+The prospective enforcement boundary is recorded in `.dco.json`. On a long-lived branch, repository automation
+validates every non-exempt commit on the first-parent path after that boundary. A merge does not retroactively apply
+this branch's later adoption boundary to commits imported from another branch; those commits remain governed by the
+source branch's contribution checks. The merge commit itself is exempt as described above, while every direct human
+commit on the governed branch remains in scope. Maintainers must not disable or bypass the check to accept an unsigned
+human contribution.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and instructions for correcting a missing sign-off.

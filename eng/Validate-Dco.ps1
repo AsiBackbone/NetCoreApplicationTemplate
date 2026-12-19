@@ -38,7 +38,11 @@ try {
         throw "DCO enforcement base commit '$baseCommit' is not an ancestor of HEAD."
     }
 
-    $commits = @(& git rev-list --reverse "$baseCommit..HEAD")
+    # The prospective boundary belongs to this long-lived branch. Follow its first-parent history so commits brought
+    # in by a merge remain governed by their source branch instead of being retroactively subjected to this branch's
+    # later DCO adoption. Direct branch commits remain in scope, and merge commits are still inspected below only to
+    # identify and skip the repository-integration commit itself.
+    $commits = @(& git rev-list --reverse --first-parent "$baseCommit..HEAD")
     if ($LASTEXITCODE -ne 0) {
         throw 'Unable to enumerate commits subject to DCO enforcement.'
     }
