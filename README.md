@@ -68,9 +68,9 @@ carries NuGet.org's repository signature, verifiable with `dotnet nuget verify`.
 ## Current Release
 
 <!-- BEGIN LATEST_RELEASE -->
-Current release: __[Release 2.11.15](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/tag/v2.11.15)__
+Current release: __[Release 2.11.17](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/tag/v2.11.17)__
 
-Tag: `v2.11.15`
+Tag: `v2.11.17`
 <!-- END LATEST_RELEASE -->
 
 ## Maintenance Status
