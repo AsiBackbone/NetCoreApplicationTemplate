@@ -67,9 +67,12 @@ single Informational alert. Triage records it as an intentional fixture, not a f
 ### Alert gate
 
 The summary step calls the script with `-FailOnRisk Medium -SuppressionsPath ./.zap/alert-suppressions.json`. The job
-fails when any Medium or High alert has at least one instance that no suppression covers. The summary lists each
-failing rule and its unsuppressed instance count. An alert that reports a count but lists no instances is never treated
-as suppressed. Low and Informational alerts are always reported and never fail the job.
+fails when any Medium or High alert has at least one instance that no suppression covers. The summary leads with the
+target, overall verdict, threshold, and number of unsuppressed instances at or above the threshold. Scope and scanner
+checks are separate prerequisites, so a missing canary or an out-of-scope request can never look like a clean scan. The
+severity rollup always shows High, Medium, Low, and Informational rows and counts instances rather than alert types.
+Rule detail includes detected, suppressed, and unsuppressed instance counts. An alert that reports a count but lists no
+instances is never treated as suppressed. Low and Informational alerts are always reported and never fail the job.
 
 `.zap/alert-suppressions.json` is the only place to accept an alert. It is reviewed like code. Each entry covers one
 rule on one anchored URL pattern:
@@ -78,17 +81,22 @@ rule on one anchored URL pattern:
 {
   "suppressions": [
     {
-      "pluginId": "10038",
-      "urlPattern": "^http://localhost:8080/robots\\.txt$",
-      "rationale": "Plain-text response; a Content Security Policy does not apply.",
+      "pluginId": "6",
+      "urlPattern": "^http://localhost:8080/Account/Login\\?ReturnUrl=.*$",
+      "parameter": "ReturnUrl",
+      "confidence": "Low",
+      "evidenceCondition": "empty",
+      "rationale": "Reviewed behavior for this exact rule, path, parameter, confidence and evidence state.",
       "owner": "NCAT maintainers",
-      "reviewCondition": "Revisit if /robots.txt is ever served as HTML."
+      "reviewBy": "2027-06-11",
+      "reviewCondition": "Revisit if the reviewed implementation or scanner evidence changes."
     }
   ]
 }
 ```
 
-The script rejects the file if any field is missing or `pluginId` is not numeric. It also rejects any `urlPattern` that:
+The script rejects the file if any required field is missing, a present optional condition is empty or unsupported, or
+`pluginId` is not numeric. It also rejects any `urlPattern` that:
 
 * is not anchored with `^` and `$`;
 * does not start with the literal origin `^http://localhost:8080/`;
@@ -101,14 +109,61 @@ The script rejects the file if any field is missing or `pluginId` is not numeric
 
 This blocks catch-alls such as `^http://localhost:8080/.*$` and prefix patterns such as `^http://localhost:8080/a.*$`.
 Every suppression covers exactly one path. There is no way to suppress a whole rule, a path prefix, or a whole risk
-level. The job summary reports suppressed instance counts and lists unused suppressions, so stale
-entries are visible and can be removed.
+level. The job summary explains every applied suppression immediately after the rule table, including its safe scope,
+matched count, rationale, owner, review date, review trigger, and enforced conditions. Query values, credentials,
+cookies, payloads, and response evidence are never copied into the summary. Unused entries and expired entries are
+reported separately; an expired entry suppresses nothing.
 
 The file contains one reviewed scanner-limitation suppression: active rule 6 (*Path Traversal*) on the exact
 `/Account/Login?ReturnUrl=...` query shape. `AccountController.Login` treats `ReturnUrl` only as a redirect target,
 rejects non-local values with `Url.IsLocalUrl`, and never uses it as a file-system path. ZAP reported the local value
-`/Login` with no evidence and Low confidence. NCAT maintainers own the suppression and must review it if the action's
-return-URL validation changes or the value is ever used for file-backed input.
+`/Login` with no evidence and Low confidence. The retained workflow artifact confirmed the traditional JSON fields:
+alert-level `confidence` was `"1"`, which ZAP defines as Low, while the instance-level `param` was `"ReturnUrl"` and
+`evidence` was a present empty string. The suppression requires all three conditions. A different parameter on the same
+path, stronger or unknown confidence, new evidence, or a missing required field leaves the instance unsuppressed.
+Traditional JSON confidence codes are `0` False Positive, `1` Low, `2` Medium, `3` High, and `4` Confirmed; suppression
+configuration uses those friendly names. `evidenceCondition: "empty"` means the field must exist, be a string, and be
+empty. NCAT maintainers own the suppression and must review it by the recorded date or sooner if the action's return-URL
+validation changes or the value is ever used for file-backed input.
+
+Only rule 10024 on the exact designated canary URL is labeled a scanner check. It remains an Informational instance in
+both the severity rollup and rule table. The same rule on another URL, or another rule on the canary URL, is an ordinary
+finding and does not satisfy the scanner prerequisite.
+
+### Summary examples
+
+A passing run with the reviewed rule 6 instance renders the decisive portion as:
+
+```text
+- Overall gate verdict: PASSED
+- Configured threshold: Medium
+- Unsuppressed instances at or above threshold: 0
+- Scope guard: PASSED
+- Scanner check: DETECTED
+
+| Risk | Detected | Suppressed | Unsuppressed |
+| High | 1 | 1 | 0 |
+| Medium | 0 | 0 | 0 |
+| Low | 0 | 0 | 0 |
+| Informational | 4 | 0 | 4 |
+```
+
+If a second High instance uses another parameter on the same path, the reviewed suppression still covers only the
+eligible instance and the gate fails:
+
+```text
+- Overall gate verdict: FAILED
+- Configured threshold: Medium
+- Unsuppressed instances at or above threshold: 1
+- Scope guard: PASSED
+- Scanner check: DETECTED
+
+| Risk | Detected | Suppressed | Unsuppressed |
+| High | 2 | 1 | 1 |
+| Medium | 0 | 0 | 0 |
+| Low | 0 | 0 | 0 |
+| Informational | 4 | 0 | 4 |
+```
 
 The active scan is authorized only against the disposable loopback target. A preceding `activeScan-config` job bounds
 the complete phase to 2 minutes and every rule to 1 minute, with two threads per host. The `activeScan` job repeats
@@ -131,9 +186,9 @@ variable at the top of `ci.yml`. A trailing comment records the matching version
 
 The Linux smoke-test leg publishes:
 
-* A **job summary** with the ZAP version, number of requested URLs, scope-guard result, canary result, alert-gate
-  result, suppression counts, scan duration, alert-type counts by risk, and one row per alert type with its suppressed
-  instance count.
+* A **job summary** with the target and gate verdict first, the configured threshold and unsuppressed instance count,
+  separate scope and scanner-check results, scan duration, all four severity rows, rule-level instance counts, and safe
+  explanations of applied, unused, or expired suppressions.
 * A **`dast-ncat-zap` artifact** with the JSON and HTML reports, the URL list, and the summary. It is kept for
   7 days and uploaded on both success and failure.
 
