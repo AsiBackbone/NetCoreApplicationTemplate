@@ -6,6 +6,7 @@ This section is the task-oriented implementation reference for the .NET Core App
 
 - [Install, Generate, and Template Options](template-packaging.md) — install the NuGet template package, create an application, choose supported options, and validate generated output.
 - [Build, Test, and First Run](getting-started.md) — clone the repository, restore dependencies, build, test, run the web application, and serve the documentation locally.
+- [Upgrade a Generated Application](upgrade-generated-application.md) — separate template changes from local edits, apply and validate a newer version, and roll back a failed upgrade.
 
 ## Generated Application Reference
 

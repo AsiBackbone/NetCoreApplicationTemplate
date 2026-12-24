@@ -240,6 +240,8 @@ dotnet new install NetCoreApplicationTemplate
 
 The .NET SDK updates the installed template package when the package identity matches and the new package version is higher.
 
+This updates only the template used for *new* projects. It does not change applications you already generated. To bring template changes into an existing application, see [Upgrade a Generated Application](upgrade-generated-application.md).
+
 ## Uninstall the Template
 
 ```powershell
