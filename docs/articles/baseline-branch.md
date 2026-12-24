@@ -79,6 +79,7 @@ function Get-ScaffoldTree {
 
     $workTree = (Resolve-Path -LiteralPath $Directory -ErrorAction Stop).Path
     $index = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
+    $previousIndex = $env:GIT_INDEX_FILE
     $env:GIT_INDEX_FILE = $index
     try {
         git -C $Repository -c core.safecrlf=false "--work-tree=$workTree" add --all --force
@@ -88,7 +89,7 @@ function Get-ScaffoldTree {
         $tree
     }
     finally {
-        Remove-Item Env:GIT_INDEX_FILE
+        $env:GIT_INDEX_FILE = $previousIndex
         Remove-Item -LiteralPath $index -ErrorAction Ignore
     }
 }
@@ -97,13 +98,17 @@ function Get-ScaffoldTree {
 If the commit that introduced the scaffold is untouched, start the baseline there:
 
 ```powershell
-$originalTree = Get-ScaffoldTree ContosoPortal original
-if ($originalTree -ne (git -C ContosoPortal rev-parse 'scaffold^{tree}')) {
-    throw 'The scaffold commit is not a pristine 2.11.15 scaffold.'
-}
-else {
-    git -C ContosoPortal branch ncat-baseline scaffold
-    git -C ContosoPortal tag --annotate ncat/v2.11.15 ncat-baseline --message 'Pristine NCAT 2.11.15 scaffold'
+& {
+    $originalTree = Get-ScaffoldTree ContosoPortal original
+    if ($originalTree -ne (git -C ContosoPortal rev-parse 'scaffold^{tree}')) {
+        throw 'The scaffold commit is not a pristine 2.11.15 scaffold.'
+    }
+    else {
+        git -C ContosoPortal branch ncat-baseline scaffold
+        if ($LASTEXITCODE -ne 0) { throw 'Could not create the baseline branch.' }
+        git -C ContosoPortal tag --annotate ncat/v2.11.15 ncat-baseline --message 'Pristine NCAT 2.11.15 scaffold'
+        if ($LASTEXITCODE -ne 0) { throw 'Could not create the original tag.' }
+    }
 }
 ```
 
@@ -111,9 +116,15 @@ If that commit already contained local edits, and you can [account for every one
 
 <!-- Alternative to the previous block; do not run both. -->
 ```powershell
-$root = git -C ContosoPortal commit-tree $originalTree -m 'Scaffold from NCAT 2.11.15'
-git -C ContosoPortal branch ncat-baseline $root
-git -C ContosoPortal tag --annotate ncat/v2.11.15 ncat-baseline --message 'Pristine NCAT 2.11.15 scaffold'
+& {
+    $originalTree = Get-ScaffoldTree ContosoPortal original
+    $root = git -C ContosoPortal commit-tree $originalTree -m 'Scaffold from NCAT 2.11.15'
+    if ($LASTEXITCODE -ne 0) { throw 'Could not create the baseline root.' }
+    git -C ContosoPortal branch ncat-baseline $root
+    if ($LASTEXITCODE -ne 0) { throw 'Could not create the baseline branch.' }
+    git -C ContosoPortal tag --annotate ncat/v2.11.15 ncat-baseline --message 'Pristine NCAT 2.11.15 scaffold'
+    if ($LASTEXITCODE -ne 0) { throw 'Could not create the original tag.' }
+}
 ```
 
 In a hosted repository, push the branch and the tag, then add the [protection settings](#sample-protection-settings).
@@ -130,7 +141,7 @@ function New-BaselineRefresh {
         [string] $Baseline = 'ncat-baseline'
     )
 
-    $oldCommit = git -C $Repository rev-parse --verify "ncat/v$OldVersion^{commit}"
+    $oldCommit = git -C $Repository rev-parse --verify "refs/tags/ncat/v$OldVersion^{commit}"
     if ($LASTEXITCODE -ne 0) { throw "Tag ncat/v$OldVersion was not found." }
     if ((git -C $Repository rev-parse --verify "$Baseline^{commit}") -ne $oldCommit) {
         throw "$Baseline is not at ncat/v$OldVersion."
@@ -214,19 +225,26 @@ The example has no hosting service, so a fast-forward stands in for merging the 
 git -C ContosoPortal push . baseline/ncat-2.11.17:ncat-baseline
 ```
 
-A squash merge creates a new commit, so check the merged result before tagging it. The tag is meant to be permanent. In a hosted repository, fetch first, use `origin/ncat-baseline` in place of `ncat-baseline`, and push the tag afterwards.
+A squash merge creates a new commit. Verify its tree and its complete parent list, then tag the exact commit you checked. In a hosted repository, run `git -C ContosoPortal fetch origin --tags` first, stop if it fails, and set `$mergedRef` to `refs/remotes/origin/ncat-baseline` below. Push the new tag only after the block succeeds.
 
 ```powershell
-$mergedTree = git -C ContosoPortal rev-parse 'ncat-baseline^{tree}'
-$mergedParent = git -C ContosoPortal rev-parse 'ncat-baseline^'
-if ($mergedTree -ne (Get-ScaffoldTree ContosoPortal candidate)) {
-    throw 'The merged baseline is not the 2.11.17 scaffold.'
-}
-elseif ($mergedParent -ne (git -C ContosoPortal rev-parse 'ncat/v2.11.15^{commit}')) {
-    throw 'The merged baseline does not directly follow ncat/v2.11.15.'
-}
-else {
-    git -C ContosoPortal tag --annotate ncat/v2.11.17 ncat-baseline --message 'Pristine NCAT 2.11.17 scaffold'
+& {
+    $mergedRef = 'refs/heads/ncat-baseline'
+    $mergedCommit = git -C ContosoPortal rev-parse --verify "$mergedRef^{commit}"
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the merged baseline.' }
+    $oldCommit = git -C ContosoPortal rev-parse --verify 'refs/tags/ncat/v2.11.15^{commit}'
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the original tag.' }
+    $mergedTree = git -C ContosoPortal rev-parse --verify "$mergedCommit^{tree}"
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot read the merged tree.' }
+    $parents = git -C ContosoPortal show -s --format=%P $mergedCommit
+    if ($LASTEXITCODE -ne 0 -or $parents -ne $oldCommit) {
+        throw 'The only parent of the merged baseline must be ncat/v2.11.15.'
+    }
+    if ($mergedTree -ne (Get-ScaffoldTree ContosoPortal candidate)) {
+        throw 'The merged baseline is not the 2.11.17 scaffold.'
+    }
+    git -C ContosoPortal tag --annotate ncat/v2.11.17 $mergedCommit --message 'Pristine NCAT 2.11.17 scaffold'
+    if ($LASTEXITCODE -ne 0) { throw 'Could not create the new tag. Stop before integration.' }
 }
 ```
 
