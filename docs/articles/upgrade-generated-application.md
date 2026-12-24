@@ -197,12 +197,12 @@ git -C ContosoPortal-upgrade checkout --ours -- $props $lock
 Push-Location ContosoPortal-upgrade
 dotnet restore ContosoPortal.slnx --force-evaluate
 Pop-Location
-git -C ContosoPortal-upgrade add -- Dockerfile $props $lock
+git -C ContosoPortal-upgrade add -- Dockerfile $props '*packages.lock.json'
 git -C ContosoPortal-upgrade diff --cached --check
 git -C ContosoPortal-upgrade diff --cached --stat
 ```
 
-Run restore inside the worktree so the SDK uses its `global.json`. Only `Dockerfile` should be listed. When a template release changes package versions, the regenerated lock files appear too. Check that they contain those updates and nothing unexpected.
+Run restore inside the worktree so the SDK uses its `global.json`. Stage every lock file, because restore rewrites their line endings and Git would otherwise list them as modified. Only `Dockerfile` should be listed. When a template release changes package versions, the regenerated lock files appear too. Check that they contain those updates and nothing unexpected.
 
 Confirm the customized page is unchanged. This prints nothing and returns exit code 0:
 
