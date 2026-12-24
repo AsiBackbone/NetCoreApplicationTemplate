@@ -26,7 +26,9 @@ NCAT is a baseline, not a finished, penetration-tested, or certified
 application. Each generated application still needs its own configuration,
 threat analysis, deployment controls, testing, and security review; see
 [What This Template Secures by Default](#what-this-template-secures-by-default)
-and the [Security Policy](SECURITY.md).
+and the [Security Policy](SECURITY.md). To check the claims on this page
+yourself, follow the
+[technical evaluation guide](docs/articles/technical-evaluation-guide.md).
 
 ## Try the Generated App in Five Minutes
 
@@ -237,6 +239,7 @@ dotnet test --configuration Release
 - [Health Checks](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/health-checks.html)
 - [Template Packaging](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/template-packaging.html)
 - [Tutorial: Add a Public Feature](docs/articles/public-feature-tutorial.md)
+- [Evaluate the Template Independently](docs/articles/technical-evaluation-guide.md)
 - [Upgrade a Generated Application](docs/articles/upgrade-generated-application.md)
 - [Reconcile Dependencies and Lock Files](docs/articles/dependency-reconciliation.md)
 - [Keep a Template Baseline](docs/articles/baseline-branch.md)
