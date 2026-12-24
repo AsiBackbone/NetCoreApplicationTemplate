@@ -6,7 +6,7 @@ A new application requires sign-in for its home page and for every page you add.
 - make a single read-only action public; and
 - test who can reach what, and which security headers they receive.
 
-The finished files are in [`examples/public-notices`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/examples/public-notices). They are not part of the template, so a new application does not contain them.
+The finished files are in [`examples/public-notices`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/tree/release/3.0.0/examples/public-notices) on the 3.0.0 release branch. They are not part of the template, so a new application does not contain them.
 
 ## How access is decided
 

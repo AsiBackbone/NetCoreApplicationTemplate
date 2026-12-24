@@ -86,8 +86,16 @@ Write-Host 'Passed: the tutorial matches the example files'
 $workspace = Join-Path ([System.IO.Path]::GetTempPath()) "ncp-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
 New-Item -ItemType Directory -Path $workspace | Out-Null
 $savedFallback = $env:ContosoPortal__Authorization__RequireAuthenticatedUserByDefault
+$gitEnvironment = @(Get-ChildItem Env: | Where-Object { $_.Name -like 'GIT_*' })
+$savedLanguage = $env:DOTNET_CLI_UI_LANGUAGE
 $location = Get-Location
 try {
+    # The test summary and negative-case diagnostics below use English labels.
+    $env:DOTNET_CLI_UI_LANGUAGE = 'en'
+    # A hook or wrapper may point Git at the caller's repository even with -C.
+    foreach ($variable in $gitEnvironment) {
+        [Environment]::SetEnvironmentVariable($variable.Name, [NullString]::Value, 'Process')
+    }
     if ([string]::IsNullOrWhiteSpace($PackagePath)) {
         $packages = Join-Path $workspace 'package'
         Invoke-DotNet @('pack', (Join-Path $PSScriptRoot 'NetCoreApplicationTemplate.Template.csproj'), '--configuration', 'Release', '--output', $packages) | Out-Null
@@ -119,7 +127,9 @@ try {
 
     # Source Link warns about a missing repository or remote, and CI builds treat warnings as errors. Nothing contacts it.
     & git init --quiet $application
+    if ($LASTEXITCODE -ne 0) { throw 'Could not initialize the example repository.' }
     & git -C $application remote add origin https://github.com/contoso/portal.git
+    if ($LASTEXITCODE -ne 0) { throw 'Could not configure the example remote.' }
     & git -C $application -c user.name=Test -c user.email=test@example.invalid commit --quiet --allow-empty --message 'Start'
     if ($LASTEXITCODE -ne 0) { throw 'The Git repository for the application could not be created.' }
 
@@ -142,8 +152,12 @@ try {
         throw 'The lock file in examples/public-notices is out of date.'
     }
 
-    Invoke-DotNet @('test', '--project', "tests/$name.Web.Tests", '--configuration', 'Release', '--no-build', '--no-restore', '--', '--filter-class', "*.$accessTests") | Out-Null
-    Write-Host 'Passed: access tests'
+    $results = Invoke-DotNet @('test', '--project', "tests/$name.Web.Tests", '--configuration', 'Release', '--no-build', '--no-restore', '--', '--filter-class', "*.$accessTests")
+    $summary = ($results -join "`n") -replace '\e\[[0-9;]*m', ''
+    if ($summary -notmatch '(?m)^\s*succeeded: 4\s*$') {
+        throw "Expected all four access tests to pass.`n$summary"
+    }
+    Write-Host 'Passed: all four access tests'
     Invoke-DotNet @('test', '--solution', "$name.slnx", '--configuration', 'Release', '--no-build', '--no-restore') | Out-Null
     Write-Host 'Passed: all tests of the application with the example'
 
@@ -161,7 +175,11 @@ try {
 }
 finally {
     Set-Location -LiteralPath $location
+    $env:DOTNET_CLI_UI_LANGUAGE = $savedLanguage
     $env:ContosoPortal__Authorization__RequireAuthenticatedUserByDefault = $savedFallback
+    foreach ($variable in $gitEnvironment) {
+        [Environment]::SetEnvironmentVariable($variable.Name, $variable.Value, 'Process')
+    }
     Remove-Item -LiteralPath $workspace -Recurse -Force -ErrorAction Continue
 }
 

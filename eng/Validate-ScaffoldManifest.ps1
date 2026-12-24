@@ -108,6 +108,7 @@ if ($Generate) {
             'artifacts',
             'docs',
             'eng',
+            'examples',
             'AGENTS.md',
             'CHANGELOG.md',
             'CITATION.cff',

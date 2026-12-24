@@ -471,6 +471,7 @@ jobs:
         run: docker compose -p contososecurityportal-ci config
 
       - name: Run scaffolded Docker Compose application
+        id: start-scaffold
         if: runner.os == 'Linux'
         shell: pwsh
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
@@ -612,7 +613,7 @@ jobs:
         run: docker rm --force ncat-zap >/dev/null 2>&1 || true
 
       - name: Capture scaffolded Docker logs
-        if: always() && runner.os == 'Linux'
+        if: always() && runner.os == 'Linux' && steps.start-scaffold.outcome != 'skipped'
         shell: pwsh
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
         run: |
@@ -620,7 +621,7 @@ jobs:
           docker compose -p contososecurityportal-ci logs --no-color
 
       - name: Stop scaffolded Docker Compose application
-        if: always() && runner.os == 'Linux'
+        if: always() && runner.os == 'Linux' && steps.start-scaffold.outcome != 'skipped'
         shell: pwsh
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
         run: docker compose -p contososecurityportal-ci down --volumes --remove-orphans
