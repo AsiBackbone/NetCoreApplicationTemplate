@@ -96,7 +96,9 @@ $props = 'Directory.Build.props'
     Set-Content -NoNewline "ContosoPortal/$page"
 (Get-Content -Raw "ContosoPortal/$props") -replace '2\.11\.15', '1.4.0' |
     Set-Content -NoNewline "ContosoPortal/$props"
-dotnet restore ContosoPortal/ContosoPortal.slnx --force-evaluate
+Push-Location ContosoPortal
+dotnet restore ContosoPortal.slnx --force-evaluate
+Pop-Location
 git -C ContosoPortal add --all
 git -C ContosoPortal commit --quiet --message 'Customize landing page and application version'
 ```
@@ -107,7 +109,7 @@ The generated `RootEndpointTests` checks some of the landing page's text. If you
 
 ### 4. Record the working state
 
-For your own application, replace `scaffold` with the commit that introduced the scaffold, and set `$page` to a page you have customized. The status command must print nothing.
+For an existing application, run the commands from the parent of the repository. Substitute your directory, solution, project paths, and upgrade branch throughout. Replace `scaffold` with the commit that introduced the scaffold and set `$page` to a customized page relative to the repository root. Use a unique tag in place of `pre-upgrade` for each upgrade. Stop if the tag already exists or if the status command prints anything.
 
 ```powershell
 git -C ContosoPortal status --porcelain
@@ -189,15 +191,18 @@ Decide file by file, using the review from step 6:
 In this example the version is the *only* template change in both conflicting files, so keeping the application's copy loses nothing:
 
 ```powershell
+$props = 'Directory.Build.props'
 $lock = 'tests/ContosoPortal.Web.Tests/packages.lock.json'
 git -C ContosoPortal-upgrade checkout --ours -- $props $lock
-dotnet restore ContosoPortal-upgrade/ContosoPortal.slnx --force-evaluate
-git -C ContosoPortal-upgrade add --all
+Push-Location ContosoPortal-upgrade
+dotnet restore ContosoPortal.slnx --force-evaluate
+Pop-Location
+git -C ContosoPortal-upgrade add -- Dockerfile $props $lock
 git -C ContosoPortal-upgrade diff --cached --check
 git -C ContosoPortal-upgrade diff --cached --stat
 ```
 
-Only `Dockerfile` should be listed. When a template release changes package versions, the regenerated lock files appear too; check that they contain those updates and nothing unexpected.
+Run restore inside the worktree so the SDK uses its `global.json`. Only `Dockerfile` should be listed. When a template release changes package versions, the regenerated lock files appear too. Check that they contain those updates and nothing unexpected.
 
 Confirm the customized page is unchanged. This prints nothing and returns exit code 0:
 
@@ -251,7 +256,7 @@ git -C ContosoPortal branch -D upgrade/ncat-2.11.17
 
 ### After merging
 
-Revert the merge instead of rewriting shared history. `HEAD` is the merge commit in this example; use its actual hash if other work followed:
+Revert the merge instead of rewriting shared history. `HEAD` is the merge commit in this example. If other work followed, use the merge commit's actual hash. On a shared branch, prepare the revert on a new branch and follow your normal review process.
 
 ```powershell
 git -C ContosoPortal revert --no-edit -m 1 HEAD
