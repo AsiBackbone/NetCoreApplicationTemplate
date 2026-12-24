@@ -9,6 +9,8 @@
       href: getting-started.md
     - name: "Tutorial: Add a Public Feature"
       href: public-feature-tutorial.md
+    - name: Evaluate the Template Independently
+      href: technical-evaluation-guide.md
     - name: Upgrade a Generated Application
       href: upgrade-generated-application.md
     - name: Reconcile Dependencies and Lock Files

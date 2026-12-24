@@ -59,6 +59,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   application, with sample code in `examples/public-notices` and access tests.
   `eng/Test-PublicFeatureExample.ps1` runs them in CI and checks that the example
   is not in the template package or a default scaffold (#814).
+* Added a technical evaluation guide for external reviewers, with steps to
+  reproduce the version comparison and access tests, a claim-to-evidence table,
+  and a findings template (#815).
 
 ### Changed
 
