@@ -64,6 +64,8 @@ function Assert-AccessTestsFail {
         throw "$Case should fail $($Expected -join ', '). Failed tests: $($failed -join ', ').$([Environment]::NewLine)$($output -join [Environment]::NewLine)"
     }
 
+    # The failure was expected. GitHub Actions would otherwise use this exit code as the result of the step.
+    $global:LASTEXITCODE = 0
     Write-Host "Passed: $Case is detected by $($failed -join ', ')"
 }
 
