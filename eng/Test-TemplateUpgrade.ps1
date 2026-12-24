@@ -583,10 +583,16 @@ try {
 
     # Failing case: the application version changes and the lock files do not. Locked restore does not compare the version
     # of a referenced project, so this is found by regenerating the lock files and comparing them.
-    Edit-Text (Join-Path $upgrade 'Directory.Build.props') '(?<=<VersionPrefix>)[^<]+' '1.5.0'
+    $nextVersion = '1.5.0'
+    Edit-Text (Join-Path $upgrade 'Directory.Build.props') '(?<=<VersionPrefix>)[^<]+' $nextVersion
     Update-LockFiles $upgrade
     $changed = @(Invoke-Native git @('-C', $upgrade, 'diff', '--cached', '--name-only', '--', '*packages.lock.json'))
     Assert-Check 'Stale internal range: found by regenerating' ($changed.Count -eq 1 -and $changed[0] -ceq "tests/$name.Web.Tests/packages.lock.json") "Changed: $($changed -join ', ')"
+    # A change elsewhere in the same lock file is not evidence that both project ranges advanced.
+    $updated = $expected | ForEach-Object { $_.Replace("[$applicationVersion, )", "[$nextVersion, )") }
+    $difference = @(Compare-Object $updated @(Get-LockedDependency $upgrade) -CaseSensitive |
+        ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
+    Assert-Check 'Stale internal range: both references updated and custom package retained' ($difference.Count -eq 0) ($difference -join '; ')
     Invoke-Native git @('-C', $upgrade, 'reset', '--quiet', '--hard') | Out-Null
 
     # Failing case: the project reference is dropped while resolving the upgrade.

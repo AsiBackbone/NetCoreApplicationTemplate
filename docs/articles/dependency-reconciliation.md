@@ -29,7 +29,7 @@ The application version also reaches the lock files. When one project brings in 
 }
 ```
 
-A template version in that range means the lock file came from the scaffold, not from your application.
+If the application has a different version, a range that still shows the template version is a reason to check for a copied or stale lock file.
 
 ## What locked restore does not catch
 
@@ -60,7 +60,14 @@ You need the same tools as the [upgrade guide's example](upgrade-generated-appli
 
 ### 1. Create the example
 
-Skip this step for a real application. Follow steps 1 to 7 of the upgrade guide instead, then continue at [step 2](#2-list-the-conflicts).
+For a real application, follow steps 1 to 7 of the upgrade guide instead. Its fetch brings in only the original scaffold. From the parent directory, fetch the candidate into the application's repository too, substituting your worktree name. This makes the candidate commit available for the comparisons below without creating a local tag.
+
+```powershell
+git -C ContosoPortal-upgrade fetch --quiet --no-tags ../compare.git refs/tags/candidate
+if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the candidate scaffold.' }
+```
+
+Then continue at [step 2](#2-list-the-conflicts). Adapt paths and resolve your own conflicts manually. The automated edits and deliberate stale-lock exercise below are only for the disposable example.
 
 Start in a new directory outside any repository. This block generates both scaffolds and creates the customized application:
 
@@ -108,7 +115,10 @@ public static class CatalogChecksum
 '@
 
 function Edit-File([string]$Path, [string]$Pattern, [string]$Replacement) {
-    (Get-Content -Raw $Path) -replace $Pattern, $Replacement | Set-Content -NoNewline $Path
+    $text = Get-Content -LiteralPath $Path -Raw
+    $edited = $text -replace $Pattern, $Replacement
+    if ($edited -ceq $text) { throw "Expected edit did not apply to $Path." }
+    Set-Content -LiteralPath $Path -NoNewline -Value $edited
 }
 Edit-File ContosoPortal/Directory.Build.props '2\.11\.13' '1.4.0'
 Edit-File ContosoPortal/ContosoPortal.slnx '(?=    <Project Path="src/ContosoPortal\.Infrastructure)' "    <Project Path=`"src/ContosoPortal.Catalog/ContosoPortal.Catalog.csproj`" />`n"
@@ -138,7 +148,7 @@ git --git-dir=compare.git diff --binary --full-index --output=template.patch ori
 
 git -C ContosoPortal fetch --quiet --no-tags ../compare.git original candidate
 git -C ContosoPortal worktree add ../ContosoPortal-upgrade -b upgrade/ncat-2.11.17 pre-upgrade
-git -C ContosoPortal-upgrade apply --3way ../template.patch
+git -C ContosoPortal-upgrade -c merge.conflictStyle=merge apply --3way ../template.patch
 ```
 
 The fetch also makes the candidate available inside the application's repository, where the later comparisons need it.
@@ -232,7 +242,7 @@ Comparing the lock files with the *application* shows the adopted updates. Compa
 git -C ContosoPortal-upgrade diff --cached $candidateCommit -- '*packages.lock.json'
 ```
 
-Expect exactly these differences:
+Expect these dependency differences. Some SDKs also change the final newline when rewriting a lock file.
 
 - the library's own lock file, with `System.IO.Hashing` as a `Direct` dependency at 10.0.15;
 - a `contosoportal.catalog` project entry in the Web and test lock files;
@@ -279,15 +289,26 @@ Both `git diff` commands print nothing and return exit code 0. If the second one
 To see a stale lock file detected, change a central version without regenerating:
 
 ```powershell
-Edit-File $packages '(?<="System\.IO\.Hashing" Version=")10\.0\.15' '10.0.16'
-Push-Location ContosoPortal-upgrade
-dotnet restore ContosoPortal.slnx --locked-mode
-git status --short
-git restore -- Directory.Packages.props
-Pop-Location
+& {
+    $PSNativeCommandUseErrorActionPreference = $false
+    $file = (Resolve-Path -LiteralPath $packages).Path
+    $saved = [IO.File]::ReadAllBytes($file)
+    Push-Location ContosoPortal-upgrade
+    try {
+        Edit-File Directory.Packages.props '(?<="System\.IO\.Hashing" Version=")10\.0\.15' '10.0.16'
+        $output = dotnet restore ContosoPortal.slnx --locked-mode 2>&1
+        $output
+        if ($LASTEXITCODE -eq 0 -or -not ($output -match 'NU1004')) { throw 'Expected locked restore to reject the stale lock.' }
+        git status --short
+    }
+    finally {
+        [IO.File]::WriteAllBytes($file, $saved)
+        Pop-Location
+    }
+}
 ```
 
-Restore fails with `NU1004` and leaves the lock files as they were: only `Directory.Packages.props` has an unstaged change. The last command undoes the edit. If you *want* the new version, regenerate the lock files instead and commit both together.
+Check that restore fails with `NU1004` and only `Directory.Packages.props` has an unstaged change. Investigate any other error. The `finally` block restores the file's previous contents. If you want the new version, regenerate the lock files instead and commit both together.
 
 ### 6. Build, test, and commit
 
