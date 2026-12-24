@@ -40,4 +40,18 @@ public sealed class AdvertisedBehaviorTestController : ControllerBase
     {
         throw new ArgumentException("Invalid advertised behavior test request.");
     }
+
+    /// <summary>
+    /// Throws from an unsafe action that needs no antiforgery token, so the exception reaches the error pipeline.
+    /// </summary>
+    /// <returns>Never returns; the action always throws.</returns>
+    /// <exception cref="InvalidOperationException">Always thrown for test coverage.</exception>
+#pragma warning disable CA1822 // Mark members as static
+    [HttpPut("unsafe-exception")]
+    [IgnoreAntiforgeryToken]
+    public IActionResult UnsafeException()
+#pragma warning restore CA1822
+    {
+        throw new InvalidOperationException("Unsafe advertised behavior test request.");
+    }
 }

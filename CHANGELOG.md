@@ -19,6 +19,13 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   aligned Microsoft framework packages 11.0.1, and refreshed the digest-pinned
   SDK and ASP.NET runtime container images.
 
+### Fixed
+
+* Browser `POST`, `PUT`, `PATCH`, and `DELETE` requests without an antiforgery
+  token now keep their original `404`, `405`, or `500` status and error page
+  instead of returning an empty `400`. Only the error page is exempt from
+  antiforgery validation; other actions still require a token (#830).
+
 ### Breaking changes
 
 * Moved the generated application baseline from .NET 10 to .NET 11 STS, SDK
