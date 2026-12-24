@@ -21,3 +21,6 @@
 
 - name: Adopt the Organization Release-Signing Policy
   href: 0006-adopt-organization-release-signing-policy.md
+
+- name: Keep Generation Metadata Outside the Template
+  href: 0007-keep-generation-metadata-outside-the-template.md
