@@ -8,6 +8,7 @@
 **/obj
 **/Logs
 **/logs
+**/DataProtection-Keys
 **/TestResults
 **/coverage
 **/coverage.cobertura.xml

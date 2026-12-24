@@ -16,6 +16,8 @@ From the repository root:
 docker build -t projecttemplate-web:dev .
 ```
 
+The supplied `.dockerignore` excludes local `DataProtection-Keys` directories from the build context. If you configure another key directory inside the repository, exclude it before building.
+
 The Dockerfile uses a multi-stage build:
 
 - `mcr.microsoft.com/dotnet/sdk:11.0.101` for restore and publish.

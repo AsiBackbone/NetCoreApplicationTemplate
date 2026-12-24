@@ -87,6 +87,11 @@ if (-not (Test-Path -LiteralPath $resolvedScaffoldRoot -PathType Container)) {
 $scaffoldFiles = @(Get-ScaffoldFiles $resolvedScaffoldRoot)
 $scaffoldDirectories = @(Get-ScaffoldDirectories $resolvedScaffoldRoot)
 
+# Never record a local key ring as approved scaffold content, even during regeneration.
+if ($scaffoldDirectories -match '(^|/)DataProtection-Keys(/|$)') {
+    throw 'Data Protection key directories are not permitted in a pristine scaffold.'
+}
+
 if ($Generate) {
     $templateName = Split-Path -Leaf $resolvedScaffoldRoot
     $manifest = [ordered]@{
@@ -116,7 +121,8 @@ if ($Generate) {
             'RELEASE.md',
             'SECURITY.md',
             'SUPPORT.md',
-            'scripts'
+            'scripts',
+            "src/$templateName.Web/DataProtection-Keys"
         )
         forbiddenContentPatterns = @(
             [ordered]@{
