@@ -81,6 +81,13 @@ function Invoke-Native {
     $output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }
 }
 
+function Remove-AnsiCode {
+    # The .NET CLI colors its output on CI runners even when it is redirected.
+    param([AllowEmptyString()][string]$Text)
+
+    $Text -replace '\e\[[0-9;]*m', ''
+}
+
 function Set-ProcessEnvironment {
     param([Parameter(Mandatory = $true)][hashtable]$Values)
 
@@ -217,7 +224,7 @@ function Invoke-Validation {
         Invoke-Native dotnet @('build', $solution, '--configuration', 'Release', '--no-restore') | Out-Null
         Assert-Check "$Label Release build" $true ''
         $output = @(Invoke-Native dotnet @('test', '--solution', $solution, '--configuration', 'Release', '--no-build', '--no-restore'))
-        $passed = @($output | Select-String -Pattern '^\s*succeeded: (\d+)' | ForEach-Object { [int]$_.Matches[0].Groups[1].Value })
+        $passed = @($output | ForEach-Object { Remove-AnsiCode $_ } | Select-String -Pattern '^\s*succeeded: (\d+)' | ForEach-Object { [int]$_.Matches[0].Groups[1].Value })
         Assert-Check "$Label tests" ($passed.Count -eq 1 -and $passed[0] -gt 0) "$($passed -join ', ') passed"
     }
     finally {
@@ -311,8 +318,9 @@ function Get-Report {
         ''
         '~~~text'
         # A failed build or test run prints its errors last.
-        @($Failure -replace '\e\[[0-9;]*m', '' -split '\r?\n') | Select-Object -First 1
-        @($Failure -replace '\e\[[0-9;]*m', '' -split '\r?\n') | Select-Object -Skip 1 | Select-Object -Last 60
+        $lines = @((Remove-AnsiCode $Failure) -split '\r?\n')
+        $lines | Select-Object -First 1
+        $lines | Select-Object -Skip 1 | Select-Object -Last 60
         '~~~'
     }
     ''
@@ -512,7 +520,7 @@ try {
     Assert-Check 'Dropped reference: detected' ($lost.Count -eq 1 -and $lost[0] -ceq 'Project reference') "Reported as lost: $($lost -join ', ')"
     Push-Location -LiteralPath $upgrade
     try {
-        $output = @(& dotnet build "$name.slnx" --configuration Release 2>&1) -join "`n"
+        $output = Remove-AnsiCode (@(& dotnet build "$name.slnx" --configuration Release 2>&1) -join "`n")
         $exitCode = $LASTEXITCODE
     }
     finally {
