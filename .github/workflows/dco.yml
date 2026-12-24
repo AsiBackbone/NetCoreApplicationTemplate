@@ -33,4 +33,7 @@ jobs:
 
       - name: Validate Developer Certificate of Origin sign-offs
         shell: pwsh
-        run: ./eng/Validate-Dco.ps1
+        run: |
+          ./eng/Validate-Dco.ps1 -SelfTest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./eng/Validate-Dco.ps1
