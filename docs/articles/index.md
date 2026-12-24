@@ -7,6 +7,7 @@ This section is the task-oriented implementation reference for the .NET Core App
 - [Install, Generate, and Template Options](template-packaging.md) — install the NuGet template package, create an application, choose supported options, and validate generated output.
 - [Build, Test, and First Run](getting-started.md) — clone the repository, restore dependencies, build, test, run the web application, and serve the documentation locally.
 - [Tutorial: Add a Public Feature](public-feature-tutorial.md) — make one read-only page public in a secured application, and test who can reach it.
+- [Evaluate the Template Independently](technical-evaluation-guide.md) — reproduce the comparison and access tests, check each main claim against its evidence, and record findings.
 - [Upgrade a Generated Application](upgrade-generated-application.md) — separate template changes from local edits, apply and validate a newer version, and roll back a failed upgrade.
 - [Reconcile Dependencies and Lock Files](dependency-reconciliation.md) — merge central package versions, keep the application's version and references, and find stale lock files.
 - [Keep a Template Baseline](baseline-branch.md) — optionally keep generated scaffolds on a protected branch and review template changes separately from their integration.
