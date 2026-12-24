@@ -344,6 +344,12 @@ jobs:
       - name: Pack template package
         shell: pwsh
         run: |
+          # Simulate a checkout after local tests without creating real keys.
+          foreach ($project in 'src/ProjectTemplate.Web', 'tests/ProjectTemplate.Web.Tests') {
+              $directory = Join-Path $project 'DataProtection-Keys'
+              New-Item -ItemType Directory -Path $directory -Force | Out-Null
+              Set-Content -LiteralPath (Join-Path $directory 'fixture.xml') -Value '<fixture />'
+          }
           dotnet pack ./eng/NetCoreApplicationTemplate.Template.csproj `
             --configuration $env:CONFIGURATION `
             --output ./artifacts/template-package `
@@ -358,6 +364,16 @@ jobs:
               exit 1
           }
           ./eng/Validate-AgentGovernance.ps1 -PackagePath $package.FullName
+
+          # A template exclusion could hide leaked package entries from scaffold checks.
+          $archive = [IO.Compression.ZipFile]::OpenRead($package.FullName)
+          try {
+              if ($archive.Entries.FullName -match '(^|[/\\])DataProtection-Keys[/\\]') {
+                  throw 'The template package contains a Data Protection key directory.'
+              }
+          } finally {
+              $archive.Dispose()
+          }
 
       - name: Install template package
         shell: pwsh

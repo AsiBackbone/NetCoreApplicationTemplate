@@ -16,18 +16,14 @@ From the repository root:
 docker build -t projecttemplate-web:dev .
 ```
 
+The supplied `.dockerignore` excludes local `DataProtection-Keys` directories from the build context. If you configure another key directory inside the repository, exclude it before building.
+
 The Dockerfile uses a multi-stage build:
 
 - `mcr.microsoft.com/dotnet/sdk:11.0.101` for restore and publish.
 - `mcr.microsoft.com/dotnet/aspnet:11.0.1` for the runtime image.
 
 The runtime image runs as the built-in non-root .NET container user and exposes port `8080`. Compose also drops Linux capabilities and disables privilege escalation. The Compose file is a **development** deployment: it does not promise a read-only root filesystem or production-grade forwarded-header trust. See the [.NET 11 container/CPU deployment preflight](container-compatibility-net11.md) before shipping to production.
-
-The final stage installs exact Azure Linux security builds for `expat`, `pcre2`, and `zstd-libs` before switching to
-the non-root user. These bounded upgrades cover fixes that became available before the pinned Microsoft ASP.NET image
-was refreshed. The package cache is removed in the same image layer. A later base-image digest refresh should remove
-the explicit upgrade layer only after the replacement image contains the same or newer package builds and passes the
-release vulnerability gate.
 
 ## Run with Docker
 

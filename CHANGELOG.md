@@ -8,6 +8,11 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Changed
 
+* Excluded local ASP.NET Core Data Protection key rings from the template package
+  and generated applications. Packing a checkout after running its tests could
+  include a development key.
+* Removed an unused .NET 10 runtime stage from the generated Dockerfile. The
+  built image is unchanged.
 * Excluded repository validation and template packaging properties from
   generated applications' Directory.Build.props (#809).
 * Updated the .NET 11 baseline to SDK 11.0.101, .NET/ASP.NET Core runtime 11.0.1,

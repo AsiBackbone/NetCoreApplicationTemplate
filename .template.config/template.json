@@ -189,6 +189,7 @@
         "**/*.user",
         "**/*.suo",
         "**/Logs/**",
+        "**/DataProtection-Keys/**",
         "**/*.log",
         "AGENTS.md",
         "ACCESSIBILITY.md",

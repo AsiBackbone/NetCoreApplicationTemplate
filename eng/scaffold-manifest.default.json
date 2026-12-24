@@ -60,7 +60,8 @@
     "ROADMAP.md",
     "SECURITY.md",
     "SUPPORT.md",
-    "scripts"
+    "scripts",
+    "src/ContosoSecurityPortal.Web/DataProtection-Keys"
   ],
   "forbiddenContentPatterns": [
     {
