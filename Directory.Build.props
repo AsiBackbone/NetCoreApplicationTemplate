@@ -9,7 +9,7 @@
     <TemplatePackageProject>eng/NetCoreApplicationTemplate.Template.csproj</TemplatePackageProject>
     <TemplatePackageId>NetCoreApplicationTemplate</TemplatePackageId>
     <TemplateShortName>netcoreapp-template</TemplateShortName>
-    <PublishedTemplatePackageVersion>2.11.15</PublishedTemplatePackageVersion>
+    <PublishedTemplatePackageVersion>2.11.17</PublishedTemplatePackageVersion>
 
     <VersionPrefix>3.0.0</VersionPrefix>
     <VersionSuffix></VersionSuffix>

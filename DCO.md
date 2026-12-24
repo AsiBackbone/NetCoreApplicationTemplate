@@ -25,4 +25,10 @@ source branch's contribution checks. The merge commit itself is exempt as descri
 commit on the governed branch remains in scope. Maintainers must not disable or bypass the check to accept an unsigned
 human contribution.
 
+If an unsigned commit has already reached a protected branch whose history cannot be rewritten, its author may certify it
+afterwards. Add the commit's full 40-character hash, the author's exact name and email, and the certification date to
+`retroactiveSignOffs` in `.dco.json` through a reviewed pull request. Only the commit's author can make that
+certification; nobody else may add it without the author's explicit direction. Each record covers one commit and does not
+change the enforcement boundary. Correct unpublished commits with `git commit --amend --signoff` instead.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and instructions for correcting a missing sign-off.
