@@ -255,13 +255,14 @@ Compare two published versions:
 Compare a published version with a [locally packed](#pack-the-template-package) candidate, using other options, and also write a patch:
 
 ```powershell
+$candidate = (Get-ChildItem ./artifacts/template-package/*.nupkg).FullName
 ./eng/Compare-TemplateVersions.ps1 `
   -Original 2.11.17 `
-  -Candidate ./artifacts/template-package/NetCoreApplicationTemplate.3.0.0.nupkg `
+  -Candidate $candidate `
   -Name ContosoPortal `
   -AuthProvider none `
   -DbProvider sqlserver `
-  -OutputRoot ./artifacts/template-comparison/2.11.17-to-3.0.0 `
+  -OutputRoot ./artifacts/template-comparison/2.11.17-to-candidate `
   -Patch
 ```
 
