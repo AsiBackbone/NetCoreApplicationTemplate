@@ -38,6 +38,7 @@ This section is the task-oriented implementation reference for the .NET Core App
 - [DbContext Audit State Isolation](dbcontext-audit-state-isolation.md)
 - [Durable Audit-Completion Outbox](audit-completion-outbox.md)
 - [Audit Reconciliation and Recovery](audit-reconciliation.md)
+- [Audit Worker Recovery (.NET 11)](audit-worker-recovery-net11.md)
 
 ## Extensibility
 
@@ -58,7 +59,10 @@ This section is the task-oriented implementation reference for the .NET Core App
 - [Documentation Currency Review (2026-11-18)](documentation-currency-review-2026-11-18.md)
 - [Build Quality and Reproducibility](build-quality.md)
 - [Container Release Publishing](container-publish.md)
+- [Release Pipeline and Retry Behavior](release-pipeline-retry.md)
 - [GitHub Workflow](github-workflow.md)
+- [Documentation Publication Checks](documentation-publication-checks.md)
+- [.NET 11 HTTP Pipeline and Telemetry Review](net11-http-runtime-review.md)
 - [AsiBackbone 6.0 Alignment Review](asibackbone-6-alignment-review.md)
 
 ## Historical Archive
