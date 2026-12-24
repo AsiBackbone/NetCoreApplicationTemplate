@@ -13,6 +13,8 @@ The error page is the one built-in exemption. Error handling re-executes
 would otherwise reject the error page and turn a `404`, `405`, or `500` into an
 empty `400`. `HomeController.Error` therefore carries `[IgnoreAntiforgeryToken]`.
 It only displays the error, and a direct request to it is answered as not found.
+The action binds its status parameter only from the error route. A form field
+named `statusCode` cannot replace the exception handler's `500` response.
 Keep that action free of state changes. The exemption does not apply to the
 action that was originally requested.
 

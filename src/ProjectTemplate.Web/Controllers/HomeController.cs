@@ -32,13 +32,13 @@ public partial class HomeController(ILogger<HomeController> logger) : Controller
     /// action is exempt because it only displays the error. Keep it free of state changes.
     /// </para>
     /// </remarks>
-    /// <param name="statusCode">Status code supplied by the status-code re-execute route. Ignored for direct requests.</param>
+    /// <param name="statusCode">Bound only from the error route so the original form cannot override the exception status. Ignored for direct requests.</param>
     /// <returns>The error view for a pipeline-routed request; otherwise a 404 result.</returns>
     [AllowAnonymous]
     [IgnoreAntiforgeryToken]
     [Route("Home/Error/{statusCode:int?}")]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error(int? statusCode = null)
+    public IActionResult Error([FromRoute] int? statusCode = null)
     {
         IExceptionHandlerPathFeature? exceptionFeature = HttpContext.Features.Get<IExceptionHandlerPathFeature>();
         IStatusCodeReExecuteFeature? statusCodeFeature = HttpContext.Features.Get<IStatusCodeReExecuteFeature>();

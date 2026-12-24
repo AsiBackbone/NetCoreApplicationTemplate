@@ -178,9 +178,11 @@ public sealed class ErrorHandlingPipelineTests
     [Theory]
     [InlineData(true, "POST", "/Account/AccessDenied", 405)]
     [InlineData(true, "PUT", "/Account/AccessDenied", 405)]
+    [InlineData(true, "PATCH", "/Account/AccessDenied", 405)]
     [InlineData(true, "DELETE", "/Account/AccessDenied", 405)]
     [InlineData(true, "POST", "/no-such-page", 404)]
     [InlineData(true, "PUT", "/no-such-page", 404)]
+    [InlineData(true, "PATCH", "/no-such-page", 404)]
     [InlineData(true, "DELETE", "/no-such-page", 404)]
     [InlineData(false, "POST", "/Account/AccessDenied", 405)]
     [InlineData(false, "POST", "/no-such-page", 404)]
@@ -204,16 +206,22 @@ public sealed class ErrorHandlingPipelineTests
     /// <summary>
     /// Verifies that an exception thrown while handling an unsafe request without a token is still reported as 500.
     /// </summary>
+    /// <param name="formStatusCode">An optional form value sharing the error route parameter's name.</param>
     /// <returns>A task that represents the asynchronous test operation.</returns>
-    [Fact]
-    public async Task UnhandledException_OnUnsafeRequestWithoutToken_ReturnsErrorPage()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("404")]
+    public async Task UnhandledException_OnUnsafeRequestWithoutToken_ReturnsErrorPage(string? formStatusCode)
     {
         using var factory = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess();
         using HttpClient client = factory.CreateHttpsClient();
 
+        using FormUrlEncodedContent? form = formStatusCode is null
+            ? null
+            : new(new Dictionary<string, string> { ["statusCode"] = formStatusCode });
         using HttpResponseMessage response = await client.PutAsync(
             new Uri("/test/advertised-behavior/unsafe-exception", UriKind.Relative),
-            content: null,
+            form,
             TestContext.Current.CancellationToken);
 
         await AssertErrorPageAsync(response, 500);
@@ -247,6 +255,7 @@ public sealed class ErrorHandlingPipelineTests
     [Theory]
     [InlineData("POST")]
     [InlineData("PUT")]
+    [InlineData("PATCH")]
     [InlineData("DELETE")]
     public async Task DirectUnsafeRequestToErrorRoute_IsNotFound(string method)
     {
