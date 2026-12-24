@@ -28,12 +28,12 @@ The deciding points are:
 
 | Question | Opt-in file | External record |
 |:---|:---|:---|
-| Can it hold the package's content hash? | No. The file is inside the package, so adding the hash changes the hash | Yes |
-| Can it hold the scaffold's tree ID? | No. The file is part of the tree, so adding the ID changes the ID | Yes |
+| Can it hold the package's content hash? | A value baked into the package changes its hash. Recording the final hash requires an external input or a separate step after packaging | Yes |
+| Can it hold the scaffold's tree ID? | Including the ID in the file changes the tree. Excluding the file would require a different comparison rule | Yes, for the complete pristine tree |
 | Does it cover applications that already exist? | No. Published packages reject the new option | Yes, once the inputs are verified |
 | Does it change the template? | Adds an option and a file, and doubles the option combinations to test | No |
 | Is it written automatically? | Yes, when the option is set | No. Someone must write it |
-| How does it go stale? | An upgrade patch can update the version in the file even when other changes in the patch were not adopted | Someone forgets to update it; the tree ID exposes the mismatch |
+| How does it go stale? | A patch can update the version even when other changes were skipped | Someone forgets to update it. An older record may still reproduce its own scaffold, so check the application's upgrade history |
 
 An opt-in file saves some typing, but only for people who already know to ask for it. They could write the external record at the same moment, and that record can be checked.
 
@@ -87,7 +87,7 @@ This record describes the original scaffold that `eng/Test-TemplateUpgrade.ps1` 
 }
 ```
 
-The option values are those of 2.11.17 and 3.0.0. A release that changes the options needs a new `schemaVersion`.
+The option values are those of 2.11.17 and 3.0.0. A release that changes the options needs a new `schemaVersion`. The 40-character tree ID assumes Git's SHA-1 object format. Compare trees in repositories using the same object format.
 
 ### Reproduce the scaffold from the record
 
@@ -104,9 +104,12 @@ Save the two samples as `ncat-record.json` and `ncat-record.schema.json` in the 
         -Name $record.applicationName -AuthProvider $record.options.authProvider -DbProvider $record.options.dbProvider `
         -OutputRoot artifacts/ncat-record-check
 
-    $report = Get-Content -Raw artifacts/ncat-record-check/report.md
-    foreach ($field in 'packageContentHash', 'scaffoldTree') {
-        if (-not $report.Contains("``$($record.$field)``")) { throw "The record is stale or wrong: $field does not match." }
+    $report = Get-Content artifacts/ncat-record-check/report.md
+    $fields = @{ packageContentHash = 'NuGet content hash'; scaffoldTree = 'Scaffold tree' }
+    foreach ($field in $fields.Keys) {
+        $value = "``$($record.$field)``"
+        $expected = "| $($fields[$field]) | $value | $value |"
+        if ($report -cnotcontains $expected) { throw "The record is stale or wrong: $field does not match both columns." }
     }
     'The record reproduces its scaffold.'
 }
@@ -120,7 +123,7 @@ A record is a claim to check, never a reason to skip the check.
 
 | Situation | What to do |
 |:---|:---|
-| No record | Take the likely version and name from the commit that introduced the scaffold. Regenerate each of the six option combinations and compare the tree IDs with that commit. One exact match establishes the inputs, and a record can then be written |
+| No record | Take the likely version and name from the commit that introduced the scaffold. Regenerate each of the six option combinations and compare the tree IDs with that commit. An exact match identifies a reproducible combination. Confirm the package version independently from release or installation records, since different packages can generate identical files |
 | No record and no exact match | Account for every difference as a local edit, or [stop](../articles/upgrade-generated-application.md#when-to-stop) |
 | `scaffoldTree` does not match the regenerated scaffold | Treat the record as wrong. Do not edit the tree ID to make it pass. Establish the inputs as if there were no record |
 | Content hash does not match | Stop. The package is not the one that was recorded |
@@ -198,7 +201,7 @@ These follow-ups each need a separate decision, and this record authorizes none 
 - **Defer the opt-in file.** Not selected because no pending work would change the result. The triggers above say what would.
 - **Always write the file.** Not selected because it changes default output for every consumer.
 - **Put the inputs in an MSBuild property or assembly attribute.** Not selected because it has the same limits as the file and could also disclose the template version in deployed binaries.
-- **Keep only the current free-form advice.** Workable, and still acceptable for a single maintainer. The structured record adds the tree ID, which makes a stale record detectable.
+- **Keep only the current free-form advice.** Workable, and still acceptable for a single maintainer. The structured record adds a tree ID to check regenerated output against the recorded scaffold.
 
 ## Related References
 
