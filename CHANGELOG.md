@@ -30,6 +30,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 * Added an upgrade guide for existing generated applications, with a worked
   cookie/SQLite example, stop conditions, and rollback instructions (#807).
+* Added a guide to optional template baselines, covering a two-directory
+  comparison, a protected baseline branch with version tags, sample GitHub
+  rulesets, and separate baseline and integration reviews (#808).
 
 ### Changed
 

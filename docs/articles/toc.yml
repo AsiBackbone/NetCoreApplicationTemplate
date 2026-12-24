@@ -9,6 +9,8 @@
       href: getting-started.md
     - name: Upgrade a Generated Application
       href: upgrade-generated-application.md
+    - name: Keep a Template Baseline
+      href: baseline-branch.md
 
 - name: Generated Application Reference
   items:
