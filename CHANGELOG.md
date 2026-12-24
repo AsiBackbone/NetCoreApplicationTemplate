@@ -33,6 +33,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Added a guide to optional template baselines, covering a two-directory
   comparison, a protected baseline branch with version tags, sample GitHub
   rulesets, and separate baseline and integration reviews (#808).
+* Added `eng/Compare-TemplateVersions.ps1`, a read-only maintainer script that
+  generates an application from two template versions and reports file,
+  dependency, and configuration changes, with an optional Git patch (#809).
 
 ### Changed
 
