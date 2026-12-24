@@ -40,8 +40,8 @@
     <Content Include="$(TemplateRepositoryRoot)/LICENSE.txt" Pack="true" PackagePath="" />
     <Content Include="$(TemplateRepositoryRoot)/NetCoreApplicationTemplate.slnx" Pack="true" PackagePath="content/" />
     <Content Include="$(TemplateRepositoryRoot)/PACKAGE-README.md" Pack="true" PackagePath="" />
-    <Content Include="$(TemplateRepositoryRoot)/src/**/*" Pack="true" PackagePath="content/src/%(RecursiveDir)%(Filename)%(Extension)" Exclude="$(TemplateRepositoryRoot)/src/**/bin/**;$(TemplateRepositoryRoot)/src/**/obj/**;$(TemplateRepositoryRoot)/src/**/Logs/**;$(TemplateRepositoryRoot)/src/**/*.db;$(TemplateRepositoryRoot)/src/**/*.db-shm;$(TemplateRepositoryRoot)/src/**/*.db-wal" />
-    <Content Include="$(TemplateRepositoryRoot)/tests/**/*" Pack="true" PackagePath="content/tests/%(RecursiveDir)%(Filename)%(Extension)" Exclude="$(TemplateRepositoryRoot)/tests/**/bin/**;$(TemplateRepositoryRoot)/tests/**/obj/**;$(TemplateRepositoryRoot)/tests/**/Logs/**;$(TemplateRepositoryRoot)/tests/**/*.db;$(TemplateRepositoryRoot)/tests/**/*.db-shm;$(TemplateRepositoryRoot)/tests/**/*.db-wal" />
+    <Content Include="$(TemplateRepositoryRoot)/src/**/*" Pack="true" PackagePath="content/src/%(RecursiveDir)%(Filename)%(Extension)" Exclude="$(TemplateRepositoryRoot)/src/**/bin/**;$(TemplateRepositoryRoot)/src/**/obj/**;$(TemplateRepositoryRoot)/src/**/Logs/**;$(TemplateRepositoryRoot)/src/**/DataProtection-Keys/**;$(TemplateRepositoryRoot)/src/**/*.db;$(TemplateRepositoryRoot)/src/**/*.db-shm;$(TemplateRepositoryRoot)/src/**/*.db-wal" />
+    <Content Include="$(TemplateRepositoryRoot)/tests/**/*" Pack="true" PackagePath="content/tests/%(RecursiveDir)%(Filename)%(Extension)" Exclude="$(TemplateRepositoryRoot)/tests/**/bin/**;$(TemplateRepositoryRoot)/tests/**/obj/**;$(TemplateRepositoryRoot)/tests/**/Logs/**;$(TemplateRepositoryRoot)/tests/**/DataProtection-Keys/**;$(TemplateRepositoryRoot)/tests/**/*.db;$(TemplateRepositoryRoot)/tests/**/*.db-shm;$(TemplateRepositoryRoot)/tests/**/*.db-wal" />
     <Content Include="$(TemplateRepositoryRoot)/PACKAGE-ICON.png" Pack="true" PackagePath="" />
   </ItemGroup>
 
