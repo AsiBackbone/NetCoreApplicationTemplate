@@ -26,10 +26,16 @@ public partial class HomeController(ILogger<HomeController> logger) : Controller
     /// range, such as <c>/Home/Error/0</c> or <c>/Home/Error/999</c> — and emit a warning-level log entry per
     /// request. The presence of <see cref="IStatusCodeReExecuteFeature" /> or
     /// <see cref="IExceptionHandlerPathFeature" /> is what distinguishes a re-executed request from a direct one.
+    /// <para>
+    /// The pipeline re-executes this route with the original HTTP method, so the global antiforgery filter would
+    /// reject the error page for an unsafe request without a token and replace the original status with 400. The
+    /// action is exempt because it only displays the error. Keep it free of state changes.
+    /// </para>
     /// </remarks>
     /// <param name="statusCode">Status code supplied by the status-code re-execute route. Ignored for direct requests.</param>
     /// <returns>The error view for a pipeline-routed request; otherwise a 404 result.</returns>
     [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
     [Route("Home/Error/{statusCode:int?}")]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error(int? statusCode = null)

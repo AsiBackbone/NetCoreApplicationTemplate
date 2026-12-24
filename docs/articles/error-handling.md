@@ -8,6 +8,14 @@ body from the status: routing, content negotiation and status-code processing
 can affect the representation. Authentication challenges and rate limiting may
 reject earlier in the pipeline. See [authentication hardening](authentication-hardening.md).
 
+The error page is the one built-in exemption. Error handling re-executes
+`/Home/Error/{statusCode}` with the original HTTP method, so the global filter
+would otherwise reject the error page and turn a `404`, `405`, or `500` into an
+empty `400`. `HomeController.Error` therefore carries `[IgnoreAntiforgeryToken]`.
+It only displays the error, and a direct request to it is answered as not found.
+Keep that action free of state changes. The exemption does not apply to the
+action that was originally requested.
+
 > **Scope:** This article is the NCAT implementation reference for generated behavior. Broader architectural rationale, alternatives, and tradeoffs live in [ASI Backbone Learning](https://asibackbone.github.io/Learning/); Learning is educational guidance, not a dependency of NCAT behavior.
 
 The application includes centralized error handling for both unhandled exceptions and HTTP status code responses.

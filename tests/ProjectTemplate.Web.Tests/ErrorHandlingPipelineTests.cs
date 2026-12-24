@@ -162,4 +162,149 @@ public sealed class ErrorHandlingPipelineTests
         string body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains("Request ID", body, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// Verifies that an unsafe browser request without an antiforgery token keeps its original error status.
+    /// </summary>
+    /// <param name="signedIn">Whether the request carries an authentication cookie.</param>
+    /// <param name="method">The unsafe HTTP method.</param>
+    /// <param name="path">The requested path.</param>
+    /// <param name="expectedStatusCode">The status the original request produced.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    /// <remarks>
+    /// The pipeline re-executes the error route with the original method, so the global antiforgery filter would
+    /// otherwise reject the error page itself and replace the original status with an empty 400.
+    /// </remarks>
+    [Theory]
+    [InlineData(true, "POST", "/Account/AccessDenied", 405)]
+    [InlineData(true, "PUT", "/Account/AccessDenied", 405)]
+    [InlineData(true, "DELETE", "/Account/AccessDenied", 405)]
+    [InlineData(true, "POST", "/no-such-page", 404)]
+    [InlineData(true, "PUT", "/no-such-page", 404)]
+    [InlineData(true, "DELETE", "/no-such-page", 404)]
+    [InlineData(false, "POST", "/Account/AccessDenied", 405)]
+    [InlineData(false, "POST", "/no-such-page", 404)]
+    public async Task UnsafeRequestWithoutToken_KeepsOriginalStatusAndErrorPage(
+        bool signedIn, string method, string path, int expectedStatusCode)
+    {
+        using ApplicationWebApplicationFactory factory = CreateCookieFactory(signedIn);
+        using HttpClient client = factory.CreateHttpsClient();
+
+        if (signedIn)
+        {
+            await SignInAsync(client);
+        }
+
+        using HttpRequestMessage request = new(new HttpMethod(method), path);
+        using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        await AssertErrorPageAsync(response, expectedStatusCode);
+    }
+
+    /// <summary>
+    /// Verifies that an exception thrown while handling an unsafe request without a token is still reported as 500.
+    /// </summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Fact]
+    public async Task UnhandledException_OnUnsafeRequestWithoutToken_ReturnsErrorPage()
+    {
+        using var factory = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess();
+        using HttpClient client = factory.CreateHttpsClient();
+
+        using HttpResponseMessage response = await client.PutAsync(
+            new Uri("/test/advertised-behavior/unsafe-exception", UriKind.Relative),
+            content: null,
+            TestContext.Current.CancellationToken);
+
+        await AssertErrorPageAsync(response, 500);
+    }
+
+    /// <summary>
+    /// Verifies that logout without a token is still rejected without signing out, and shows the error page.
+    /// </summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Fact]
+    public async Task LogoutWithoutToken_IsStillRejectedWithErrorPage()
+    {
+        using ApplicationWebApplicationFactory factory = CreateCookieFactory(cookieEnabled: true);
+        using HttpClient client = factory.CreateHttpsClient();
+        await SignInAsync(client);
+
+        using HttpResponseMessage response = await client.PostAsync(
+            new Uri("/Account/Logout", UriKind.Relative),
+            content: null,
+            TestContext.Current.CancellationToken);
+
+        await AssertErrorPageAsync(response, 400);
+        await AssertSignedInAsync(client);
+    }
+
+    /// <summary>
+    /// Verifies that the error route's antiforgery exemption does not make it usable by a direct unsafe request.
+    /// </summary>
+    /// <param name="method">The unsafe HTTP method.</param>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Theory]
+    [InlineData("POST")]
+    [InlineData("PUT")]
+    [InlineData("DELETE")]
+    public async Task DirectUnsafeRequestToErrorRoute_IsNotFound(string method)
+    {
+        using var factory = ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess();
+        using HttpClient client = factory.CreateHttpsClient();
+
+        using HttpRequestMessage request = new(new HttpMethod(method), "/Home/Error/500");
+        using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    private static ApplicationWebApplicationFactory CreateCookieFactory(bool cookieEnabled)
+    {
+        string enabled = cookieEnabled ? "true" : "false";
+
+        return ApplicationWebApplicationFactory.CreateAllowingAnonymousAccess(new Dictionary<string, string?>
+        {
+            ["ProjectTemplate:Authentication:Enabled"] = enabled,
+            ["ProjectTemplate:Authentication:Cookie:Enabled"] = enabled
+        });
+    }
+
+    private static async Task SignInAsync(HttpClient client)
+    {
+        string token = await client.GetStringAsync(
+            new Uri("/test/authentication/antiforgery-token", UriKind.Relative),
+            TestContext.Current.CancellationToken);
+
+        using FormUrlEncodedContent content = new(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["userName"] = "error-page-user"
+        });
+
+        using HttpResponseMessage signIn = await client.PostAsync(
+            new Uri("/test/authentication/cookie-sign-in", UriKind.Relative),
+            content,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+
+        await AssertSignedInAsync(client);
+    }
+
+    private static async Task AssertSignedInAsync(HttpClient client)
+    {
+        using HttpResponseMessage protectedResponse = await client.GetAsync(
+            new Uri("/test/authentication/protected", UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, protectedResponse.StatusCode);
+    }
+
+    private static async Task AssertErrorPageAsync(HttpResponseMessage response, int expectedStatusCode)
+    {
+        Assert.Equal(expectedStatusCode, (int)response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+
+        string body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("Request ID", body, StringComparison.OrdinalIgnoreCase);
+    }
 }
