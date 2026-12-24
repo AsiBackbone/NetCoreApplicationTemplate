@@ -295,12 +295,12 @@ The script generates everything in a temporary directory with its own template h
 ./eng/Test-TemplateUpgrade.ps1
 ```
 
-The script packs the template, or uses the package given with `-PackagePath`. It then works in a temporary directory:
+The script packs the template, or uses a package matching this checkout's version supplied with `-PackagePath`. It uses the application name from the [scaffold manifest](#golden-scaffold-manifest) so the comparison validates the candidate. A skipped manifest check fails the test. It then works in a temporary directory:
 
 1. It downloads the original package, 2.11.17, and checks its signature and pinned content hash.
 2. It generates a cookie/SQLite application and adds a custom library, a project reference, a package dependency, an application version, and an edited Razor page. The result must pass locked restore, Release build, and tests.
 3. It applies the patch from `eng/Compare-TemplateVersions.ps1` in a separate worktree, following the [upgrade guide](upgrade-generated-application.md).
-4. It checks that all five customizations are kept, that no other file differs from the candidate scaffold, and that locked restore, Release build, and tests pass.
+4. It checks all five customizations, rejects maintainer packaging properties in the upgraded `Directory.Build.props`, and compares the set of customized files against the candidate. Regenerated lock files are verified by locked restore. The Release build and tests must pass.
 
 Only conflicts with a fixed rule are resolved automatically: the application keeps its version in `Directory.Build.props`, and lock files are regenerated. Any other conflict stops the upgrade.
 

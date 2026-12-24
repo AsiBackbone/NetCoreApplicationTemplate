@@ -43,7 +43,9 @@ $PSNativeCommandUseErrorActionPreference = $false
 $originalVersion = '2.11.17'
 $originalContentHash = 'NFiCxSnPfqk6z8PrPkHD+CR0EoAPyabA8BqmOLzfZ18b+sEF9owuW5ziCchw6sDtSXoU+CF2QRYGtmDNqZswRw=='
 
-$name = 'ContosoPortal'
+# The comparison checks the scaffold manifest only for its recorded application name.
+$manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'scaffold-manifest.default.json') -Raw | ConvertFrom-Json
+$name = $manifest.templateName
 $applicationVersion = '1.4.0'
 $library = "src/$name.Catalog"
 $webProject = "src/$name.Web/$name.Web.csproj"
@@ -330,7 +332,9 @@ function Get-Report {
     '|:---|:---|'
     foreach ($fact in $facts.GetEnumerator()) { "| $($fact.Key) | ``$($fact.Value)`` |" }
     ''
-    'The template change itself is in `delta/report.md` and `delta/template.patch`.'
+    if ((Test-Path -LiteralPath $patchPath) -and (Test-Path -LiteralPath (Join-Path $deltaRoot 'report.md'))) {
+        'The template change itself is in `delta/report.md` and `delta/template.patch`.'
+    }
     ''
     '## Cross-major migration steps'
     ''
@@ -339,7 +343,9 @@ function Get-Report {
         ''
         foreach ($step in $migrationSteps) { "- **Cross-major:** $step" }
     }
-    elseif ($facts.Contains('Candidate version')) { 'None. Both versions have the same major version.' }
+    elseif ($facts.Contains('Candidate version') -and $originalVersion.Split('.')[0] -eq $facts['Candidate version'].Split('.')[0]) {
+        'None. Both versions have the same major version.'
+    }
     else { 'Not determined.' }
     ''
     '## Conflicts'
@@ -452,6 +458,9 @@ try {
     $deltaReport = Get-Content -LiteralPath (Join-Path $deltaRoot 'report.md') -Raw
     if ($deltaReport -notmatch '\| Version \| `[^`]+` \| `(?<version>[^`]+)` \|') { throw 'The delta report does not state the candidate version.' }
     $facts['Candidate version'] = $Matches.version
+    $checkoutVersion = $buildProperties.SelectSingleNode('//VersionPrefix').InnerText
+    Assert-Check 'Candidate matches checkout version' ($facts['Candidate version'] -ceq $checkoutVersion) "Expected $checkoutVersion, found $($facts['Candidate version'])"
+    Assert-Check 'Candidate scaffold manifest' ($deltaReport -cmatch '(?m)^- Scaffold manifest: candidate passed\r?$') "Validated $name"
     $facts['Application'] = "$name $applicationVersion, --authProvider cookie --dbProvider sqlite"
     if ($deltaReport -notmatch '\| Scaffold tree \| `(?<original>[0-9a-f]+)` \| `(?<candidate>[0-9a-f]+)` \|') { throw 'The delta report does not state the scaffold trees.' }
     $expectedTrees = $Matches
@@ -497,6 +506,14 @@ try {
     Invoke-Native git @('-C', $application, 'worktree', 'add', '--quiet', '-b', 'upgrade', $upgrade, 'pre-upgrade') | Out-Null
     $unresolved = @(Invoke-TemplatePatch $upgrade 'Upgrade')
     Assert-Check 'Upgrade applies without unexpected conflicts' ($unresolved.Count -eq 0) ($unresolved -join ', ')
+    # Version customizations make the upgraded props file different from the pristine candidate.
+    # Check its consumer boundary directly before restoring the application.
+    $props = Get-Content -LiteralPath (Join-Path $upgrade 'Directory.Build.props') -Raw
+    $rules = @($manifest.forbiddenContentPatterns | Where-Object path -eq 'Directory.Build.props')
+    Assert-Check 'After upgrade: build property restrictions' ($rules.Count -gt 0) "$($rules.Count) manifest rule(s)"
+    foreach ($rule in $rules) {
+        Assert-Check "After upgrade: excludes $($rule.description)" ($props -notmatch $rule.pattern) 'Directory.Build.props'
+    }
     Update-LockFiles $upgrade
     $lost = @(Get-LostCustomizations $upgrade)
     foreach ($customization in $customizations.Keys) {
@@ -550,13 +567,19 @@ catch {
     throw
 }
 finally {
-    if (Test-Path -LiteralPath $OutputRoot) {
-        Set-Content -LiteralPath $reportPath -Value (@(Get-Report -Failure $failure) -join "`n") -Encoding utf8
-        Write-Host "Report: $reportPath"
+    try {
+        if (Test-Path -LiteralPath $OutputRoot -PathType Container) {
+            $temporaryReport = Join-Path $workspace 'upgrade-report.md'
+            Set-Content -LiteralPath $temporaryReport -Value (@(Get-Report -Failure $failure) -join "`n") -Encoding utf8
+            [IO.File]::Copy($temporaryReport, $reportPath, $false)
+            Write-Host "Report: $reportPath"
+        }
     }
-    Set-ProcessEnvironment $savedEnvironment
-    if (Test-Path -LiteralPath $workspace) {
-        Remove-Item -LiteralPath $workspace -Recurse -Force -ErrorAction Continue
+    finally {
+        Set-ProcessEnvironment $savedEnvironment
+        if (Test-Path -LiteralPath $workspace) {
+            Remove-Item -LiteralPath $workspace -Recurse -Force -ErrorAction Continue
+        }
     }
 }
 
