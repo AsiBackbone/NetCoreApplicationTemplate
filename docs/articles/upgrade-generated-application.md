@@ -188,6 +188,8 @@ Decide file by file, using the review from step 6:
 - **Customized pages and code.** Keep your edits and add the template's change around them. Edit the conflict markers by hand; do not take either side wholesale when both contain real changes.
 - **Lock files.** Do not merge them by hand. Start from the application's copy and let restore regenerate it.
 
+When the template changes package versions, follow [Reconcile Dependencies and Lock Files](dependency-reconciliation.md) for this step. Taking the application's copy of `Directory.Packages.props` would discard those updates without an error.
+
 In this example the version is the *only* template change in both conflicting files, so keeping the application's copy loses nothing:
 
 ```powershell

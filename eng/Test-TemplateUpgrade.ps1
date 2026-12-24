@@ -9,8 +9,8 @@ a project reference, a package dependency, an application version and an edited 
 from eng/Compare-TemplateVersions.ps1, as docs/articles/upgrade-generated-application.md describes, and checks that
 every customization is still there and that the application restores, builds and passes its tests.
 
-Two negative cases follow: a dropped project reference must be detected, and a conflict in the edited page must stop
-the upgrade and leave the page as it was.
+Negative cases follow: a stale lock file and a dropped project reference must be detected, and a conflict in the edited
+page must stop the upgrade and leave the page as it was.
 
 Everything happens in a temporary directory, which is deleted afterwards. The only output is the report directory. The
 report is also written when the test fails.
@@ -47,6 +47,7 @@ $originalContentHash = 'NFiCxSnPfqk6z8PrPkHD+CR0EoAPyabA8BqmOLzfZ18b+sEF9owuW5zi
 $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'scaffold-manifest.default.json') -Raw | ConvertFrom-Json
 $name = $manifest.templateName
 $applicationVersion = '1.4.0'
+$customPackageVersion = '3.3.7'
 $library = "src/$name.Catalog"
 $webProject = "src/$name.Web/$name.Web.csproj"
 $page = "src/$name.Web/Pages/Index.cshtml"
@@ -179,7 +180,7 @@ public sealed class CustomizationTests
 
     Edit-Text (Join-Path $Root "$name.slnx") '(?=    <Project Path="src/)' "    <Project Path=`"$library/$name.Catalog.csproj`" />`n"
     Edit-Text (Join-Path $Root $webProject) '(?=    <ProjectReference )' "    <ProjectReference Include=`"..\$name.Catalog\$name.Catalog.csproj`" />`n"
-    Edit-Text (Join-Path $Root 'Directory.Packages.props') '(?=</Project>)' "  <ItemGroup>`n    <PackageVersion Include=`"NodaTime`" Version=`"3.3.7`" />`n  </ItemGroup>`n"
+    Edit-Text (Join-Path $Root 'Directory.Packages.props') '(?=</Project>)' "  <ItemGroup>`n    <PackageVersion Include=`"NodaTime`" Version=`"$customPackageVersion`" />`n  </ItemGroup>`n"
     Edit-Text (Join-Path $Root $page) '(?=    </main>)' "        <p class=`"catalog-notice`">Catalog updated @$name.Catalog.CatalogNotice.UpdatedOn</p>`n"
 
     $properties = Join-Path $Root 'Directory.Build.props'
@@ -244,6 +245,27 @@ function Update-LockFiles {
     try { Invoke-Native dotnet @('restore', "$name.slnx", '--force-evaluate') | Out-Null }
     finally { Pop-Location }
     Invoke-Native git @('-C', $Root, 'add', '--all') | Out-Null
+}
+
+function Get-LockedDependency {
+    # Lists what the lock files record about the application's own projects and the custom package, one line per fact.
+    # NuGet writes the version range of a referenced project only where another project brings it in.
+    param([string]$Root)
+
+    foreach ($file in Get-ChildItem -LiteralPath $Root -Filter 'packages.lock.json' -File -Recurse | Sort-Object FullName) {
+        $lock = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json -AsHashtable
+        foreach ($package in $lock.dependencies.Values | ForEach-Object { $_.GetEnumerator() }) {
+            if ($package.Value.type -ceq 'Direct' -and $package.Key -ceq 'NodaTime') {
+                "$($file.Directory.Name): NodaTime $($package.Value.requested) resolved $($package.Value.resolved)"
+            }
+            if ($package.Value.type -cne 'Project' -or -not $package.Value.ContainsKey('dependencies')) { continue }
+            foreach ($dependency in $package.Value.dependencies.GetEnumerator()) {
+                if ($dependency.Key -like "$name.*" -or $dependency.Key -ceq 'NodaTime') {
+                    "$($file.Directory.Name): $($package.Key) needs $($dependency.Key) $($dependency.Value)"
+                }
+            }
+        }
+    }
 }
 
 function Invoke-TemplatePatch {
@@ -520,6 +542,20 @@ try {
         Assert-Check "After upgrade: '$customization' kept" ($customization -cnotin $lost) ''
     }
 
+    # The regenerated lock files must describe the application, not the template: its version, its library and its package.
+    $catalog = "$name.Catalog".ToLowerInvariant()
+    $web = "$name.Web".ToLowerInvariant()
+    $expected = @(
+        "$name.Catalog: NodaTime [$customPackageVersion, ) resolved $customPackageVersion"
+        "$name.Web: $catalog needs NodaTime [$customPackageVersion, )"
+        "$name.Web.Tests: $catalog needs NodaTime [$customPackageVersion, )"
+        "$name.Web.Tests: $web needs $name.Catalog [$applicationVersion, )"
+        "$name.Web.Tests: $web needs $name.Infrastructure [$applicationVersion, )"
+    )
+    $difference = @(Compare-Object $expected @(Get-LockedDependency $upgrade) -CaseSensitive | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
+    $detail = if ($difference.Count -gt 0) { $difference -join '; ' } else { "Internal ranges [$applicationVersion, ), NodaTime $customPackageVersion" }
+    Assert-Check 'After upgrade: lock files keep internal ranges and the custom package' ($difference.Count -eq 0) $detail
+
     # Lock files aside, the application must differ from each scaffold in the same files. Any other file is a template
     # change that was lost or an edit that was not intended.
     $changedFiles = foreach ($side in @($application, 'scaffold'), @($upgrade, 'candidate')) {
@@ -529,6 +565,29 @@ try {
     Assert-Check 'After upgrade: only the customized files differ from the candidate' ($difference.Count -eq 0) ($difference -join ', ')
     Invoke-Validation $upgrade 'After upgrade:'
     Invoke-Native git @('-C', $upgrade, 'commit', '--quiet', '--message', "Upgrade to $($facts['Candidate version'])") | Out-Null
+
+    # Failing case: a central version changes and the lock files do not.
+    Edit-Text (Join-Path $upgrade 'Directory.Packages.props') "(?<=`"NodaTime`" Version=`")$([regex]::Escape($customPackageVersion))" '3.3.6'
+    Push-Location -LiteralPath $upgrade
+    try {
+        $output = Remove-AnsiCode (@(& dotnet restore "$name.slnx" --locked-mode 2>&1) -join "`n")
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+    }
+    $changed = @(Invoke-Native git @('-C', $upgrade, 'diff', '--name-only'))
+    Assert-Check 'Stale lock file: locked restore fails' ($exitCode -ne 0 -and $output -cmatch 'error NU1004: .*NodaTime') "Exit code $exitCode, NU1004"
+    Assert-Check 'Stale lock file: not rewritten' ($changed.Count -eq 1 -and $changed[0] -ceq 'Directory.Packages.props') "Changed: $($changed -join ', ')"
+    Invoke-Native git @('-C', $upgrade, 'reset', '--quiet', '--hard') | Out-Null
+
+    # Failing case: the application version changes and the lock files do not. Locked restore does not compare the version
+    # of a referenced project, so this is found by regenerating the lock files and comparing them.
+    Edit-Text (Join-Path $upgrade 'Directory.Build.props') '(?<=<VersionPrefix>)[^<]+' '1.5.0'
+    Update-LockFiles $upgrade
+    $changed = @(Invoke-Native git @('-C', $upgrade, 'diff', '--cached', '--name-only', '--', '*packages.lock.json'))
+    Assert-Check 'Stale internal range: found by regenerating' ($changed.Count -eq 1 -and $changed[0] -ceq "tests/$name.Web.Tests/packages.lock.json") "Changed: $($changed -join ', ')"
+    Invoke-Native git @('-C', $upgrade, 'reset', '--quiet', '--hard') | Out-Null
 
     # Failing case: the project reference is dropped while resolving the upgrade.
     Edit-Text (Join-Path $upgrade $webProject) "[^\n]*$([regex]::Escape("$name.Catalog.csproj"))[^\n]*\n" ''

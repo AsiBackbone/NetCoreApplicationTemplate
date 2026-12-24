@@ -237,6 +237,7 @@ dotnet test --configuration Release
 - [Health Checks](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/health-checks.html)
 - [Template Packaging](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/template-packaging.html)
 - [Upgrade a Generated Application](docs/articles/upgrade-generated-application.md)
+- [Reconcile Dependencies and Lock Files](docs/articles/dependency-reconciliation.md)
 - [Keep a Template Baseline](docs/articles/baseline-branch.md)
 - [Data Access](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/data-access.html)
 
