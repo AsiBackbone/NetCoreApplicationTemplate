@@ -153,7 +153,7 @@ Health routes are explicitly anonymous at the application layer for infrastructu
 Install the published package:
 
 ```powershell
-dotnet new install NetCoreApplicationTemplate::2.11.15
+dotnet new install NetCoreApplicationTemplate::2.11.17
 ```
 
 For local package validation, install the packed package directly:

@@ -1,12 +1,73 @@
 [CmdletBinding()]
 param(
-    [string]$PolicyPath
+    [string]$PolicyPath,
+    [string]$RepositoryRoot,
+    [switch]$SelfTest
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$repoRoot = Split-Path -Parent $PSScriptRoot
+function Invoke-SelfTest {
+    $testRoot = Join-Path ([System.IO.Path]::GetTempPath()) "ncat-dco-$([guid]::NewGuid().ToString('N'))"
+    $author = 'Test Author <author@example.test>'
+
+    function Invoke-TestGit {
+        $output = & git -C $testRoot -c user.name='Test Author' -c user.email='author@example.test' -c commit.gpgsign=false @args
+        if ($LASTEXITCODE -ne 0) { throw "Self-test git command failed: $args" }
+        return $output
+    }
+
+    try {
+        New-Item -ItemType Directory -Path $testRoot | Out-Null
+        Invoke-TestGit init --quiet
+        Invoke-TestGit commit --quiet --allow-empty -m 'Base'
+        $base = Invoke-TestGit rev-parse HEAD
+        Invoke-TestGit commit --quiet --allow-empty -m 'Signed' -m "Signed-off-by: $author"
+        $signed = Invoke-TestGit rev-parse HEAD
+        Invoke-TestGit commit --quiet --allow-empty -m 'Unsigned'
+        $unsigned = Invoke-TestGit rev-parse HEAD
+
+        $record = @{ commit = $unsigned; signedOffBy = $author; certifiedOn = '2026-01-02' }
+        $cases = @(
+            @{ Name = 'no record'; Records = @(); Pass = $false }
+            @{ Name = 'exact record'; Records = @($record); Pass = $true }
+            @{ Name = 'record for another commit'; Records = @(@{ commit = $signed; signedOffBy = $author; certifiedOn = '2026-01-02' }); Pass = $false }
+            @{ Name = 'different identity'; Records = @(@{ commit = $unsigned; signedOffBy = 'Someone Else <else@example.test>'; certifiedOn = '2026-01-02' }); Pass = $false }
+            @{ Name = 'abbreviated hash'; Records = @(@{ commit = $unsigned.Substring(0, 7); signedOffBy = $author; certifiedOn = '2026-01-02' }); Pass = $false }
+            @{ Name = 'missing date'; Records = @(@{ commit = $unsigned; signedOffBy = $author }); Pass = $false }
+            @{ Name = 'duplicate record'; Records = @($record, $record); Pass = $false }
+        )
+
+        foreach ($case in $cases) {
+            $testPolicy = Join-Path $testRoot 'policy.json'
+            @{ version = 1; enforcementBaseCommit = $base; retroactiveSignOffs = $case.Records } |
+                ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $testPolicy -Encoding utf8
+            $passed = $true
+            try {
+                & $PSCommandPath -PolicyPath $testPolicy -RepositoryRoot $testRoot *> $null
+                $passed = $LASTEXITCODE -eq 0
+            }
+            catch {
+                $passed = $false
+            }
+            if ($passed -ne $case.Pass) {
+                throw "DCO self-test '$($case.Name)' expected pass=$($case.Pass) but got pass=$passed."
+            }
+        }
+        Write-Host "DCO validator self-test passed for $($cases.Count) cases."
+    }
+    finally {
+        Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+if ($SelfTest) {
+    Invoke-SelfTest
+    exit 0
+}
+
+$repoRoot = if ($RepositoryRoot) { $RepositoryRoot } else { Split-Path -Parent $PSScriptRoot }
 if (-not $PolicyPath) {
     $PolicyPath = Join-Path $repoRoot '.dco.json'
 }
@@ -24,6 +85,27 @@ if ($policy.version -ne 1 -or [string]::IsNullOrWhiteSpace($policy.enforcementBa
 }
 
 $baseCommit = [string]$policy.enforcementBaseCommit
+
+# An author may certify an already-published commit afterwards. Each record names one full commit hash and must match
+# that commit's author exactly, so it cannot exempt a range of commits or certify on behalf of someone else.
+$retroactiveSignOffs = @{}
+if ($policy.PSObject.Properties['retroactiveSignOffs']) {
+    foreach ($record in @($policy.retroactiveSignOffs)) {
+        foreach ($field in 'commit', 'signedOffBy', 'certifiedOn') {
+            if (-not $record.PSObject.Properties[$field] -or [string]::IsNullOrWhiteSpace($record.$field)) {
+                throw "Each retroactive DCO sign-off must declare '$field'."
+            }
+        }
+        if ($record.commit -cnotmatch '^[0-9a-f]{40}$') {
+            throw "Retroactive DCO sign-off '$($record.commit)' must use the full 40-character lowercase commit hash."
+        }
+        if ($retroactiveSignOffs.ContainsKey($record.commit)) {
+            throw "Retroactive DCO sign-off for '$($record.commit)' is declared more than once."
+        }
+        $retroactiveSignOffs[$record.commit] = ([string]$record.signedOffBy).Trim()
+    }
+}
+
 $failures = [System.Collections.Generic.List[string]]::new()
 
 Push-Location $repoRoot
@@ -87,7 +169,10 @@ try {
             } |
             Select-Object -First 1
 
-        if ($null -eq $matchingTrailer) {
+        $hasRetroactiveSignOff = $retroactiveSignOffs.ContainsKey($commit) -and
+            $retroactiveSignOffs[$commit].Equals($expectedIdentity, [StringComparison]::OrdinalIgnoreCase)
+
+        if ($null -eq $matchingTrailer -and -not $hasRetroactiveSignOff) {
             $shortCommit = (& git rev-parse --short $commit) -join ''
             $failures.Add("$shortCommit must contain 'Signed-off-by: $expectedIdentity'.")
         }
