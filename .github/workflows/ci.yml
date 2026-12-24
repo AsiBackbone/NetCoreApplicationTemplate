@@ -667,6 +667,57 @@ jobs:
             ./artifacts/signature-policy-evidence/**/signature-policy-validation.json
           if-no-files-found: error
 
+  template-upgrade-test:
+    name: Template upgrade test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: ${{ env.EGRESS_POLICY }}
+          allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_SMOKE }}
+
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The original 2.11.17 application needs the .NET 10 SDK. global.json selects the SDK for the candidate.
+      - name: Setup .NET SDKs
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.405
+          global-json-file: global.json
+
+      - name: Test upgrade of a customized application
+        shell: pwsh
+        run: ./eng/Test-TemplateUpgrade.ps1 -OutputRoot ./artifacts/template-upgrade
+
+      - name: Summarize template upgrade test
+        if: always()
+        shell: pwsh
+        run: |
+          $report = './artifacts/template-upgrade/upgrade-report.md'
+          if (Test-Path -LiteralPath $report) {
+              Get-Content -LiteralPath $report -Raw | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          }
+
+      - name: Upload template upgrade report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: template-upgrade-report-${{ matrix.os }}
+          path: ./artifacts/template-upgrade
+          if-no-files-found: warn
+
   template-option-matrix-definition:
     name: Template option matrix definition
     runs-on: ubuntu-24.04

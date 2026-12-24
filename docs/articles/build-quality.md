@@ -250,14 +250,14 @@ Protected files should be added when they control security, trust boundaries, re
 
 ## Runner Egress Policy
 
-CI hardens the build, smoke-test and option-matrix jobs with [Harden-Runner](https://github.com/step-security/harden-runner). The policy is driven by the `EGRESS_POLICY` workflow environment variable and defaults to `block`, so outbound calls outside the applicable allow-list fail the job. Pull-request, push, tag and ordinary manual runs all use block mode unless a maintainer explicitly selects the diagnostic `audit` override.
+CI hardens the build, smoke-test, upgrade-test and option-matrix jobs with [Harden-Runner](https://github.com/step-security/harden-runner). The policy is driven by the `EGRESS_POLICY` workflow environment variable and defaults to `block`, so outbound calls outside the applicable allow-list fail the job. Pull-request, push, tag and ordinary manual runs all use block mode unless a maintainer explicitly selects the diagnostic `audit` override.
 
 `ci.yml` also carries the allow-lists the jobs are expected to need:
 
 | Variable | Used by | Covers |
 |:---|:---|:---|
 | `ALLOWED_ENDPOINTS_DOTNET` | Build validation, build repeatability, template option matrix | GitHub Actions infrastructure, the .NET SDK installer, and NuGet restore |
-| `ALLOWED_ENDPOINTS_SMOKE` | Template smoke test | The same endpoints, plus `aka.ms` (the `dotnet-install` channel redirect used on Windows and release-only macOS), the container registries used by the scaffolded Docker build and Compose run, and GitHub Container Registry for the pinned OWASP ZAP image ([Dynamic Application Security Testing](dynamic-application-security-testing.md)) |
+| `ALLOWED_ENDPOINTS_SMOKE` | Template smoke test, template upgrade test | The same endpoints, plus `aka.ms` (the `dotnet-install` channel redirect used on Windows and release-only macOS), the container registries used by the scaffolded Docker build and Compose run, and GitHub Container Registry for the pinned OWASP ZAP image ([Dynamic Application Security Testing](dynamic-application-security-testing.md)) |
 
 Harden-Runner enforces these lists in the default block mode. Audit mode records outbound calls without blocking them and therefore must be used only as a temporary diagnostic override, not as a way to make a failing change pass.
 

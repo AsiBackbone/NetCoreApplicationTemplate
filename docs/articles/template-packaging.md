@@ -287,6 +287,32 @@ The script generates everything in a temporary directory with its own template h
 
 `eng/Test-TemplateVersionComparison.ps1` tests the script with packages derived from a locally packed template. CI runs it on Linux and Windows.
 
+## Test an Upgrade With Local Customizations
+
+`eng/Test-TemplateUpgrade.ps1` checks that a customized application survives an upgrade to the template in this checkout. CI runs it on Linux and Windows. To run it locally, install the .NET SDKs that both template versions select: 10.0.4xx for 2.11.17 and the version in `global.json` for the candidate.
+
+```powershell
+./eng/Test-TemplateUpgrade.ps1
+```
+
+The script packs the template, or uses a package matching this checkout's version supplied with `-PackagePath`. It uses the application name from the [scaffold manifest](#golden-scaffold-manifest) so the comparison validates the candidate. A skipped manifest check fails the test. It then works in a temporary directory:
+
+1. It downloads the original package, 2.11.17, and checks its signature and pinned content hash.
+2. It generates a cookie/SQLite application and adds a custom library, a project reference, a package dependency, an application version, and an edited Razor page. The result must pass locked restore, Release build, and tests.
+3. It applies the patch from `eng/Compare-TemplateVersions.ps1` in a separate worktree, following the [upgrade guide](upgrade-generated-application.md).
+4. It checks all five customizations, rejects maintainer packaging properties in the upgraded `Directory.Build.props`, and compares the set of customized files against the candidate. Regenerated lock files are verified by locked restore. The Release build and tests must pass.
+
+Only conflicts with a fixed rule are resolved automatically: the application keeps its version in `Directory.Build.props`, and lock files are regenerated. Any other conflict stops the upgrade.
+
+Two negative cases confirm that the checks work:
+
+- **Dropped project reference.** The lost customization is reported and the Release build fails. Locked restore still succeeds, so it cannot be relied on to detect a missing project reference.
+- **Conflicting page edit.** The upgrade stops, names the page, and leaves it unchanged.
+
+Results go to a new directory under `artifacts/template-upgrade/` unless you set `-OutputRoot`. `upgrade-report.md` lists the versions, SDKs, conflicts, and checks, and is also written when the test fails. The `delta` directory holds the comparison report and patch. CI uploads both as an artifact.
+
+No 3.x package has been published, so the test crosses a major version. The report labels each step that an ordinary upgrade does not need as **Cross-major**, and says which steps the test does not exercise. It does not build the container image or migrate existing data. When a 3.x package is published, update the version and content hash at the top of the script and the .NET 10 SDK in the CI job.
+
 ## Uninstall the Template
 
 ```powershell
