@@ -1,0 +1,13 @@
+@model IReadOnlyList<ContosoPortal.Notices.PublicNotice>
+@{
+    ViewData["Title"] = "Public notices";
+}
+
+<h1>Public notices</h1>
+
+@foreach (var notice in Model)
+{
+    <h2>@notice.Title</h2>
+    <p><time datetime="@notice.PublishedOn.ToString("O")">@notice.PublishedOn.ToString("D")</time></p>
+    <p>@notice.Summary</p>
+}

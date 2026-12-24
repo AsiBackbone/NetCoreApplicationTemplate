@@ -394,6 +394,12 @@ jobs:
           $package = Get-ChildItem -Path ./artifacts/template-package -Filter *.nupkg | Select-Object -First 1
           ./eng/Test-TemplateVersionComparison.ps1 -PackagePath $package.FullName
 
+      - name: Test public feature example
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem -Path ./artifacts/template-package -Filter *.nupkg | Select-Object -First 1
+          ./eng/Test-PublicFeatureExample.ps1 -PackagePath $package.FullName
+
       - name: Scaffold consumer project
         shell: pwsh
         run: |

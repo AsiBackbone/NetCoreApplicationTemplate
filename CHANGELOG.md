@@ -55,6 +55,10 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   documentation site for unlinked pages, broken published URLs, blocked assets,
   unescaped markup, and unsafe URL schemes, with a table of what each
   documentation check covers. Linked eight pages it found unreachable (#813).
+* Added a tutorial that makes one read-only page public in a secured
+  application, with sample code in `examples/public-notices` and access tests.
+  `eng/Test-PublicFeatureExample.ps1` runs them in CI and checks that the example
+  is not in the template package or a default scaffold (#814).
 
 ### Changed
 
