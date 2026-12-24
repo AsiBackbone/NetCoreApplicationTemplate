@@ -92,7 +92,8 @@ post-publication verification gates succeed.
 
 Generated projects are not modified by later releases. Applications scaffolded
 from any `2.x` version continue to build and run independently of the template's
-release cadence.
+release cadence. To adopt changes from a newer template version, follow
+[Upgrade a Generated Application](docs/articles/upgrade-generated-application.md).
 
 See [SUPPORT.md](SUPPORT.md) for the complete support policy and version
 lifecycle.
@@ -235,6 +236,7 @@ dotnet test --configuration Release
 - [Production Deployment Checklist](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/production-deployment-checklist.html)
 - [Health Checks](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/health-checks.html)
 - [Template Packaging](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/template-packaging.html)
+- [Upgrade a Generated Application](docs/articles/upgrade-generated-application.md)
 - [Data Access](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/data-access.html)
 
 Build documentation locally:

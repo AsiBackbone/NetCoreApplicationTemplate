@@ -26,6 +26,11 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   omit the SQLite migration history. Consumers must generate and review
   provider-specific migrations instead of applying the SQLite history (#742).
 
+### Added
+
+* Added an upgrade guide for existing generated applications, with a worked
+  cookie/SQLite example, stop conditions, and rollback instructions (#807).
+
 ### Changed
 
 * Aligned the remaining release-assurance jobs on the reviewed Harden-Runner
