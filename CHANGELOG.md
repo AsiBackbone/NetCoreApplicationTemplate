@@ -38,6 +38,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Added `eng/Compare-TemplateVersions.ps1`, a read-only maintainer script that
   generates an application from two template versions and reports file,
   dependency, and configuration changes, with an optional Git patch (#809).
+* Added `eng/Test-TemplateUpgrade.ps1` and a CI job that upgrade a customized
+  cookie/SQLite application from the pinned 2.11.17 package to the local
+  candidate and report versions, conflicts, and cross-major steps (#810).
 
 ### Changed
 

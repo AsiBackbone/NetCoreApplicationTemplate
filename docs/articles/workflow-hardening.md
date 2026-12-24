@@ -35,6 +35,8 @@ The baseline applies Harden-Runner to:
 - every `template-smoke-test` operating-system leg, because those jobs install
   the produced template, restore generated projects, and on Linux build and run
   containers;
+- both `template-upgrade-test` operating-system legs, because they download a
+  published template package and restore, build, and test generated projects;
 - `template-option-matrix`, because it restores and builds generated consumer
   combinations;
 - `pack-template`, because release inputs are restored and built before the
@@ -105,6 +107,7 @@ operation, registry call, or release step cannot consume a runner indefinitely.
 | `build-validation` | 30 minutes | Allows cold restore, build, tests, tooling restore, and coverage generation with headroom. |
 | `build-repeatability` | 30 minutes | Allows two cold locked restores into separate empty package caches, two solution builds, and two template packs. |
 | `template-smoke-test` | 45 minutes | Cross-platform template generation plus Linux Docker build/start/health validation can be substantially slower on a cold runner. |
+| `template-upgrade-test` | 30 minutes | Allows cold restore, build, and tests of a generated application before and after an upgrade, with two SDK installs. |
 | `template-option-matrix` | 20 minutes | Existing bounded budget for one generated option combination. |
 | `pack-template` | 25 minutes | Covers locked restore, solution build, package creation, SBOM generation, and artifact upload. |
 | `publish-template` | 20 minutes | Covers approval-to-run publication work, package signing and verification, evidence upload/verification, OIDC login, and registry push. |
