@@ -16,6 +16,9 @@ The resulting commit message must contain a trailer matching the commit author:
 Signed-off-by: Contributor Name <contributor@example.com>
 ```
 
+The email address must match the commit author's. The name may be written differently, because GitHub merges can use a
+different form of the author's name than local commits do. Keep the whole trailer on one line.
+
 Every non-trivial human-authored commit created after adoption of this policy must carry the trailer. Merge commits produced by the repository platform and commits authored by identified automation accounts are exempt because they do not represent a separate human contribution; the human-authored changes they integrate remain subject to this policy.
 
 The prospective enforcement boundary is recorded in `.dco.json`. On a long-lived branch, repository automation

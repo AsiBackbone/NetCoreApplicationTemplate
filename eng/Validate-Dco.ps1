@@ -27,6 +27,7 @@ function Invoke-SelfTest {
         $signed = Invoke-TestGit rev-parse HEAD
         Invoke-TestGit commit --quiet --allow-empty -m 'Unsigned'
         $unsigned = Invoke-TestGit rev-parse HEAD
+        $empty = Invoke-TestGit rev-parse 'HEAD^{tree}'
 
         $record = @{ commit = $unsigned; signedOffBy = $author; certifiedOn = '2026-01-02' }
         $cases = @(
@@ -55,7 +56,29 @@ function Invoke-SelfTest {
                 throw "DCO self-test '$($case.Name)' expected pass=$($case.Pass) but got pass=$passed."
             }
         }
-        Write-Host "DCO validator self-test passed for $($cases.Count) cases."
+
+        $trailerCases = @(
+            @{ Name = 'same name and email'; Trailer = "Signed-off-by: $author"; Pass = $true }
+            @{ Name = 'different name, same email'; Trailer = 'Signed-off-by: T. Author <Author@example.test>'; Pass = $true }
+            @{ Name = 'same name, different email'; Trailer = 'Signed-off-by: Test Author <else@example.test>'; Pass = $false }
+            @{ Name = 'no email'; Trailer = 'Signed-off-by: Test Author'; Pass = $false }
+            @{ Name = 'no name'; Trailer = 'Signed-off-by: <author@example.test>'; Pass = $false }
+            @{ Name = 'wrapped onto two lines'; Trailer = "Signed-off-by: Test Author`n<author@example.test>"; Pass = $false }
+            @{ Name = 'co-author only'; Trailer = "Co-authored-by: $author"; Pass = $false }
+        )
+        foreach ($case in $trailerCases) {
+            $commit = Invoke-TestGit commit-tree $empty -p $base -m 'Change' -m $case.Trailer
+            Invoke-TestGit reset --quiet --hard $commit
+            $testPolicy = Join-Path $testRoot 'policy.json'
+            @{ version = 1; enforcementBaseCommit = $base } |
+                ConvertTo-Json | Set-Content -LiteralPath $testPolicy -Encoding utf8
+            & $PSCommandPath -PolicyPath $testPolicy -RepositoryRoot $testRoot *> $null
+            $passed = $LASTEXITCODE -eq 0
+            if ($passed -ne $case.Pass) {
+                throw "DCO trailer self-test '$($case.Name)' expected pass=$($case.Pass) but got pass=$passed."
+            }
+        }
+        Write-Host "DCO validator self-test passed for $($cases.Count + $trailerCases.Count) cases."
     }
     finally {
         Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue
@@ -159,12 +182,14 @@ try {
         }
 
         $expectedIdentity = "$authorName <$authorEmail>"
+        # Match on the email address: the same person's name can differ between local commits and GitHub merges.
+        # The trailer must still be a complete 'Name <email>' identity on one line.
         $matchingTrailer = [regex]::Matches(
             $message,
-            '(?im)^Signed-off-by:\s*(?<identity>.+?)\s*$') |
+            '(?im)^Signed-off-by:[ \t]*[^<>\s][^<>\r\n]*<(?<email>[^<>\s]+)>[ \t]*\r?$') |
             Where-Object {
-                $_.Groups['identity'].Value.Trim().Equals(
-                    $expectedIdentity,
+                $_.Groups['email'].Value.Equals(
+                    $authorEmail,
                     [StringComparison]::OrdinalIgnoreCase)
             } |
             Select-Object -First 1
