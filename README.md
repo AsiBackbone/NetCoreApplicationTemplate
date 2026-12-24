@@ -236,6 +236,7 @@ dotnet test --configuration Release
 - [Production Deployment Checklist](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/production-deployment-checklist.html)
 - [Health Checks](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/health-checks.html)
 - [Template Packaging](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/template-packaging.html)
+- [Tutorial: Add a Public Feature](docs/articles/public-feature-tutorial.md)
 - [Upgrade a Generated Application](docs/articles/upgrade-generated-application.md)
 - [Reconcile Dependencies and Lock Files](docs/articles/dependency-reconciliation.md)
 - [Keep a Template Baseline](docs/articles/baseline-branch.md)

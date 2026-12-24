@@ -95,7 +95,7 @@ The manifest check fails when:
 - An unexpected root-level file is generated.
 - The generated `.editorconfig` differs from the shared repository baseline.
 - Generated `Directory.Build.props` includes repository validation or template packaging properties. Keep the XML template condition around those properties in the repository file so MSBuild can read them here and the template engine omits them from consumer projects.
-- A maintainer-only path such as `.github/`, `.template.config/`, `.template.content/`, `docs/`, `eng/`, `scripts/`, `CHANGELOG.md`, `CITATION.cff`, `CONTRIBUTING.md`, `RELEASE.md`, or `SECURITY.md` appears in the scaffolded output.
+- A maintainer-only path such as `.github/`, `.template.config/`, `.template.content/`, `docs/`, `eng/`, `examples/`, `scripts/`, `CHANGELOG.md`, `CITATION.cff`, `CONTRIBUTING.md`, `RELEASE.md`, or `SECURITY.md` appears in the scaffolded output.
 - The generated consumer README contains repository maintainer content such as workflow badges or the current-release block.
 
 The manifest intentionally allows recursive content under `src/` and `tests/` because those folders are part of the consumer scaffold surface. Root-level additions should be added to `expectedFiles` only when they are intended public scaffold files.
@@ -346,7 +346,7 @@ Local repository install is useful during template development, but package-base
 
 ## CI Smoke Test
 
-The CI workflow packs the template package, installs the generated `.nupkg`, scaffolds a new project with `dotnet new netcoreapp-template`, validates the scaffolded output and its required lock files against the golden manifest, restores in locked mode, builds the generated output, runs generated tests, and uninstalls the template package.
+The CI workflow packs the template package, installs the generated `.nupkg`, scaffolds a new project with `dotnet new netcoreapp-template`, validates the scaffolded output and its required lock files against the golden manifest, restores in locked mode, builds the generated output, runs generated tests, and uninstalls the template package. It also adds the [public feature tutorial](public-feature-tutorial.md#how-this-tutorial-is-tested) to a separate generated application and runs its access tests.
 
 The smoke test runs on Linux and Windows for pull requests. Release tags add macOS, and package publication waits for
 that release-only check so path handling and package installation are validated across all supported runner
