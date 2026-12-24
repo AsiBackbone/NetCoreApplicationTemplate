@@ -120,6 +120,11 @@ if ($Generate) {
         )
         forbiddenContentPatterns = @(
             [ordered]@{
+                path = 'Directory.Build.props'
+                pattern = '<(ReleaseConfiguration|SolutionFile|TemplatePackageProject|TemplatePackageId|TemplateShortName|PublishedTemplatePackageVersion)\b'
+                description = 'maintainer packaging properties'
+            },
+            [ordered]@{
                 path = 'README.md'
                 pattern = 'github.com/AsiBackbone/NetCoreApplicationTemplate/actions'
                 description = 'repository maintainer workflow badges'

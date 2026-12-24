@@ -94,6 +94,7 @@ The manifest check fails when:
 - An expected consumer directory is missing.
 - An unexpected root-level file is generated.
 - The generated `.editorconfig` differs from the shared repository baseline.
+- Generated `Directory.Build.props` includes repository validation or template packaging properties. Keep the XML template condition around those properties in the repository file so MSBuild can read them here and the template engine omits them from consumer projects.
 - A maintainer-only path such as `.github/`, `.template.config/`, `.template.content/`, `docs/`, `eng/`, `scripts/`, `CHANGELOG.md`, `CITATION.cff`, `CONTRIBUTING.md`, `RELEASE.md`, or `SECURITY.md` appears in the scaffolded output.
 - The generated consumer README contains repository maintainer content such as workflow badges or the current-release block.
 

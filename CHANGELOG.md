@@ -8,6 +8,8 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Changed
 
+* Excluded repository validation and template packaging properties from
+  generated applications' Directory.Build.props (#809).
 * Updated the .NET 11 baseline to SDK 11.0.101, .NET/ASP.NET Core runtime 11.0.1,
   aligned Microsoft framework packages 11.0.1, and refreshed the digest-pinned
   SDK and ASP.NET runtime container images.

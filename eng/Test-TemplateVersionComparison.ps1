@@ -164,6 +164,8 @@ foreach ($variable in $environment.Keys) {
     $savedEnvironment[$variable] = [Environment]::GetEnvironmentVariable($variable, 'Process')
 }
 
+# Only clean up a directory this run created.
+New-Item -ItemType Directory -Path $testRoot | Out-Null
 try {
     New-Item -ItemType Directory -Path $testHome, $testTemp, $results, (Join-Path $testRoot 'fixtures') | Out-Null
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -267,6 +269,10 @@ try {
         Edit-Text (Join-Path $Content '.template.config/template.json') '"symbols": \{' '"symbols": { "fixtureNoise": { "type": "generated", "generator": "guid", "replaces": "FIXTURE-NOISE" },'
         Add-Content -LiteralPath (Join-Path $Content '.template.content/README.md') -Value 'FIXTURE-NOISE'
     }
+    $leakyTemplate = New-FixturePackage 'leaky' $baseVersion {
+        param($Content)
+        Edit-Text (Join-Path $Content 'Directory.Build.props') '<PropertyGroup>' '<PropertyGroup><TemplatePackageId>Fixture</TemplatePackageId>'
+    }
     $incompleteTemplate = New-FixturePackage 'incomplete' $baseVersion {
         param($Content)
         Remove-Item -LiteralPath (Join-Path $Content 'docker-compose.yml')
@@ -283,6 +289,7 @@ try {
         'wrong-package'       = @{ Arguments = $same + @($wrongId); Error = "contains 'Fixture\.OtherTemplate'" }
         'broken-template'     = @{ Arguments = $same + @($brokenTemplate); Error = 'dotnet new .* failed with exit code' }
         'variable-output'     = @{ Arguments = $same + @($variableTemplate); Error = 'generated different output for the same inputs: README\.md' }
+        'maintainer-leak'     = @{ Arguments = $same + @($leakyTemplate); Error = 'maintainer packaging properties' }
         'incomplete-scaffold' = @{ Arguments = $same + @($incompleteTemplate); Error = 'Expected scaffolded file was missing: docker-compose\.yml' }
         'occupied-output'     = @{ Arguments = $same + @($PackagePath, '-OutputRoot', (Join-Path $testRoot 'occupied')); Error = 'already exists' }
     }

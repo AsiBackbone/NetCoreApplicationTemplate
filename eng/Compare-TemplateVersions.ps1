@@ -557,8 +557,9 @@ foreach ($variable in $environment.Keys) {
 }
 
 $locationPushed = $false
+# A collision must fail before cleanup takes ownership of the directory.
+New-Item -ItemType Directory -Path $workspace | Out-Null
 try {
-    New-Item -ItemType Directory -Path $workspace | Out-Null
     Set-Content -LiteralPath $gitAttributes -Value ''
     Set-Content -LiteralPath $gitConfig -Value @"
 [core]
@@ -623,8 +624,11 @@ try {
     }
 
     New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
-    if ($Patch) { Copy-Item -LiteralPath $workspacePatch -Destination $patchPath }
-    Set-Content -LiteralPath $reportPath -Value $report -Encoding utf8
+    # Another comparison may have published results since the initial check.
+    $workspaceReport = Join-Path $workspace 'report.md'
+    Set-Content -LiteralPath $workspaceReport -Value $report -Encoding utf8
+    if ($Patch) { [IO.File]::Copy($workspacePatch, $patchPath, $false) }
+    [IO.File]::Copy($workspaceReport, $reportPath, $false)
 
     Write-Host "$($changedFiles.Count) file(s) differ. Report: $reportPath"
     if ($Patch) { Write-Host "Patch: $patchPath" }
