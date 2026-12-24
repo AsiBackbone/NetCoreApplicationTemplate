@@ -2,7 +2,9 @@
 
 ## Status
 
-Proposed on 2026-12-24 for the 3.0.0 release line.
+Accepted on 2026-12-24 for the 3.0.0 release line.
+
+Decision owner: [@cdcavell](https://github.com/cdcavell), repository and package publishing owner.
 
 This record evaluates [issue #811](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/811). It changes no template option, package content, or generated output. Any implementation needs its own decision.
 
@@ -169,7 +171,7 @@ The prototype could keep default output unchanged, so compatibility is not the r
 - The option is itself a generation input. A comparison would also have to know whether the file was requested, which adds the kind of input the record is meant to preserve.
 - The option matrix, scaffold manifest, and comparison and upgrade tests would each have to cover it.
 
-This proposal affects none of these. Existing applications and packages keep working as they are.
+This decision affects none of these. Existing applications and packages keep working as they are.
 
 ## Consequences
 

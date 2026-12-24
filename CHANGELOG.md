@@ -46,7 +46,7 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Added `eng/Test-TemplateUpgrade.ps1` and a CI job that upgrade a customized
   cookie/SQLite application from the pinned 2.11.17 package to the local
   candidate and report versions, conflicts, and cross-major steps (#810).
-* Added proposed ADR-0007, which evaluates recording template generation inputs
+* Added ADR-0007, which evaluates recording template generation inputs
   and recommends an external maintenance record over a new template option (#811).
 
 ### Changed
