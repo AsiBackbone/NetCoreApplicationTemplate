@@ -372,6 +372,12 @@ jobs:
           dotnet new install $package.FullName
           dotnet new list netcoreapp-template
 
+      - name: Test template version comparison
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem -Path ./artifacts/template-package -Filter *.nupkg | Select-Object -First 1
+          ./eng/Test-TemplateVersionComparison.ps1 -PackagePath $package.FullName
+
       - name: Scaffold consumer project
         shell: pwsh
         run: |

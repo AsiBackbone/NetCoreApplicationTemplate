@@ -8,6 +8,8 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Changed
 
+* Excluded repository validation and template packaging properties from
+  generated applications' Directory.Build.props (#809).
 * Updated the .NET 11 baseline to SDK 11.0.101, .NET/ASP.NET Core runtime 11.0.1,
   aligned Microsoft framework packages 11.0.1, and refreshed the digest-pinned
   SDK and ASP.NET runtime container images.
@@ -33,6 +35,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Added a guide to optional template baselines, covering a two-directory
   comparison, a protected baseline branch with version tags, sample GitHub
   rulesets, and separate baseline and integration reviews (#808).
+* Added `eng/Compare-TemplateVersions.ps1`, a read-only maintainer script that
+  generates an application from two template versions and reports file,
+  dependency, and configuration changes, with an optional Git patch (#809).
 
 ### Changed
 

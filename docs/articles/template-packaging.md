@@ -94,6 +94,7 @@ The manifest check fails when:
 - An expected consumer directory is missing.
 - An unexpected root-level file is generated.
 - The generated `.editorconfig` differs from the shared repository baseline.
+- Generated `Directory.Build.props` includes repository validation or template packaging properties. Keep the XML template condition around those properties in the repository file so MSBuild can read them here and the template engine omits them from consumer projects.
 - A maintainer-only path such as `.github/`, `.template.config/`, `.template.content/`, `docs/`, `eng/`, `scripts/`, `CHANGELOG.md`, `CITATION.cff`, `CONTRIBUTING.md`, `RELEASE.md`, or `SECURITY.md` appears in the scaffolded output.
 - The generated consumer README contains repository maintainer content such as workflow badges or the current-release block.
 
@@ -241,6 +242,50 @@ dotnet new install NetCoreApplicationTemplate
 The .NET SDK updates the installed template package when the package identity matches and the new package version is higher.
 
 This updates only the template used for *new* projects. It does not change applications you already generated. To bring template changes into an existing application, see [Upgrade a Generated Application](upgrade-generated-application.md).
+
+## Compare Two Template Versions
+
+`eng/Compare-TemplateVersions.ps1` shows maintainers what changes in a generated application between two package versions. It needs a checkout of this repository, PowerShell 7.4 or later, Git, and the .NET SDK selected by `global.json`. Consumers without a checkout can follow the [two-directory comparison](baseline-branch.md#two-directory-comparison).
+
+Compare two published versions:
+
+```powershell
+./eng/Compare-TemplateVersions.ps1 -Original 2.11.15 -Candidate 2.11.17
+```
+
+Compare a published version with a [locally packed](#pack-the-template-package) candidate, using other options, and also write a patch:
+
+```powershell
+$candidate = (Get-ChildItem ./artifacts/template-package/*.nupkg).FullName
+./eng/Compare-TemplateVersions.ps1 `
+  -Original 2.11.17 `
+  -Candidate $candidate `
+  -Name ContosoPortal `
+  -AuthProvider none `
+  -DbProvider sqlserver `
+  -OutputRoot ./artifacts/template-comparison/2.11.17-to-candidate `
+  -Patch
+```
+
+`-Original` and `-Candidate` each take an exact version or the path of a `.nupkg` file. Versions are downloaded from NuGet.org and their signatures verified. Local files are not signature-checked. The defaults are `ContosoSecurityPortal`, `cookie`, and `sqlite`, and only combinations in the [option matrix](template-option-matrix.md) are accepted.
+
+| Output | Contents |
+|:---|:---|
+| `report.md` | Package hashes, inputs, every added, deleted, and edited file, and the dependency and configuration values that changed |
+| `template.patch` | With `-Patch`, a Git patch from the original scaffold to the candidate; empty when they are identical |
+
+Results go to a new directory under `artifacts/template-comparison/` unless you set `-OutputRoot`. Existing results are never overwritten.
+
+Exit code 0 means the comparison completed, whether or not the versions differ. Any failure returns a nonzero exit code and writes no report. The script stops when:
+
+- the name or options are not supported, or a package cannot be found, verified, or identified;
+- generation fails, or the output does not match the selected options;
+- two runs of the same package with the same inputs differ; or
+- a candidate with this checkout's version does not match the [scaffold manifest](#golden-scaffold-manifest). The manifest check applies only to the default name.
+
+The script generates everything in a temporary directory with its own template hives and Git repository, then deletes it. It does not change your installed templates, your working tree, or an existing application. The patch is for review: it describes a pristine scaffold, so apply it to an application only through the [upgrade guide](upgrade-generated-application.md).
+
+`eng/Test-TemplateVersionComparison.ps1` tests the script with packages derived from a locally packed template. CI runs it on Linux and Windows.
 
 ## Uninstall the Template
 

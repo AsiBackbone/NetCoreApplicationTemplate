@@ -26,6 +26,8 @@ git diff --no-index -- original candidate
 
 Exit code 1 means the directories differ, which is expected here. The output contains only template changes, because neither directory has ever held your code. Continue with step 3 of the upgrade guide, and delete both directories afterwards.
 
+With a checkout of the NCAT repository, `eng/Compare-TemplateVersions.ps1` generates both scaffolds and [reports the differences](template-packaging.md#compare-two-template-versions) in one command.
+
 ## Protected baseline branch
 
 The branch `ncat-baseline` holds generated output and nothing else. Each commit is one template version, marked with a tag that never moves. Your application's work stays on `main`.
