@@ -10,6 +10,8 @@ on:
     paths:
       - '**/*.md'
       - 'docs/**'
+      # DocFX builds the API reference from these sources and their XML comments.
+      - 'src/**'
       - 'scripts/Ensure-PublishedHtmlMetadata.ps1'
       - 'scripts/Validate-ApiReference.ps1'
       - 'scripts/Validate-LandingPage.ps1'
