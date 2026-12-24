@@ -24,7 +24,7 @@ Use a new virtual machine or container, so that existing templates, NuGet settin
 - PowerShell 7.4 or later, Git, and `curl`; and
 - access to GitHub and NuGet.org.
 
-Run all commands in PowerShell, in one session unless a step says otherwise:
+Run all commands in PowerShell, in one session unless a step says otherwise. Start in a new, empty directory. Stop on a failed command and record the failure before continuing. Use a fresh directory for each review so an old package, installed template, or comparison report cannot be mistaken for this run's output.
 
 ```powershell
 git clone --branch release/3.0.0 https://github.com/AsiBackbone/NetCoreApplicationTemplate.git
@@ -35,30 +35,40 @@ To repeat an earlier review, also check out the commit it recorded.
 
 ## 2. Identify the SDK and the package
 
-Version 3.0.0 was not on NuGet.org when this guide was written, so pack it from the commit under review:
+Choose one package source. For a locally packed candidate, check out the commit under review. For a published release, check out the corresponding tag (for example, `git switch --detach v3.0.0`) **before** recording the commit and SDK. Run these checks for either source:
 
 ```powershell
 git rev-parse HEAD
 git status --porcelain
 dotnet --version
 $PSVersionTable.PSVersion.ToString()
-
-dotnet pack ./eng/NetCoreApplicationTemplate.Template.csproj --configuration Release --output ./artifacts/template-package
-$package = (Resolve-Path ./artifacts/template-package/NetCoreApplicationTemplate.3.0.0.nupkg).Path
-(Get-FileHash -Algorithm SHA256 $package).Hash
+git --version
 ```
 
-Expected: `git status` prints nothing, `dotnet --version` prints 11.0.101 or a later 11.0.1xx patch, and the package file is named for version 3.0.0.
+Expected: `git status` prints nothing and `dotnet --version` prints 11.0.101 or a later 11.0.1xx patch.
 
-Record all of these values. The commit identifies the candidate. The hash identifies only the file you packed, because [two packs of the same commit differ as files](build-quality.md#expected-differences). A locally packed file is also unsigned.
+**Local candidate.** Version 3.0.0 was not on NuGet.org when this guide was written. To evaluate it from source, pack the checked-out commit:
 
-**After 3.0.0 is published**, review the published package instead. Check out the `v3.0.0` tag, then download the package and verify its signature:
+```powershell
+dotnet pack ./eng/NetCoreApplicationTemplate.Template.csproj --configuration Release --output ./artifacts/template-package
+$package = (Resolve-Path ./artifacts/template-package/NetCoreApplicationTemplate.3.0.0.nupkg).Path
+```
+
+**Published release.** After 3.0.0 is published, use this block instead of packing locally:
 
 ```powershell
 dotnet package download NetCoreApplicationTemplate@3.0.0 --output packages
 $package = (Resolve-Path ./packages/netcoreapplicationtemplate/3.0.0/netcoreapplicationtemplate.3.0.0.nupkg).Path
 dotnet nuget verify --all $package
 ```
+
+**For either source**, record the file hash alongside the commit and tool versions:
+
+```powershell
+(Get-FileHash -Algorithm SHA256 $package).Hash
+```
+
+The hash identifies the exact file used in this review. A locally packed file is unsigned, and [two packs of the same commit can differ as files](build-quality.md#expected-differences). The comparison script labels any path supplied through `$package` as a local file, even when you downloaded it. Retain the verification output separately for a published release.
 
 ## 3. Reproduce the comparison
 
@@ -77,7 +87,7 @@ Expected in `artifacts/evaluation/published/report.md`:
 | 2.11.17 scaffold tree | `6d54e193f67f60df0459af0cbdb7d0248d46abd4` |
 | Files | 0 added, 0 deleted, 3 edited: `Directory.Build.props`, `Dockerfile`, and the test project's `packages.lock.json` |
 
-The scaffold tree is a Git tree ID, so it changes if any generated file changes.
+The scaffold tree is a Git tree ID after line-ending normalization. The expected IDs above use Git's SHA-1 object format.
 
 Then compare the latest published 2.x package with the candidate:
 
@@ -122,7 +132,7 @@ Set-Location NcatReview
 dotnet restore NcatReview.slnx --locked-mode
 dotnet build NcatReview.slnx --configuration Release --no-restore
 dotnet test --solution NcatReview.slnx --configuration Release --no-build --no-restore
-dotnet run --project src/NcatReview.Web --launch-profile http
+dotnet run --project src/NcatReview.Web --configuration Release --no-build --launch-profile http
 ```
 
 The restore, build, and tests should succeed with no failed tests. Record the test count. The build warns that it cannot find a Git repository, which is expected here.
@@ -149,7 +159,7 @@ curl -i http://localhost:5195/health/ready
 
 The first four responses must carry the eight default headers in the [security header contract](security-headers.md#v10-security-header-contract). The health responses carry only `X-Content-Type-Options` from that list.
 
-Stop the application with `Ctrl+C`. When you have finished your report, delete the checkout, `NcatReview`, and `ncat-review-hive`.
+Stop the application with `Ctrl+C`. Save the report and any supporting evidence outside the disposable directory before removing it.
 
 ## Claims and evidence
 
@@ -255,6 +265,7 @@ Copy this template into your report. Fill in every row, including the ones that 
 | Package SHA-256 | |
 | .NET SDK | |
 | PowerShell | |
+| Git | |
 | Operating system and architecture | |
 
 ## Results
