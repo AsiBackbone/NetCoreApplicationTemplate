@@ -239,7 +239,7 @@ Review and merge the branch through your normal process. For the example:
 git -C ContosoPortal merge --no-ff --no-edit upgrade/ncat-2.11.17
 ```
 
-For the *next* upgrade, the original is a fresh 2.11.17 scaffold. Your repository has no commit that matches it exactly, so in step 5 compare it with this upgrade commit and expect to see only your local edits.
+For the *next* upgrade, the original is a fresh 2.11.17 scaffold. Your repository has no commit that matches it exactly, so in step 5 compare it with this upgrade commit and expect to see only your local edits. If you upgrade regularly, a [baseline branch](baseline-branch.md) keeps a matching commit for every version.
 
 ## Roll back
 
