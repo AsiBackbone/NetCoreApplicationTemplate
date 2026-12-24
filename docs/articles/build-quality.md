@@ -43,7 +43,7 @@ This keeps package drift visible, makes dependency review easier, and ensures sc
 
 `RestorePackagesWithLockFile` is enabled for every project. Each project therefore keeps a `packages.lock.json` beside its project file, including projects emitted by the `dotnet new` template.
 
-Repository, generated-scaffold, and Docker restores use `dotnet restore --locked-mode`. CI first verifies that every project has a lock file so a missing file cannot be silently generated during a supposedly locked restore. After an intentional dependency change, run `dotnet restore --force-evaluate`, review the lock-file diff, and commit it with the dependency update.
+Repository, generated-scaffold, and Docker restores use `dotnet restore --locked-mode`. CI first verifies that every project has a lock file so a missing file cannot be silently generated during a supposedly locked restore. After an intentional dependency change, run `dotnet restore --force-evaluate`, review the lock-file diff, and commit it with the dependency update. Locked restore does not detect every stale lock file; [Reconcile Dependencies and Lock Files](dependency-reconciliation.md#what-locked-restore-does-not-catch) lists the exceptions.
 
 ## Package Source Mapping
 

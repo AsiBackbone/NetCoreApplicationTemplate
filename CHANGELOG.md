@@ -48,6 +48,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   candidate and report versions, conflicts, and cross-major steps (#810).
 * Added ADR-0007, which evaluates recording template generation inputs
   and recommends an external maintenance record over a new template option (#811).
+* Added a guide to reconciling central package versions and lock files during a
+  template upgrade, and extended `eng/Test-TemplateUpgrade.ps1` to check internal
+  version ranges and detect stale lock files (#812).
 
 ### Changed
 

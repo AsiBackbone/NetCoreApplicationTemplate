@@ -300,12 +300,13 @@ The script packs the template, or uses a package matching this checkout's versio
 1. It downloads the original package, 2.11.17, and checks its signature and pinned content hash.
 2. It generates a cookie/SQLite application and adds a custom library, a project reference, a package dependency, an application version, and an edited Razor page. The result must pass locked restore, Release build, and tests.
 3. It applies the patch from `eng/Compare-TemplateVersions.ps1` in a separate worktree, following the [upgrade guide](upgrade-generated-application.md).
-4. It checks all five customizations, rejects maintainer packaging properties in the upgraded `Directory.Build.props`, and compares the set of customized files against the candidate. Regenerated lock files are verified by locked restore. The Release build and tests must pass.
+4. It checks all five customizations, rejects maintainer packaging properties in the upgraded `Directory.Build.props`, and compares the set of customized files against the candidate. Regenerated lock files must keep the application's internal version ranges and its own package, and locked restore must leave them unchanged. The Release build and tests must pass.
 
 Only conflicts with a fixed rule are resolved automatically: the application keeps its version in `Directory.Build.props`, and lock files are regenerated. Any other conflict stops the upgrade.
 
-Two negative cases confirm that the checks work:
+These negative cases confirm that the checks work:
 
+- **Stale lock file.** After a central version changes, locked restore fails with `NU1004` and does not rewrite the lock files. After the application version changes, regenerating the lock files shows the difference. See [Reconcile Dependencies and Lock Files](dependency-reconciliation.md#what-locked-restore-does-not-catch).
 - **Dropped project reference.** The lost customization is reported and the Release build fails. Locked restore still succeeds, so it cannot be relied on to detect a missing project reference.
 - **Conflicting page edit.** The upgrade stops, names the page, and leaves it unchanged.
 
