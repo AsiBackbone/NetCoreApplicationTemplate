@@ -25,7 +25,8 @@ The published-site validator was added to close the gaps below. The other checks
 
 | Risk | Caught by |
 |:---|:---|
-| Entry points to a missing file, folder, or anchor, or uses the wrong case | Strict DocFX build |
+| Relative entry points to a missing file, folder, or anchor, or uses the wrong case | Strict DocFX build |
+| Full published URL in navigation points to a missing page or anchor | **New**: published-site validator checks the target in the built site |
 | API namespace is missing or unexpected | API reference validator |
 | Page is published but nothing links to it | **New**: published-site validator |
 | Entry uses an unsafe URL scheme | **New**: published-site validator |
@@ -46,6 +47,7 @@ The published-site validator was added to close the gaps below. The other checks
 |:---|:---|
 | Missing image, or a file that is not a DocFX resource | Strict DocFX build |
 | Missing `srcset` image | Offline link check |
+| Remote image in a `srcset` candidate, including a list without spaces after descriptors and commas | **New**: published-site validator |
 | Script from another origin | Landing-page validator |
 | Image, frame, media, or stylesheet from another origin, which the Content Security Policy blocks | **New**: published-site validator |
 
@@ -56,6 +58,7 @@ The published-site validator was added to close the gaps below. The other checks
 | Inline script or event handler that the policy does not allow | Landing-page validator |
 | Type name such as `List<string>` outside a code span, which a browser reads as a tag and hides | **New**: published-site validator |
 | Page title or structured data that a template change leaves unescaped | **New**: published-site validator. The landing-page validator checks only the homepage's structured data |
+| Empty or malformed JSON in a structured data block | **New**: published-site validator checks JSON syntax. It does not validate the JSON-LD vocabulary |
 
 ### URL schemes
 

@@ -148,7 +148,8 @@ function Test-StructuredData {
     }
 
     try {
-        [void](ConvertFrom-Json -InputObject $Json)
+        # ConvertFrom-Json accepts empty input, comments and trailing commas.
+        [System.Text.Json.JsonDocument]::Parse($Json).Dispose()
     }
     catch {
         $Errors.Add("$Source has structured data that is not valid JSON.")
@@ -169,6 +170,27 @@ function Get-NavigationLinks {
     }
 }
 
+function Get-SrcsetUrls {
+    param([string]$Value)
+
+    # Commas inside a URL (including data URLs) are content. A trailing comma
+    # or the comma after a width/density descriptor ends the candidate.
+    $position = 0
+    $token = [regex]'\G[,\s]*(?<url>[^,\s]\S*)'
+    while ($position -lt $Value.Length) {
+        $match = $token.Match($Value, $position)
+        if (-not $match.Success) { break }
+        $url = $match.Groups['url'].Value
+        $position += $match.Length
+        $url.TrimEnd(',')
+        if (-not $url.EndsWith(',')) {
+            $comma = $Value.IndexOf(',', $position)
+            if ($comma -lt 0) { break }
+            $position = $comma + 1
+        }
+    }
+}
+
 function Test-PublishedSite {
     param([string]$SiteRoot, [System.Collections.Generic.List[string]]$Errors)
 
@@ -182,13 +204,18 @@ function Test-PublishedSite {
     $documents = [System.Collections.Generic.List[string]]::new()
     $linked = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $absoluteLinks = [System.Collections.Generic.List[object]]::new()
-    $anchors = @{}
+    $anchors = [System.Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
 
     foreach ($path in $published | Where-Object { $_ -match '(^|/)toc\.json$' }) {
         foreach ($href in Get-NavigationLinks (Get-Content -LiteralPath (Join-Path $SiteRoot $path) -Raw)) {
             Test-Link $href $path $Errors
             $target = Resolve-SiteTarget $href $path
-            if ($target) { [void]$linked.Add($target.Path) }
+            if ($target) {
+                [void]$linked.Add($target.Path)
+                if (Get-UrlScheme $href) {
+                    $absoluteLinks.Add([pscustomobject]@{ Source = $path; Url = $href; Target = $target })
+                }
+            }
         }
     }
 
@@ -236,7 +263,7 @@ function Test-PublishedSite {
             foreach ($name in $sameOriginAttributes[$element.Name] ?? @()) {
                 if (-not $attributes.ContainsKey($name)) { continue }
                 $urls = if ($name -eq 'srcset') {
-                    @($attributes[$name] -split ',\s+' | ForEach-Object { ($_.Trim() -split '\s+')[0] })
+                    Get-SrcsetUrls $attributes[$name]
                 }
                 else { @($attributes[$name]) }
 
@@ -282,6 +309,17 @@ function Invoke-SelfTest {
     # Each case is a defect and its correction, in the form DocFX 2.81.0 renders it. The defect must report an error
     # that matches Error, and nothing else; the correction must pass.
     $cases = @(
+        @{ Name = 'missing published navigation page'; Error = 'does not publish nope.html'
+           Toc = $toc.Replace('https://github.com/AsiBackbone', "$base/nope.html"); FixedToc = $toc }
+        @{ Name = 'missing navigation fragment'; Error = "has no 'nope' anchor"
+           Toc = $toc.Replace('guide.html', "$base/guide.html#nope"); FixedToc = $toc.Replace('guide.html', "$base/guide.html#top") }
+        @{ Name = 'compact srcset with a remote second image'; Error = 'Content Security Policy blocks'
+           Body = '<img srcset="images/x.svg 1x,https://example.com/x.svg 2x">'
+           Fixed = '<img srcset="data:image/png;base64,AAAA 1x,images/x.svg 2x">' }
+        @{ Name = 'structured data with trailing comma'; Error = 'not valid JSON'
+           Json = '{"name":"Home",}'; FixedJson = '{"name":"Home"}' }
+        @{ Name = 'empty structured data'; Error = 'not valid JSON'
+           Json = ''; FixedJson = '{}' }
         @{ Name = 'page missing from navigation'; Error = 'no navigation entry or other page links to it'
            Toc = $toc.Replace('guide.html', 'https://example.com/'); FixedToc = $toc }
         @{ Name = 'javascript: URL in navigation'; Error = 'published links may use only'
@@ -327,8 +365,8 @@ function Invoke-SelfTest {
 
     $failures = [System.Collections.Generic.List[string]]::new()
     $testRoot = Join-Path ([System.IO.Path]::GetTempPath()) "published-site-$([guid]::NewGuid().ToString('N'))"
+    [void](New-Item -ItemType Directory -Path $testRoot)
     try {
-        [void](New-Item -ItemType Directory -Path $testRoot)
         foreach ($case in $cases) {
             foreach ($prefix in '', 'Fixed') {
                 $title = $case["${prefix}Title"] ?? 'Home'
