@@ -51,6 +51,10 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Added a guide to reconciling central package versions and lock files during a
   template upgrade, and extended `eng/Test-TemplateUpgrade.ps1` to check internal
   version ranges and detect stale lock files (#812).
+* Added `scripts/Validate-PublishedSite.ps1`, which checks the built
+  documentation site for unlinked pages, broken published URLs, blocked assets,
+  unescaped markup, and unsafe URL schemes, with a table of what each
+  documentation check covers. Linked eight pages it found unreachable (#813).
 
 ### Changed
 
