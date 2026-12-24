@@ -17,6 +17,8 @@ The results come from DocFX 2.81.0 and Lychee 0.24.2. Each risk was tested by ad
 
 The published-site validator was added to close the gaps below. The other checks already existed. `scripts/Validate-DocFxStrictBuild.ps1` fails CI if a workflow stops building with warnings as errors.
 
+The link validation workflow runs on pull requests that change documentation or anything under `src/`, because DocFX builds the API reference from that source and its comments.
+
 ## Coverage
 
 "New" marks a gap that the earlier checks missed and the published-site validator now reports.
@@ -37,6 +39,7 @@ The published-site validator was added to close the gaps below. The other checks
 |:---|:---|
 | Relative link to a missing file or anchor, in Markdown or raw HTML | Strict DocFX build |
 | Unresolved `<xref:...>` reference | Strict DocFX build |
+| Unresolved `cref`, or a broken relative link, in an API comment | Strict DocFX build |
 | Full `https://asibackbone.github.io/NetCoreApplicationTemplate/...` URL to a missing page or anchor | **New**: published-site validator. Previously the online check found a missing page only after merge, and never checked the anchor |
 | Root-relative link such as `/README.md`, which leaves the site's path once published | **New**: published-site validator. The offline check accepts it when the file exists in the repository |
 | Link with an empty destination | **New**: published-site validator |
@@ -74,15 +77,12 @@ These risks have no automated check. Review them by hand.
 
 | Risk | Why it is not checked |
 |:---|:---|
-| API comment changes in a pull request that touches only `src/` | The link validation workflow runs only when documentation files change. DocFX first builds these comments in the next documentation pull request, or when publishing from `main` |
 | Undefined Markdown reference such as `[text][missing]`, or a mistyped alert such as `[!NOPE]` | DocFX publishes them as ordinary text without a warning |
 | Unresolved `@Uid` shorthand | DocFX leaves it as text, because it can also be an account name. Use `<xref:...>`, which DocFX does check |
 | Type name that is also an HTML element, such as `Task<Data>` | It cannot be told apart from intended markup |
 | Missing image in a CSS `url(...)` | No current page or stylesheet in this repository uses one |
 | Navigation built by JavaScript, search, and visual layout | The checks read files and do not run a browser |
 | External sites that change or go offline | Only the weekly online check requests them |
-
-The first limitation could be removed by also running the link validation workflow for changes under `src/`. That would add a full documentation build to every code pull request, so it is left as a separate decision.
 
 ## Run the checks locally
 
