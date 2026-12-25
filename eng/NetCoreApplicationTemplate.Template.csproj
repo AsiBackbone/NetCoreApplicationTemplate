@@ -14,8 +14,8 @@
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>PACKAGE-README.md</PackageReadmeFile>
     <PackageIcon>PACKAGE-ICON.png</PackageIcon>
-    <PackageReleaseNotes>Patch 2.11.17 keeps the template on .NET 10 while applying exact Azure Linux package fixes for the HIGH vulnerabilities that stopped 2.11.16 publication. The template targets net10.0.</PackageReleaseNotes>
-    <VersionPrefix>2.11.17</VersionPrefix>
+    <PackageReleaseNotes>Patch 2.11.18 refreshes the pinned .NET SDK 10.0.405 Docker build image digest. The final runtime image, net10.0 target and template options remain unchanged.</PackageReleaseNotes>
+    <VersionPrefix>2.11.18</VersionPrefix>
     <VersionSuffix></VersionSuffix>
     <Version>$(VersionPrefix)</Version>
     <PackageType>Template</PackageType>

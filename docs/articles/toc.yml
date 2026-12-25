@@ -77,6 +77,8 @@
 
 - name: Release & Compatibility
   items:
+    - name: 2.11.18 Release Notes
+      href: release-notes-21118.md
     - name: 2.11.17 Release Notes
       href: release-notes-21117.md
     - name: 2.11.16 Release Notes
