@@ -6,6 +6,13 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ## Unreleased
 
+## 2.11.18 - 2026-12-25
+
+### Changed
+
+* Refreshed the Docker build stage's pinned .NET SDK 10.0.405 image digest from `75e4e16` to `20ea3ff`.
+  The final ASP.NET runtime image and the Azure Linux package fixes introduced in 2.11.17 remain unchanged.
+
 ## 2.11.17 - 2026-12-19
 
 ### Security
