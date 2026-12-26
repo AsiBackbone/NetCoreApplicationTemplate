@@ -151,6 +151,13 @@ The following work established the preview baseline on 2026-12-02.
   serviceable on `main`. Existing generated applications are unchanged, and
   rollback consists of returning to the latest published 2.x package.
 
+## 2.11.19 - 2026-12-25
+
+### Security
+
+* Pinned Azure Linux 3.0 runtime packages `icu` to `72.1.0.3-3.azl3` and `krb5` to `1.21.3-9.azl3`
+  to address the five HIGH findings that blocked 2.11.18 publication. The container scan threshold is unchanged.
+
 ## 2.11.18 - 2026-12-25
 
 ### Changed
