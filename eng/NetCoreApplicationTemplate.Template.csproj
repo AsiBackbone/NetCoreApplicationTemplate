@@ -14,8 +14,8 @@
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>PACKAGE-README.md</PackageReadmeFile>
     <PackageIcon>PACKAGE-ICON.png</PackageIcon>
-    <PackageReleaseNotes>Patch 2.11.18 refreshes the pinned .NET SDK 10.0.405 Docker build image digest. The final runtime image, net10.0 target and template options remain unchanged.</PackageReleaseNotes>
-    <VersionPrefix>2.11.18</VersionPrefix>
+    <PackageReleaseNotes>Patch 2.11.19 pins Azure Linux ICU and Kerberos security updates in the final .NET 10 image to address the five HIGH findings that blocked 2.11.18 publication. The template retains the SDK 10.0.405 image refresh.</PackageReleaseNotes>
+    <VersionPrefix>2.11.19</VersionPrefix>
     <VersionSuffix></VersionSuffix>
     <Version>$(VersionPrefix)</Version>
     <PackageType>Template</PackageType>

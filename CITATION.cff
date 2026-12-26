@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata below."
 title: "NetCoreApplicationTemplate"
-version: "2.11.18"
+version: "2.11.19"
 date-released: "2026-12-25"
 repository-code: "https://github.com/AsiBackbone/NetCoreApplicationTemplate"
 url: "https://AsiBackbone.github.io/NetCoreApplicationTemplate/"
