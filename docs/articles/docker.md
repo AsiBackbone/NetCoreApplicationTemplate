@@ -24,7 +24,7 @@ The Dockerfile uses a multi-stage build:
 The Azure Linux 3.0 runtime image remains on the Microsoft-supported .NET 10 line, runs as the built-in non-root .NET
 container user, and exposes port `8080`.
 
-The final stage installs exact Azure Linux security builds for `expat`, `pcre2`, and `zstd-libs` before switching to
+The final stage installs exact Azure Linux security builds for `expat`, `icu`, `krb5`, `pcre2`, and `zstd-libs` before switching to
 the non-root user. These bounded upgrades cover fixes that became available before the pinned Microsoft ASP.NET image
 was refreshed. The package cache is removed in the same image layer. A later base-image digest refresh should remove
 the explicit upgrade layer only after the replacement image contains the same or newer package builds and passes the

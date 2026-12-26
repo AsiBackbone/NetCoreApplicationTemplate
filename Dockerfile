@@ -31,6 +31,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0-azurelinux3.0@sha256:1d1cc18e4952d44d4
 RUN tdnf --refresh install -y \
         expat-2.10.0-3.azl3 \
         expat-libs-2.10.0-3.azl3 \
+        icu-72.1.0.3-3.azl3 \
+        krb5-1.21.3-9.azl3 \
         libpcre2-16-0-10.49-1.azl3 \
         libpcre2-32-0-10.49-1.azl3 \
         libpcre2-8-0-10.49-1.azl3 \
