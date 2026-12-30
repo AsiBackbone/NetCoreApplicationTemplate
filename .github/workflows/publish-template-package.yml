@@ -418,6 +418,29 @@ jobs:
             -Repository $env:REPOSITORY `
             -IncludeNegativeChecks
 
+      # CI validates a separately packed candidate. Install and exercise the
+      # exact signed bytes attached to the GitHub Release before the
+      # irreversible NuGet push, so a defect stops here (#746).
+      - name: Validate exact GitHub Release package from a clean environment
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $verificationRoot = Join-Path $env:RUNNER_TEMP 'template-package-signature-verification'
+          $package = @(Get-ChildItem -LiteralPath $verificationRoot -Filter '*.nupkg' -File)
+          if ($package.Count -ne 1) { throw "Expected one GitHub Release package; found $($package.Count)." }
+
+          ./eng/Test-CleanTemplatePackageConsumer.ps1 `
+            -PackagePath $package[0].FullName `
+            -WorkRoot ./artifacts/github-release-template-consumer
+
+      - name: Upload GitHub Release package consumer evidence
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: github-release-template-consumer-evidence
+          path: ./artifacts/github-release-template-consumer/**/consumer-validation.json
+          if-no-files-found: error
+
       - name: Resolve package source
         id: source
         shell: bash

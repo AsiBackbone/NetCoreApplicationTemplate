@@ -190,6 +190,7 @@ try {
         packageId = $packageId
         packageVersion = $PackageVersion
         packageSource = $PackageSource
+        installedPackageSha256 = $(if ($PackagePath) { (Get-FileHash -LiteralPath $resolvedPackage -Algorithm SHA256).Hash.ToLowerInvariant() } else { $null })
         verificationPackageSha256 = $(if ($VerificationPackagePath) { (Get-FileHash -LiteralPath $VerificationPackagePath -Algorithm SHA256).Hash.ToLowerInvariant() } else { $null })
         sdkVersion = (& dotnet --version)
         configuration = $configuration

@@ -20,7 +20,7 @@ installation never rewrites generated source.
 
 | Review area | Disposition | Evidence |
 |:---|:---|:---|
-| #739 SDK, dependency and scaffold baseline | Fixed | SDK 11.0.100, `net11.0`, C# 15, central dependency/build authority, locked restore and six-option scaffold baseline. |
+| #739 SDK, dependency and scaffold baseline | Fixed | SDK 11.0.101 (originally validated on 11.0.100), `net11.0`, C# 15, central dependency/build authority, locked restore and six-option scaffold baseline. |
 | #740 CSRF, token handling and external authentication | Fixed | Global antiforgery retained; OAuth/OIDC/SAML success and rejection boundaries, OIDC freshness, `SaveTokens=false` and ordinal external-login identity are tested and documented. |
 | #741 configuration precedence and generated security posture | Fixed | Chained/environment empty-value behavior, all six generated authorization postures and non-Development host/proxy/Data Protection/OIDC rules are tested. |
 | #742 EF Core/provider and audit contract | Fixed | SQL Server compatibility level 150, provider-specific migration boundaries, SQLite/SQL Server validation and unchanged audit-completion v1 vectors. |
@@ -29,7 +29,7 @@ installation never rewrites generated source.
 | #779 deliberate native OpenAPI enhancement | Fixed | Native OpenAPI is configuration-driven, Development-on/non-Development-off, version-aware, contract-tested and adds no interactive UI dependency. |
 | #745 HTTP, telemetry and runtime edge cases | Fixed or demonstrated non-applicable | Serialized OTLP and real Kestrel tests cover applicable behavior. Legacy ConcurrencyLimiter and application DateOnly/TimeOnly parsing findings were not present. |
 | #747 container, CPU and test runner | Fixed for candidate implementation; publication evidence transferred | Digest-pinned x64/ARM64 execution, non-root posture, mounts, liveness, DAST and Microsoft.Testing.Platform behavior passed. Exact published image evidence remains a release-workflow gate. |
-| #746 installation, package trust and release evidence | Pre-publication implementation fixed; post-publication blocked by sequencing | Exact candidate installation, all-six matrix and positive/negative signature policy passed. GitHub Release and NuGet.org-served package verification require publication. |
+| #746 installation, package trust and release evidence | Pre-publication implementation fixed; post-publication blocked by sequencing | Exact candidate installation, all-six matrix and positive/negative signature policy passed. The publish workflow tests the exact GitHub Release package before the NuGet push. GitHub Release and NuGet.org-served package verification require publication. |
 
 No review finding is silently omitted. Publication-dependent work remains open
 instead of being classified as fixed on candidate-only evidence.
@@ -72,9 +72,30 @@ The NCAT and AsiBackbone adapter copies of the audit-completion v1 fixture are
 byte-identical at SHA-256
 `8421CEC20271CE88B132DE7C95B73877D9E14E3D20B93F45C4922EECD0A4898E`.
 
-Before release authorization, run the same full hosted matrix for the stable
-candidate commit and link that run here or in issue #748. Local success is
-necessary but does not replace the protected hosted gates.
+### Evidence for the current pins
+
+The evidence above predates SDK 11.0.101, runtime 11.0.1, the refreshed
+container digests and later template changes, so it does not cover the current
+candidate. Hosted CI run
+[51871032197](https://github.com/AsiBackbone/NetCoreApplicationTemplate/actions/runs/51871032197)
+passed on 2026-12-26 at commit `a372792` with those pins. It covered the build,
+repository tests, repeatability, Linux x64 and Windows smoke jobs, all six option
+combinations, the clean package consumer, and the 2.x upgrade test.
+
+Its signature-policy job also passed, but that version of the negative checks
+could accept an unrelated installation failure. The checks now require the
+specific NuGet diagnostic for each case.
+
+That run did not include macOS or native ARM64. The maintainer decided on
+2026-12-30 not to require a full-platform run for 3.0.0, because GitHub-hosted
+macOS capacity is limited. macOS runs once, on the release tag, before NuGet
+publication. Native ARM64 last passed on 2026-12-04 with the earlier SDK and
+container digests, so ARM64 on the current pins is untested.
+
+Before release authorization, merge the final dependency updates, then confirm CI
+passed for the resulting exact stable candidate commit and link that run here or
+in issue #748. A run from before those updates does not cover the release. Local success is necessary but
+does not replace the protected hosted gates.
 
 ## Contract and version consistency
 
@@ -89,14 +110,15 @@ necessary but does not replace the protected hosted gates.
   version rather than rewritten vectors.
 - `3.0.0` is aligned across package/assembly/file identity, package README,
   changelog, release notes, citation metadata and Zenodo metadata. README and
-  support-policy current-release markers remain at published 2.11.13 until the
+  support-policy current-release markers remain at the published 2.x release until the
   post-release synchronization workflow observes a successful stable release.
 
 ## Container and deployment assurance
 
-The release candidate retains the validated SDK and runtime image digests. If
-either pin changes, rerun native x64/ARM64 smoke, runtime isolation, liveness,
-DAST and scanning before authorization.
+The SDK and runtime image digests changed after the 2026-12-04 validation. If
+either pin changes again, rerun native x64 smoke, runtime isolation, liveness,
+DAST and scanning before authorization. Operators deploying to ARM64 must
+validate their own image on that platform.
 
 Production approval must separately review exact proxy and host trust,
 read-only root filesystem policy and required writable mounts, deployed CPU/OS
@@ -108,7 +130,8 @@ shape but is not a certification of an operator's production environment.
 After the maintainer decision and protected stable publication:
 
 1. Verify the exact GitHub Release package manifest, hashes, Sigstore bundle and
-   provenance.
+   provenance, and confirm the clean six-option consumer check of that package
+   passed before the NuGet push.
 2. Separately download the repository-signed NuGet.org bytes, run
    `dotnet nuget verify --all`, install exact ID/version in a clean environment,
    and restore/build/test all six generated applications.
