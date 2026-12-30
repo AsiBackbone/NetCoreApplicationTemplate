@@ -265,6 +265,48 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
+    /// Verifies that the exact GitHub Release package is signature-checked and exercised by the clean consumer before
+    /// the irreversible NuGet push, and that the NuGet-served package is verified separately afterward.
+    /// </summary>
+    [Fact]
+    public void TemplatePackageWorkflow_ValidatesReleaseAndServedPackagesAroundNuGetPush()
+    {
+        string packageWorkflow = File.ReadAllText(Path.Combine(
+            GetSolutionRoot(),
+            ".github",
+            "workflows",
+            "publish-template-package.yml"));
+
+        int signatureIndex = packageWorkflow.IndexOf(
+            "- name: Verify published template package signature from anonymous download",
+            StringComparison.Ordinal);
+        int releaseConsumerIndex = packageWorkflow.IndexOf(
+            "- name: Validate exact GitHub Release package from a clean environment",
+            StringComparison.Ordinal);
+        int pushIndex = packageWorkflow.IndexOf("- name: Publish template package\n", StringComparison.Ordinal);
+        int servedVerifyIndex = packageWorkflow.IndexOf(
+            "- name: Download and verify the NuGet-served package",
+            StringComparison.Ordinal);
+        int servedConsumerIndex = packageWorkflow.IndexOf(
+            "- name: Validate published NuGet package from a clean environment",
+            StringComparison.Ordinal);
+
+        Assert.True(
+            signatureIndex >= 0 &&
+            releaseConsumerIndex > signatureIndex &&
+            pushIndex > releaseConsumerIndex &&
+            servedVerifyIndex > pushIndex &&
+            servedConsumerIndex > servedVerifyIndex);
+
+        string releaseConsumerStep = packageWorkflow[releaseConsumerIndex..pushIndex];
+        Assert.Contains("'template-package-signature-verification'", releaseConsumerStep, StringComparison.Ordinal);
+        Assert.Contains("Test-CleanTemplatePackageConsumer.ps1", releaseConsumerStep, StringComparison.Ordinal);
+        Assert.Contains("-PackagePath", releaseConsumerStep, StringComparison.Ordinal);
+        Assert.Contains("dotnet nuget verify --all", packageWorkflow[servedVerifyIndex..servedConsumerIndex], StringComparison.Ordinal);
+        Assert.Contains("-VerificationPackagePath", packageWorkflow[servedConsumerIndex..], StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Verifies that automated publication accepts only a tag on the current protected main pull-request commit.
     /// </summary>
     [Fact]

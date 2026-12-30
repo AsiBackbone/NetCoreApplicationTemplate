@@ -100,8 +100,9 @@ inspect serialized OTLP data and exercise representative real-Kestrel protocol,
 forwarded-header, error-handling, compression and rate-limiting behavior.
 
 The generated containers use digest-pinned .NET 11 SDK and ASP.NET Core images.
-Native Linux x64 and ARM64 smoke jobs validate build, non-root execution,
-explicit writable mounts, liveness and OWASP ZAP. Development Compose is not a
+Native Linux x64 smoke jobs validate build, non-root execution, explicit
+writable mounts, liveness and OWASP ZAP. Native ARM64 passed the same checks on
+an earlier 3.0.0 candidate but is not part of the release gate. Development Compose is not a
 production read-only-root certification; review the deployment preflight for
 host/proxy trust, filesystem mounts, target CPU/OS and readiness behavior.
 

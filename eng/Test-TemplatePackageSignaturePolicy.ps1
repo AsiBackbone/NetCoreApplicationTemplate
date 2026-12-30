@@ -41,10 +41,16 @@ function Invoke-Dotnet {
 }
 
 function Assert-SignaturePolicyFailure {
-    param([Parameter(Mandatory)][string]$Output, [Parameter(Mandatory)][string]$Case)
+    param(
+        [Parameter(Mandatory)][string]$Output,
+        [Parameter(Mandatory)][string]$Case,
+        [Parameter(Mandatory)][string]$ExpectedDiagnostic
+    )
 
-    if ($Output -notmatch '(?i)(signature|NU30[0-9]{2}|integrity|trusted signer)') {
-        throw "$Case failed, but diagnostics did not identify a signature-policy or integrity cause."
+    # Match the specific diagnostic. A general word such as "signature" also matches
+    # the evidence path or unrelated certificate warnings, so any failure would pass.
+    if (-not $Output.Contains($ExpectedDiagnostic, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "$Case failed, but diagnostics did not contain the expected cause '$ExpectedDiagnostic'."
     }
 }
 
@@ -134,7 +140,8 @@ try {
 
     Invoke-Dotnet -Arguments @('nuget', 'verify', '--all', $signedPackage) | Out-Null
     $outcomes.signedPackageVerification = 'passed'
-    Invoke-Dotnet -Arguments @('nuget', 'verify', '--all', $tamperedPackage) -ExpectFailure | Out-Null
+    $failure = Invoke-Dotnet -Arguments @('nuget', 'verify', '--all', $tamperedPackage) -ExpectFailure
+    Assert-SignaturePolicyFailure -Output $failure -Case 'Tampered signed package verification' -ExpectedDiagnostic 'NU3008'
     $outcomes.tamperedSignedPackage = 'rejected'
 
     $acceptUnsigned = Join-Path $contexts 'accept-unsigned'
@@ -150,7 +157,7 @@ try {
     Push-Location $requireUnsigned
     try {
         $failure = Invoke-Dotnet -Arguments @('new', 'install', "$packageId::$candidateVersion", '--add-source', $unsignedFeed, '--debug:custom-hive', (Join-Path $requireUnsigned 'hive'), '--prerelease', '--diagnostics') -ExpectFailure -Quiet
-        Assert-SignaturePolicyFailure -Output $failure -Case 'Unsigned package under require mode'
+        Assert-SignaturePolicyFailure -Output $failure -Case 'Unsigned package under require mode' -ExpectedDiagnostic 'The package is unsigned'
     } finally { Pop-Location }
     $outcomes.unsignedRequireMode = 'rejected'
 
@@ -167,7 +174,7 @@ try {
     Push-Location $requireUntrusted
     try {
         $failure = Invoke-Dotnet -Arguments @('new', 'install', "$packageId::$PublishedVersion", '--add-source', $signedFeed, '--debug:custom-hive', (Join-Path $requireUntrusted 'hive'), '--diagnostics') -ExpectFailure -Quiet
-        Assert-SignaturePolicyFailure -Output $failure -Case 'Signed package outside trusted-signer policy'
+        Assert-SignaturePolicyFailure -Output $failure -Case 'Signed package outside trusted-signer policy' -ExpectedDiagnostic 'NU3034'
     } finally { Pop-Location }
     $outcomes.signedUntrustedRequireMode = 'rejected'
 
@@ -176,7 +183,7 @@ try {
     Push-Location $tampered
     try {
         $failure = Invoke-Dotnet -Arguments @('new', 'install', "$packageId::$PublishedVersion", '--add-source', $tamperedFeed, '--debug:custom-hive', (Join-Path $tampered 'hive'), '--diagnostics') -ExpectFailure -Quiet
-        Assert-SignaturePolicyFailure -Output $failure -Case 'Tampered signed package install'
+        Assert-SignaturePolicyFailure -Output $failure -Case 'Tampered signed package install' -ExpectedDiagnostic 'NU3008'
     } finally { Pop-Location }
     $outcomes.tamperedInstall = 'rejected'
 

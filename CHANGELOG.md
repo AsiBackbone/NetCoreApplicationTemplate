@@ -13,6 +13,8 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   include a development key.
 * Removed an unused .NET 10 runtime stage from the generated Dockerfile. The
   built image is unchanged.
+* Removed the release checklist step that required a full-platform manual CI run.
+  macOS still runs only for release tags (#746).
 * Excluded repository validation and template packaging properties from
   generated applications' Directory.Build.props (#809).
 * Updated the .NET 11 baseline to SDK 11.0.101, .NET/ASP.NET Core runtime 11.0.1,
@@ -25,6 +27,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   token now keep their original `404`, `405`, or `500` status and error page
   instead of returning an empty `400`. Only the error page is exempt from
   antiforgery validation; other actions still require a token (#830).
+* The signature-policy negative tests now require the specific unsigned,
+  untrusted-signer, or integrity diagnostic. Any installation failure could
+  pass before, because the evidence path itself contained a matching word (#746).
 
 ### Breaking changes
 
@@ -58,6 +63,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Added a guide to reconciling central package versions and lock files during a
   template upgrade, and extended `eng/Test-TemplateUpgrade.ps1` to check internal
   version ranges and detect stale lock files (#812).
+* The protected publish workflow now installs the exact signed GitHub Release
+  package in a clean environment and tests all six scaffold combinations before
+  the NuGet push. It previously checked only the package served afterward (#746).
 * Added `scripts/Validate-PublishedSite.ps1`, which checks the built
   documentation site for unlinked pages, broken published URLs, blocked assets,
   unescaped markup, and unsafe URL schemes, with a table of what each
