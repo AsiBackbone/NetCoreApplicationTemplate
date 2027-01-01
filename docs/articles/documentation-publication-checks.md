@@ -71,6 +71,26 @@ The link validation workflow runs on pull requests that change documentation or 
 | Any other scheme except `https:` and `mailto:`, including `data:`, `vbscript:`, `file:`, and `http:` | **New**: published-site validator |
 | `<meta http-equiv="refresh">` inside page content | **New**: published-site validator |
 
+## C# examples
+
+DocFX publishes C# code without compiling it. CI builds and runs the examples in these articles in a generated application:
+
+| Article | Source of the code | Script |
+|:---|:---|:---|
+| [Add a Public Feature](public-feature-tutorial.md) | `examples/public-notices` | `eng/Test-PublicFeatureExample.ps1` |
+| [Audit Accountability Integration](audit-accountability-integration.md) | `examples/audit-articles` | `eng/Test-ArticleExamples.ps1` |
+| [Durable Audit-Completion Outbox](audit-completion-outbox.md) | `examples/audit-articles` | `eng/Test-ArticleExamples.ps1` |
+| [Audit Reconciliation, Integrity Health, and Recovery](audit-reconciliation.md) | `examples/audit-articles` | `eng/Test-ArticleExamples.ps1` |
+| [DbContext Audit State Isolation](dbcontext-audit-state-isolation.md) | `examples/audit-articles` | `eng/Test-ArticleExamples.ps1` |
+
+Both scripts fail when the code in an article differs from its source. Change both together. To run the article check from the repository root:
+
+```powershell
+./eng/Test-ArticleExamples.ps1
+```
+
+Examples in other articles are not compiled. Most are short fragments.
+
 ## Known limitations
 
 These risks have no automated check. Review them by hand.
