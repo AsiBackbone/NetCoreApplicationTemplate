@@ -3,6 +3,7 @@ using ContosoPortal.Infrastructure.Data.Auditing;
 namespace ContosoPortal.Web.Tests;
 
 // The publisher from docs/articles/audit-completion-outbox.md
+// Begin example audit-completion-outbox.md:4
 public sealed class ArchiveCompletionPublisher(IArchiveClient archive) : IApplicationAuditCompletionPublisher
 {
     public string Destination => "accountability-archive";
@@ -15,6 +16,7 @@ public sealed class ArchiveCompletionPublisher(IArchiveClient archive) : IApplic
         return ApplicationAuditCompletionPublishResult.Success();
     }
 }
+// End example
 
 /// <summary>
 /// The application's own client for the archive.

@@ -199,6 +199,7 @@ public sealed class AuditArticleExamplesTests : IDisposable
     {
         public static ApplicationAuditContext CreateContext()
         {
+            // Begin example audit-accountability-integration.md:1
             ApplicationAuditContext context = new(
                 actorId: "user-123",
                 actorType: ApplicationAuditActorTypes.Human,
@@ -209,6 +210,7 @@ public sealed class AuditArticleExamplesTests : IDisposable
                 traceId: Activity.Current?.TraceId.ToString(),
                 spanId: Activity.Current?.SpanId.ToString(),
                 decisionAuditRecordId: "decision-abc");
+            // End example
             return context;
         }
 
@@ -218,23 +220,29 @@ public sealed class AuditArticleExamplesTests : IDisposable
             IApplicationMutationManifestVerifier manifestVerifier,
             CancellationToken cancellationToken)
         {
+            // Begin example audit-accountability-integration.md:2
             IReadOnlyCollection<AuditRecord> retainedBatch = await dbContext.AuditRecords
                 .Where(record => record.MutationBatchId == receipt.MutationBatchId)
                 .ToListAsync(cancellationToken);
 
             bool corresponds = manifestVerifier.Verify(receipt, retainedBatch);
+            // End example
             return corresponds;
         }
 
         public static void AddValuePolicy(IServiceCollection services)
         {
+            // Begin example audit-accountability-integration.md:3
             services.AddScoped<IApplicationAuditValuePolicy, ApplicationAuditValuePolicy>();
+            // End example
         }
 
         public static void AddAuditedTransactions(IServiceCollection services, IConfiguration configuration)
         {
+            // Begin example audit-accountability-integration.md:4
             services.AddApplicationInfrastructureDataAccess(configuration);
             services.AddApplicationAuditedTransactions();
+            // End example
         }
 
         public static async Task<ApplicationAuditedTransactionResult> SaveOrderAsync(
@@ -242,6 +250,7 @@ public sealed class AuditArticleExamplesTests : IDisposable
             Order order,
             CancellationToken cancellationToken)
         {
+            // Begin example audit-accountability-integration.md:5
             ApplicationAuditedTransactionResult result = await auditedTransaction.ExecuteAsync(
                 (dbContext, cancellationToken) =>
                 {
@@ -259,6 +268,7 @@ public sealed class AuditArticleExamplesTests : IDisposable
                     return Task.CompletedTask;
                 },
                 cancellationToken: cancellationToken);
+            // End example
             return result;
         }
     }
@@ -268,6 +278,7 @@ public sealed class AuditArticleExamplesTests : IDisposable
     {
         public static void AddWebOutbox(IServiceCollection services, IConfiguration configuration)
         {
+            // Begin example audit-completion-outbox.md:1
             services.AddApplicationDataAccess(configuration);
             services.AddApplicationAuditCompletionOutbox(options =>
             {
@@ -275,13 +286,16 @@ public sealed class AuditArticleExamplesTests : IDisposable
                 options.BatchSize = 25;
                 options.MaxRetryAttempts = 5;
             });
+            // End example
         }
 
         public static void AddInfrastructureOutbox(IServiceCollection services, IConfiguration configuration)
         {
+            // Begin example audit-completion-outbox.md:2
             services.AddApplicationInfrastructureDataAccess(configuration);
             services.AddApplicationAuditedTransactions();
             services.AddApplicationAuditCompletionOutboxCore();
+            // End example
         }
 
         public static async Task<ApplicationAuditedTransactionResult> SaveOrderAsync(
@@ -290,6 +304,7 @@ public sealed class AuditArticleExamplesTests : IDisposable
             Order order,
             CancellationToken cancellationToken)
         {
+            // Begin example audit-completion-outbox.md:3
             ApplicationAuditedTransactionResult result = await auditedTransaction.ExecuteAsync(
                 (dbContext, cancellationToken) =>
                 {
@@ -305,6 +320,7 @@ public sealed class AuditArticleExamplesTests : IDisposable
                         cancellationToken);
                 },
                 cancellationToken: cancellationToken);
+            // End example
             return result;
         }
     }
@@ -314,6 +330,7 @@ public sealed class AuditArticleExamplesTests : IDisposable
     {
         public static void AddReconciliation(WebApplicationBuilder builder)
         {
+            // Begin example audit-reconciliation.md:1
             builder.Services.AddApplicationAuditCompletionOutbox();
             builder.Services.AddApplicationAuditReconciliation(options =>
             {
@@ -327,14 +344,17 @@ public sealed class AuditArticleExamplesTests : IDisposable
                 options.HealthWarningFindingCount = 1;
                 options.HealthUnhealthyFindingCount = 10;
             });
+            // End example
         }
 
         public static async Task<ApplicationAuditReconciliationSummary> ReconcileAsync(
             IApplicationAuditReconciler reconciler,
             CancellationToken cancellationToken)
         {
+            // Begin example audit-reconciliation.md:2
             ApplicationAuditReconciliationSummary summary =
                 await reconciler.ReconcileAsync(cancellationToken);
+            // End example
             return summary;
         }
 
@@ -343,6 +363,7 @@ public sealed class AuditArticleExamplesTests : IDisposable
             Guid findingId,
             CancellationToken cancellationToken)
         {
+            // Begin example audit-reconciliation.md:3
             await reconciler.RecordRemediationAsync(
                 findingId,
                 new ApplicationAuditReconciliationRemediationRequest(
@@ -351,6 +372,7 @@ public sealed class AuditArticleExamplesTests : IDisposable
                     EvidenceReference: "incident-2026-0042",
                     ResolveFinding: true),
                 cancellationToken);
+            // End example
         }
     }
 
@@ -362,6 +384,7 @@ public sealed class AuditArticleExamplesTests : IDisposable
             IApplicationMutationAuditReceiptRegistry receiptRegistry,
             CancellationToken cancellationToken)
         {
+            // Begin example dbcontext-audit-state-isolation.md:1
             await using ApplicationDbContext first = await factory.CreateDbContextAsync(cancellationToken);
             await using ApplicationDbContext second = await factory.CreateDbContextAsync(cancellationToken);
 
@@ -372,6 +395,7 @@ public sealed class AuditArticleExamplesTests : IDisposable
                 receiptRegistry.GetLastCompletedReceipt(first);
             ApplicationMutationAuditReceipt? secondReceipt =
                 receiptRegistry.GetLastCompletedReceipt(second);
+            // End example
             return (firstReceipt, secondReceipt);
         }
     }

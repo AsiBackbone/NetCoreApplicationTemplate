@@ -7,7 +7,7 @@ Builds and runs the C# examples from the audit articles in a disposable applicat
 Checks that every C# block in the covered articles appears unchanged in examples/audit-articles. It then generates a
 cookie/SQLite application, adds those files to its test project, and runs their tests.
 
-To cover another article, add it to $articles and add its code to the example files.
+To cover another article, add it to $articles and mark its code in the example files in article order.
 
 Everything happens in a temporary directory, which is deleted afterwards. Installed templates are not changed.
 
@@ -58,30 +58,38 @@ function Get-NormalizedText {
 
 $exampleFiles = @(Get-ChildItem -LiteralPath $example -Filter '*.cs' -File -Recurse)
 if ($exampleFiles.Count -eq 0) { throw "No example files were found in '$example'." }
-$sources = @($exampleFiles | ForEach-Object { "`n$(Get-NormalizedText $_.FullName)`n" })
+$sources = @{}
+foreach ($file in $exampleFiles) {
+    $source = Get-NormalizedText $file.FullName
+    $pattern = '(?ms)^( *)// Begin example (\S+)\n(.*?)\n\1// End example$'
+    foreach ($region in [regex]::Matches($source, $pattern)) {
+        $indent = $region.Groups[1].Value
+        $sources.Add($region.Groups[2].Value, ($region.Groups[3].Value -replace "(?m)^$indent", ''))
+    }
+}
 
 # An article shows each example without the indentation it has inside a method or class.
 foreach ($article in $articles) {
     $text = Get-NormalizedText (Join-Path $repositoryRoot "docs/articles/$article")
-    $blocks = @([regex]::Matches($text, '(?ims)^[ \t]*```[ \t]*(?:csharp|cs|c#)\b[^\n]*\n(.*?)\n[ \t]*```[ \t]*$'))
+    $blocks = @([regex]::Matches($text, '(?ims)^[ \t]*(`{3,}|~{3,})[ \t]*(?:csharp|cs|c#)(?=[ \t\n])[^\n]*\n(.*?)\n[ \t]*\1[ \t]*$'))
     if ($blocks.Count -eq 0) { throw "No C# examples were found in docs/articles/$article." }
 
+    $index = 0
     foreach ($block in $blocks) {
-        $code = $block.Groups[1].Value
-        $found = $false
-        foreach ($indent in 0, 4, 8, 12) {
-            $indented = $code -replace '(?m)^(?=[^\n])', (' ' * $indent)
-            if ($sources | Where-Object { $_.Contains("`n$indented`n") }) { $found = $true; break }
-        }
-
-        if (-not $found) {
+        $index++
+        $key = "${article}:$index"
+        $code = $block.Groups[2].Value
+        if ($sources[$key] -cne $code) {
             $line = $text.Substring(0, $block.Index).Split("`n").Count
-            throw "The C# example at docs/articles/${article}:$line is not in examples/audit-articles. Make the same change in both places.`n$code"
+            throw "The C# example at docs/articles/${article}:$line does not match region $key in examples/audit-articles. Make the same change in both places.`n$code"
         }
+        $sources.Remove($key)
     }
 
     Write-Host "Passed: all $($blocks.Count) examples in $article match the example files"
 }
+
+if ($sources.Count) { throw "Missing article examples: $($sources.Keys -join ', ')" }
 
 $workspace = Join-Path ([System.IO.Path]::GetTempPath()) "nca-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
 New-Item -ItemType Directory -Path $workspace | Out-Null
