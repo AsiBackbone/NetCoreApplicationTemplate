@@ -400,6 +400,14 @@ jobs:
           $package = Get-ChildItem -Path ./artifacts/template-package -Filter *.nupkg | Select-Object -First 1
           ./eng/Test-PublicFeatureExample.ps1 -PackagePath $package.FullName
 
+      # The examples do not depend on the platform, so one run is enough.
+      - name: Test article examples
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem -Path ./artifacts/template-package -Filter *.nupkg | Select-Object -First 1
+          ./eng/Test-ArticleExamples.ps1 -PackagePath $package.FullName
+
       - name: Scaffold consumer project
         shell: pwsh
         run: |

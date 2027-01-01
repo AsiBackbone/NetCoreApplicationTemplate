@@ -157,7 +157,7 @@ ApplicationAuditedTransactionResult result = await auditedTransaction.ExecuteAsy
     },
     (dbContext, receipt, cancellationToken) =>
     {
-        dbContext.Add(new ApplicationAuditCompletionOutboxEntry
+        dbContext.Add(new OrderAuditCompletion
         {
             MutationBatchId = receipt.MutationBatchId,
             ManifestHash = receipt.MutationManifestHash,
@@ -168,7 +168,7 @@ ApplicationAuditedTransactionResult result = await auditedTransaction.ExecuteAsy
     cancellationToken: cancellationToken);
 ```
 
-The example outbox type is host-owned. NCAT does not prescribe its schema or downstream delivery protocol.
+`OrderAuditCompletion` is a host-owned entity that you define and map in the application's model. NCAT does not prescribe its schema or downstream delivery protocol. To use the entity and delivery that NCAT supplies instead, see [Durable Audit-Completion Outbox](audit-completion-outbox.md).
 
 ### Transaction ownership
 
