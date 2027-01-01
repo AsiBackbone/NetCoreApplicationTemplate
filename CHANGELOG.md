@@ -20,6 +20,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Updated the .NET 11 baseline to SDK 11.0.101, .NET/ASP.NET Core runtime 11.0.1,
   aligned Microsoft framework packages 11.0.1, and refreshed the digest-pinned
   SDK and ASP.NET runtime container images.
+* Updated the pinned .NET SDK 11.0.101 and ASP.NET Core 11.0.1 image digests to
+  Microsoft's 2026-12-21 rebuilds. The earlier runtime image contained glibc and
+  shadow packages with HIGH vulnerabilities that the rebuild fixes (#748).
 
 ### Fixed
 

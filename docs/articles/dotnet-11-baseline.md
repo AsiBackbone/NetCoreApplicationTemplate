@@ -27,8 +27,8 @@ an application that was already generated.
 | Package version | `3.0.0-preview.1` |
 | Test runner | Microsoft Testing Platform with Microsoft.NET.Test.Sdk 18.12.0 |
 | Local tools | DocFX 2.81.0 and ReportGenerator 5.6.1 |
-| Build container | `mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d` |
-| Runtime container | `mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30` |
+| Build container | `mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831` |
+| Runtime container | `mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:7307feb1b08419ff3d001b9f0280fbc090f5ec31f8de3caddac5b460e9e284a9` |
 
 GitHub Actions installs the SDK from `global.json`, so workflow jobs and local
 builds share the same feature-band authority. The local tool manifest cannot
