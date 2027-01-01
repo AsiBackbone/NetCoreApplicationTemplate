@@ -21,6 +21,11 @@
       "commit": "dc25ffadc97e228d56123b60355a2ed695e53106",
       "signedOffBy": "Christopher D. Cavell <28095137+cdcavell@users.noreply.github.com>",
       "certifiedOn": "2026-12-24"
+    },
+    {
+      "commit": "4d01eeed31681a29239aed4f52829aefb77eb508",
+      "signedOffBy": "Christopher D. Cavell <28095137+cdcavell@users.noreply.github.com>",
+      "certifiedOn": "2027-01-01"
     }
   ]
 }
