@@ -11,7 +11,7 @@
     not the SourceLink NuGet package below.
   -->
 
-    <suppress until="2027-01-31Z">
+    <suppress until="2027-02-28Z">
         <notes>
             <![CDATA[
       CVE-2012-2055 is a mass-assignment flaw in GitHub Enterprise before
