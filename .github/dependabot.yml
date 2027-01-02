@@ -15,8 +15,8 @@ updates:
     commit-message:
       prefix: "chore"
       include: "scope"
-    # Keep framework-coupled packages on .NET 11 during the isolated 3.0
-    # validation cycle. Servicing updates remain enabled; .NET 12 requires a
+    # Keep framework-coupled packages on .NET 11 for the 3.x release line.
+    # Servicing updates remain enabled; .NET 12 requires a
     # separate deliberate migration.
     ignore:
       - dependency-name: "Microsoft.AspNetCore.*"
@@ -43,15 +43,13 @@ updates:
       - dependency-name: "System.Security.Cryptography.Pkcs"
         update-types:
           - "version-update:semver-major"
-      # Temporary: remain on the .NET 10-aligned Serilog packages.
-      # Remove in January 2027 when the .NET 11 migration begins.
+      # These two Serilog packages follow the .NET major version.
       - dependency-name: "Serilog.AspNetCore"
-        versions:
-          - "[11.0.0,)"
-
+        update-types:
+          - "version-update:semver-major"
       - dependency-name: "Serilog.Settings.Configuration"
-        versions:
-          - "[11.0.0,)"
+        update-types:
+          - "version-update:semver-major"
     groups:
       microsoft-aspnetcore:
         patterns:
