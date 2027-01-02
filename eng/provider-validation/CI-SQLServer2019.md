@@ -12,6 +12,10 @@ or `release/3.0.0`, or in a push to either branch. The workflow file lists the
 paths. It can also be started manually from either branch. The job is skipped for
 a manual run on any other branch. It is not a required check for merging to `main`.
 
+Harden-Runner blocks outbound connections that are not on the workflow's
+allow-list. If a legitimate endpoint is blocked, follow the
+[runner egress policy](../../docs/articles/build-quality.md#runner-egress-policy).
+
 Open the Actions run named **EF Core 11 provider integration validation** and
 review the job output and the `sqlserver2019-provider-validation-*` artifact.
 A successful job requires the six packaged scaffold combinations, real SQL

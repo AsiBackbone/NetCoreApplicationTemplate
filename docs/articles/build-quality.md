@@ -259,6 +259,8 @@ CI hardens the build, smoke-test, upgrade-test and option-matrix jobs with [Hard
 | `ALLOWED_ENDPOINTS_DOTNET` | Build validation, build repeatability, template option matrix | GitHub Actions infrastructure, the .NET SDK installer, and NuGet restore |
 | `ALLOWED_ENDPOINTS_SMOKE` | Template smoke test, template upgrade test | The same endpoints, plus `aka.ms` (the `dotnet-install` channel redirect used on Windows and release-only macOS), the container registries used by the scaffolded Docker build and Compose run, and GitHub Container Registry for the pinned OWASP ZAP image ([Dynamic Application Security Testing](dynamic-application-security-testing.md)) |
 
+The SQL Server validation workflow, `provider-integration-validation.yml`, also blocks by default and carries its own shorter allow-list. It has the same manual `audit` override.
+
 Harden-Runner enforces these lists in the default block mode. Audit mode records outbound calls without blocking them and therefore must be used only as a temporary diagnostic override, not as a way to make a failing change pass.
 
 Keep both lists as folded (`>-`) YAML scalars so each entry is separated by a space. The Harden-Runner agent splits `allowed-endpoints` on spaces only. A newline-separated (`|`) list reaches the agent as a single malformed entry, so only the first host is allowed and every other endpoint is blocked.
