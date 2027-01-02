@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
+## 3.0.1 - 2027-01-02
+
+### Changed
+
+* Refreshed the digest-pinned .NET SDK 11.0.101 and ASP.NET Core 11.0.1 container
+  images. The runtime image now includes Ubuntu glibc `2.43-2ubuntu2.9`.
+* Updated the Serilog packages (#858). `Serilog.Sinks.File` 8.0.0 now always flushes
+  the log file after a `Fatal` event.
+* Updated the OpenTelemetry packages to 1.22.0 (#859).
+* Updated `Sustainsys.Saml2.AspNetCore2` to 2.12.0, which accounts for clock skew in
+  token replay protection, and `AspNet.Security.OAuth.GitHub` to 11.0.1 (#861).
+* Updated Source Link to 11.0.101 (#857) and the test packages (#860).
+
 ## 3.0.0 - 2027-01-02
 
 ### Changed

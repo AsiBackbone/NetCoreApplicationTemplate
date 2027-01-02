@@ -95,6 +95,8 @@
   items:
     - name: Project Roadmap
       href: roadmap.md
+    - name: 3.0.1 Release Notes
+      href: release-notes-301.md
     - name: 3.0.0 Release Notes
       href: release-notes-300.md
     - name: 3.0.0 Release Readiness
