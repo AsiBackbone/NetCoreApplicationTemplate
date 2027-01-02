@@ -1,18 +1,16 @@
 # Automated SQL Server 2019 release assurance (#742)
 
-The release-branch workflow `provider-integration-validation.yml` runs the existing
+The workflow `provider-integration-validation.yml` runs the existing
 Phase 2 validator on a GitHub-hosted Ubuntu runner with an isolated SQL Server
 2019 Developer Edition container. No local database, repository secret or
-persistent database is needed. The workflow does not run on pull requests.
+persistent database is needed.
 
 ## Trigger and review
 
-Push the patch to `release/3.0.0` to start the first run. Subsequent changes to
-provider-related paths on that branch also trigger validation. GitHub's manual
-workflow dispatch requires the workflow to be registered on the default branch;
-use the release-branch push or rerun an existing run until that is available.
-The job deliberately refuses other refs. Revisit the branch guard when the
-release strategy changes; this is not a permanent main-branch release gate.
+The workflow runs when provider-related paths change in a pull request to `main`
+or `release/3.0.0`, or in a push to either branch. The workflow file lists the
+paths. It can also be started manually from either branch. The job is skipped for
+a manual run on any other branch. It is not a required check for merging to `main`.
 
 Open the Actions run named **EF Core 11 provider integration validation** and
 review the job output and the `sqlserver2019-provider-validation-*` artifact.

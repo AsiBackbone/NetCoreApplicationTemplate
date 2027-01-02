@@ -3,6 +3,7 @@ name: EF Core 11 provider integration validation
 on:
   pull_request:
     branches:
+      - main
       - release/3.0.0
     paths:
       - '.github/workflows/provider-integration-validation.yml'
@@ -20,6 +21,7 @@ on:
       - 'NetCoreApplicationTemplate.slnx'
   push:
     branches:
+      - main
       - release/3.0.0
     paths:
       - '.github/workflows/provider-integration-validation.yml'
@@ -47,7 +49,7 @@ concurrency:
 jobs:
   sqlserver2019:
     name: SQL Server 2019 / compatibility 150
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/release/3.0.0'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/3.0.0'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
