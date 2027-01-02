@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Extensions.Options;
 
 namespace ProjectTemplate.Web.Authentication.Providers.OpenIdConnect;
 
@@ -39,11 +41,6 @@ public static class OpenIdConnectAuthenticationServiceExtensions
                 : null;
             openIdConnectOptions.SaveTokens = options.SaveTokens;
 
-            // Compensate for the missing native freshness check in the validated .NET 11 baseline.
-            openIdConnectOptions.Events.OnRedirectToIdentityProvider = OpenIdConnectAuthenticationFreshness.CaptureAsync;
-            openIdConnectOptions.Events.OnPushAuthorization = OpenIdConnectAuthenticationFreshness.CheckPushAsync;
-            openIdConnectOptions.Events.OnTokenValidated = OpenIdConnectAuthenticationFreshness.ValidateAsync;
-
             openIdConnectOptions.Scope.Clear();
 
             foreach (string scope in options.Scopes.Where(scope => !string.IsNullOrWhiteSpace(scope)))
@@ -51,6 +48,12 @@ public static class OpenIdConnectAuthenticationServiceExtensions
                 openIdConnectOptions.Scope.Add(scope);
             }
         });
+
+        // Compensate for the missing native freshness check in the validated .NET 11 baseline. This is applied after the
+        // application's own Configure calls, so that customizing the events cannot remove the check.
+        OpenIdConnectFreshnessOptionsSetup freshness = new(options.Scheme);
+        builder.Services.AddSingleton<IPostConfigureOptions<OpenIdConnectOptions>>(freshness);
+        builder.Services.AddSingleton<IValidateOptions<OpenIdConnectOptions>>(freshness);
 
         return builder;
     }
