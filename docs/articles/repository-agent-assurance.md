@@ -86,11 +86,10 @@ record that limitation rather than asserting separation of duties.
 ## Baseline and downstream coordination
 
 `global.json`, `Directory.Build.props`, and the template package project are the
-authoritative baseline. `main` remains on the independently serviceable
-.NET 10/2.x line. The isolated .NET 11/3.0 preview baseline belongs only on
-`release/3.0.0`; coordinate follow-up migration work through issue #748 rather
-than merging the release branch into `main` or changing either baseline during
-unrelated review work.
+authoritative baseline. `main` carries the .NET 11/3.x line. The .NET 10/2.x line
+is serviced as described in [SUPPORT.md](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/SUPPORT.md).
+Coordinate remaining 3.0 release work through issue #748, and do not change the
+baseline during unrelated review work.
 
 When generated output or compatibility changes, the pull request must state
 whether `AsiBackbone/ReferenceApplication` needs a refresh or compatibility

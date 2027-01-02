@@ -38,8 +38,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 
-# The original is pinned by version and NuGet content hash. No 3.x package has been published, so the newest 2.x package
-# is the closest earlier version. Move the pin to a 3.x package once one exists, and review the conflicts it produces.
+# The original is pinned by version and NuGet content hash. No 3.x package had been published when this test was written, so it
+# uses a 2.x package. It is a fixed fixture, not necessarily the newest 2.x release. Move the pin to a 3.x package once one
+# exists, and review the conflicts it produces.
 $originalVersion = '2.11.17'
 $originalContentHash = 'NFiCxSnPfqk6z8PrPkHD+CR0EoAPyabA8BqmOLzfZ18b+sEF9owuW5ziCchw6sDtSXoU+CF2QRYGtmDNqZswRw=='
 
@@ -329,7 +330,7 @@ function Get-CrossMajorSteps {
     if ($migrations.Count -gt 0) {
         "Apply the added database migrations: $($migrations -join ', '). The generated tests run them, but not against existing application data."
     }
-    'Review configuration, startup and deployment changes in the [2.x to 3.0 migration guide](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/docs/articles/v2-to-v3-migration.md). Not exercised.'
+    'Review configuration, startup and deployment changes in the [2.x to 3.0 migration guide](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/docs/articles/v2-to-v3-migration.md). Not exercised.'
 }
 
 function Get-Report {

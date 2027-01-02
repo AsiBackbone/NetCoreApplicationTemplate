@@ -6,16 +6,13 @@ work, not release approval.
 
 ## Branch and release strategy
 
-The .NET 11 work remains on `release/3.0.0`. The `main` branch continues to be
-the independently serviceable 2.x/.NET 10 line. Follow-up 3.0 work should target
-the release branch and must not be merged to `main`, tagged, published, or used
-to replace the 2.x support markers until the migration tracker is complete and
-a maintainer records the release decision.
+The .NET 11 work was developed on `release/3.0.0`, separately from the
+2.x/.NET 10 line, and then merged into `main` for the 3.0.0 release. The 2.x
+support markers stay in place until the 3.0.0 package is published.
 
-Rollback is intentionally simple: abandon or revert changes on
-`release/3.0.0` and continue servicing 2.x from `main`. Existing generated
-applications are unaffected because installing a newer template never rewrites
-an application that was already generated.
+Published 2.x packages and tags are unchanged. Existing generated applications are
+unaffected because installing a newer template never rewrites an application that
+was already generated.
 
 ## Baseline
 

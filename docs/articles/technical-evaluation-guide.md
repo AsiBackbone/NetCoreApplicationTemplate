@@ -2,7 +2,7 @@
 
 This guide is for a reviewer who wants to check what NCAT claims instead of taking the project's word for it. You will identify exactly what you are reviewing, reproduce a version comparison and the access tests, and record anything that differs from the expected result. The [claims table](#claims-and-evidence) then links each main claim to its evidence, or says that it is unverified.
 
-It covers the 3.0.0 candidate on the `release/3.0.0` branch. The expected results were recorded on Linux x64 on 2026-12-24.
+It covers the 3.0.0 candidate on the `main` branch. The expected results were recorded on Linux x64 on 2026-12-24.
 
 ## Three kinds of assurance
 
@@ -27,7 +27,7 @@ Use a new virtual machine or container, so that existing templates, NuGet settin
 Run all commands in PowerShell, in one session unless a step says otherwise. Start in a new, empty directory. Stop on a failed command and record the failure before continuing. Use a fresh directory for each review so an old package, installed template, or comparison report cannot be mistaken for this run's output.
 
 ```powershell
-git clone --branch release/3.0.0 https://github.com/AsiBackbone/NetCoreApplicationTemplate.git
+git clone https://github.com/AsiBackbone/NetCoreApplicationTemplate.git
 Set-Location NetCoreApplicationTemplate
 ```
 
@@ -163,7 +163,7 @@ Stop the application with `Ctrl+C`. Save the report and any supporting evidence 
 
 ## Claims and evidence
 
-These are the main claims in the [README](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/README.md). The **Basis** column says how far you can rely on each one:
+These are the main claims in the [README](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/README.md). The **Basis** column says how far you can rely on each one:
 
 - **Reproduced here**: steps 3 to 5 check it directly.
 - **Automated**: the project's tests or CI check it. Read the linked evidence, or run it yourself, before you rely on it.
@@ -193,7 +193,7 @@ The test classes are part of the generated application, so step 5 runs them. CI 
 | Error responses do not reveal exception details | Automated | [ErrorHandlingPipelineTests] | Covers the central handler, not messages your code returns |
 | Request logs omit user names, IP addresses, and query strings by default | Automated | [AuditAndLoggingPrivacyDefaultsTests]; [RequestLoggingPrivacyTests] | Messages logged by your own code are not covered |
 | Data changes are audited through EF Core | Automated | [ApplicationAuditAccountabilityTests]; [Data Access](data-access.md) | Changes made outside the EF Core save pipeline are not covered |
-| SQL Server works with the data layer | Automated | [Provider validation](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/eng/provider-validation/README.md), a separate CI workflow | You must create and review SQL Server migrations |
+| SQL Server works with the data layer | Automated | [Provider validation](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/eng/provider-validation/README.md), a separate CI workflow | You must create and review SQL Server migrations |
 | Health endpoints report liveness and readiness | Reproduced here | Step 5; [HealthCheckTests] | Readiness does not confirm that migrations were applied |
 | Telemetry is collected and not exported by default | Automated | [OpenTelemetryTests]; [Telemetry](telemetry.md) | Your collector and its data handling are not covered |
 | Browser pages follow WCAG 2.2 AA practices | Automated in part | [AccessibilityTests]; [Accessibility](accessibility.md) | Automated tests cannot prove conformance. Manual testing is needed |
@@ -310,21 +310,21 @@ For each one: the step, the exact command and output, whether it happens again, 
 
 Before you share the report, remove credentials, private paths, and internal host names. Report reproducible defects and documentation errors as a [GitHub issue](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/new/choose). Report a suspected vulnerability only through the private process in the [Security Policy](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/SECURITY.md).
 
-[AccessibilityTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/AccessibilityTests.cs
-[AntiforgeryTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/AntiforgeryTests.cs
-[ApplicationAuditAccountabilityTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/ApplicationAuditAccountabilityTests.cs
-[AuditAndLoggingPrivacyDefaultsTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/AuditAndLoggingPrivacyDefaultsTests.cs
-[CsrfBoundaryTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/CsrfBoundaryTests.cs
-[ErrorHandlingPipelineTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/ErrorHandlingPipelineTests.cs
-[ExternalProtocolBoundaryTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/ExternalProtocolBoundaryTests.cs
-[ExternalProtocolSuccessTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/ExternalProtocolSuccessTests.cs
-[FallbackAuthorizationPolicyTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/FallbackAuthorizationPolicyTests.cs
-[ForwardedHeadersTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/ForwardedHeadersTests.cs
-[ForwardedHeadersTrustDiagnosticsTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/ForwardedHeadersTrustDiagnosticsTests.cs
-[GeneratedSecurityPostureTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/GeneratedSecurityPostureTests.cs
-[HealthCheckTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/HealthCheckTests.cs
-[OpenTelemetryTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/OpenTelemetryTests.cs
-[RateLimitingTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/RateLimitingTests.cs
-[RequestLoggingPrivacyTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/RequestLoggingPrivacyTests.cs
-[SecurityHeadersTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/SecurityHeadersTests.cs
-[StartupSecurityPostureExtensionsTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/tests/ProjectTemplate.Web.Tests/StartupSecurityPostureExtensionsTests.cs
+[AccessibilityTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/AccessibilityTests.cs
+[AntiforgeryTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/AntiforgeryTests.cs
+[ApplicationAuditAccountabilityTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/ApplicationAuditAccountabilityTests.cs
+[AuditAndLoggingPrivacyDefaultsTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/AuditAndLoggingPrivacyDefaultsTests.cs
+[CsrfBoundaryTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/CsrfBoundaryTests.cs
+[ErrorHandlingPipelineTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/ErrorHandlingPipelineTests.cs
+[ExternalProtocolBoundaryTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/ExternalProtocolBoundaryTests.cs
+[ExternalProtocolSuccessTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/ExternalProtocolSuccessTests.cs
+[FallbackAuthorizationPolicyTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/FallbackAuthorizationPolicyTests.cs
+[ForwardedHeadersTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/ForwardedHeadersTests.cs
+[ForwardedHeadersTrustDiagnosticsTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/ForwardedHeadersTrustDiagnosticsTests.cs
+[GeneratedSecurityPostureTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/GeneratedSecurityPostureTests.cs
+[HealthCheckTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/HealthCheckTests.cs
+[OpenTelemetryTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/OpenTelemetryTests.cs
+[RateLimitingTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/RateLimitingTests.cs
+[RequestLoggingPrivacyTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/RequestLoggingPrivacyTests.cs
+[SecurityHeadersTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/SecurityHeadersTests.cs
+[StartupSecurityPostureExtensionsTests]: https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/tests/ProjectTemplate.Web.Tests/StartupSecurityPostureExtensionsTests.cs
