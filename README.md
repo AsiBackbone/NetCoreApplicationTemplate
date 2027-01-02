@@ -87,10 +87,9 @@ fixes, dependency servicing, and documentation corrections. New template
 options, configuration surfaces, and runtime capabilities are out of scope for
 this line.
 
-The isolated `release/3.0.0` branch contains the prepared .NET 11 stable
-candidate. It does not replace the supported 2.x/.NET 10 line until a
-maintainer records the release decision and the protected publication and
-post-publication verification gates succeed.
+Version 3.0.0 is the .NET 11 major release. It replaces 2.x as the current
+stable release only after its protected publication and post-publication
+verification succeed. The 2.x/.NET 10 line remains supported.
 
 Generated projects are not modified by later releases. Applications scaffolded
 from any `2.x` version continue to build and run independently of the template's

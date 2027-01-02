@@ -1,6 +1,9 @@
 {
   "version": 1,
   "enforcementBaseCommit": "a31571b26db557998404ce2133c5e4fbd0389235",
+  "additionalBaseCommits": [
+    "46c08ef090f4764b8d482a452f9ec370ba39a5d1"
+  ],
   "retroactiveSignOffs": [
     {
       "commit": "e5b234b27dd10ca4515dafb274feb229176883fd",
