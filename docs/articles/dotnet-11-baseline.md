@@ -22,10 +22,10 @@ the preview without changing the .NET 10 baseline.
 | Target framework | `net11.0` |
 | Language | C# 15 |
 | Package version | `3.0.0-preview.1` |
-| Test runner | Microsoft Testing Platform with Microsoft.NET.Test.Sdk 18.12.0 |
+| Test runner | Microsoft Testing Platform with Microsoft.NET.Test.Sdk 18.13.0 |
 | Local tools | DocFX 2.81.0 and ReportGenerator 5.6.1 |
-| Build container | `mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831` |
-| Runtime container | `mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:7307feb1b08419ff3d001b9f0280fbc090f5ec31f8de3caddac5b460e9e284a9` |
+| Build container | `mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:7de6e0973ac8baa9af23acc32c63d6de85604c5ca4371b5af729264520033bd8` |
+| Runtime container | `mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:738441050f40a233b98e3e19a14faac545a34d7346794d6b8e6aa24b64ccdd9e` |
 
 GitHub Actions installs the SDK from `global.json`, so workflow jobs and local
 builds share the same feature-band authority. The local tool manifest cannot

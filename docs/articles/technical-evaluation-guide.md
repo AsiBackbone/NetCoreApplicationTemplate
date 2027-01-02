@@ -47,11 +47,11 @@ git --version
 
 Expected: `git status` prints nothing and `dotnet --version` prints 11.0.101 or a later 11.0.1xx patch.
 
-**Local candidate.** To evaluate 3.0.0 from source, pack the checked-out commit:
+**Local candidate.** To evaluate the source, pack the checked-out commit. Use the version in its `Directory.Build.props`; this example uses 3.0.1:
 
 ```powershell
 dotnet pack ./eng/NetCoreApplicationTemplate.Template.csproj --configuration Release --output ./artifacts/template-package
-$package = (Resolve-Path ./artifacts/template-package/NetCoreApplicationTemplate.3.0.0.nupkg).Path
+$package = (Resolve-Path ./artifacts/template-package/NetCoreApplicationTemplate.3.0.1.nupkg).Path
 ```
 
 **Published release.** To evaluate the package from NuGet.org, use this block instead of packing locally:
@@ -89,13 +89,13 @@ Expected in `artifacts/evaluation/published/report.md`:
 
 The scaffold tree is a Git tree ID after line-ending normalization. The expected IDs above use Git's SHA-1 object format.
 
-Then compare that 2.x package with the 3.0.0 package you chose:
+Then compare that 2.x package with the 3.x package you chose:
 
 ```powershell
 ./eng/Compare-TemplateVersions.ps1 -Original 2.11.17 -Candidate $package -Patch -OutputRoot ./artifacts/evaluation/candidate
 ```
 
-Expected in `artifacts/evaluation/candidate/report.md`: the original has the same 2.11.17 tree as above, the candidate is version 3.0.0, and the scaffold manifest line says `candidate passed`. Record the number of changed files, and check the listed changes against the [2.x to 3.0 migration guide](v2-to-v3-migration.md).
+Expected in `artifacts/evaluation/candidate/report.md`: the original has the same 2.11.17 tree as above, the candidate is the version you chose, and the scaffold manifest line says `candidate passed`. Record the number of changed files, and check the listed changes against the [2.x to 3.0 migration guide](v2-to-v3-migration.md).
 
 The script generates each scaffold twice and stops if the two runs differ. See [Compare Two Template Versions](template-packaging.md#compare-two-template-versions) for its other stop conditions.
 
@@ -274,7 +274,7 @@ Copy this template into your report. Fill in every row, including the ones that 
 |:---|:---|:---|:---|
 | 2. Checkout | No uncommitted changes | | |
 | 3. Published comparison | 0 added, 0 deleted, 3 edited; both scaffold trees match the guide | | |
-| 3. Candidate comparison | Version 3.0.0; manifest `candidate passed` | | |
+| 3. Candidate comparison | The chosen 3.x version; manifest `candidate passed` | | |
 | 4. Access tests | Six `Passed` lines, then `Public feature example test passed.` | | |
 | 5. Restore, build, and tests | All succeed; no failed tests | | |
 | 5. `GET /` | `302` to login | | |
