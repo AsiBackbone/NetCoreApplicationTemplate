@@ -2,7 +2,7 @@
 
 This guide is for a reviewer who wants to check what NCAT claims instead of taking the project's word for it. You will identify exactly what you are reviewing, reproduce a version comparison and the access tests, and record anything that differs from the expected result. The [claims table](#claims-and-evidence) then links each main claim to its evidence, or says that it is unverified.
 
-It covers the 3.0.0 candidate on the `main` branch. The expected results were recorded on Linux x64 on 2026-12-24.
+This guide covers 3.0.0. Links point to `main`; use the checked-out revision for evidence about a specific build. The expected results were recorded on Linux x64 on 2026-12-24.
 
 ## Three kinds of assurance
 

@@ -4,15 +4,15 @@ Issue [#739](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/73
 establishes the first reversible 3.0 development baseline. This is validation
 work, not release approval.
 
-## Branch and release strategy
+This page records the preview phase. For the stable baseline, see the
+[3.0.0 release notes](release-notes-300.md) and the
+[current rollback guidance](v2-to-v3-migration.md#rollback).
 
-The .NET 11 work was developed on `release/3.0.0`, separately from the
-2.x/.NET 10 line, and then merged into `main` for the 3.0.0 release. The 2.x
-support markers stay in place until the 3.0.0 package is published.
+## Original branch and release strategy
 
-Published 2.x packages and tags are unchanged. Existing generated applications are
-unaffected because installing a newer template never rewrites an application that
-was already generated.
+During development, `release/3.0.0` isolated the .NET 11 changes while
+`main` serviced 2.x. Before the branches merged, maintainers could abandon
+the preview without changing the .NET 10 baseline.
 
 ## Baseline
 
