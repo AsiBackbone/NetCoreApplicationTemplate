@@ -172,7 +172,7 @@ public sealed class RepositoryLintTests
             StringComparison.Ordinal);
         Assert.Matches(@"(?m)^  ALLOWED_ENDPOINTS_DOTNET: >-$", workflow);
         Assert.Matches(@"(?m)^  ALLOWED_ENDPOINTS_SMOKE: >-$", workflow);
-        Assert.Equal(2, workflow.Split("- name: Confirm unlisted egress is blocked").Length - 1);
+        Assert.Equal(3, workflow.Split("- name: Confirm unlisted egress is blocked").Length - 1);
     }
 
     /// <summary>

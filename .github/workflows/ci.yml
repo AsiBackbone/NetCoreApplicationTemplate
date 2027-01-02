@@ -670,6 +670,15 @@ jobs:
           egress-policy: ${{ env.EGRESS_POLICY }}
           allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_DOTNET }}
 
+      - name: Confirm unlisted egress is blocked
+        if: runner.os == 'Linux' && env.EGRESS_POLICY == 'block'
+        shell: bash
+        run: |
+          if curl --silent --output /dev/null --max-time 15 https://example.com; then
+            echo "::error::Unlisted egress is not blocked. Look for an unresolvable host in the Harden-Runner log."
+            exit 1
+          fi
+
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
