@@ -4,7 +4,7 @@ This project provides a reusable ASP.NET Core application template. Support is f
 
 ## Maintenance Posture
 
-The `2.x` line reached feature completion at release `2.10.0`. Release `2.11.19` is the latest published release. From `2.10.0` onward, the `2.x` line accepts only the changes listed as in scope below.
+The `3.x` line is the current stable line. Release `3.0.0` is the latest published release. The `2.x` line reached feature completion at release `2.10.0`; from then onward, it accepts only the changes listed as in scope below.
 
 **In scope for future releases**
 
@@ -22,11 +22,10 @@ The `2.x` line reached feature completion at release `2.10.0`. Release `2.11.19`
 
 Security fixes that change default behavior remain possible. Where one is required, it is documented in the changelog under both `Security` and `Compatibility`, as with the forwarded-header trust change in `2.8.0`.
 
-Generated projects are not modified by later releases. Applications scaffolded from any `2.x` version continue to build and run independently of the template's release cadence.
+Generated projects are not modified by later releases. Applications scaffolded from any version continue to build and run independently of the template's release cadence.
 
-Version 3.0.0 is the .NET 11 major release. It does not supersede the current
-stable line before its protected publication and post-publication verification
-complete. The 2.x history remains independently serviceable.
+Version 3.0.0 is the .NET 11 major release. It superseded 2.x as the current
+stable line on January 2, 2027. The 2.x line remains independently serviceable.
 
 .NET 11 is a Standard Term Support release and .NET 10 is a Long Term Support
 release. Both are supported upstream through November 2028 under the
@@ -81,8 +80,8 @@ Users should not expect:
 
 | Version line | Support expectation |
 |:---|:---|
-| `3.0.0` | .NET 11 STS line; not the current stable release until protected publication and post-publication verification succeed. |
-| `2.x` | Current stable line; latest release `2.11.19`. Feature-complete from `2.10.0` onward. Supported for security fixes, dependency servicing, reproducible defects, and documentation fixes. |
+| `3.x` | Current stable line; latest release `3.0.0`. Targets .NET 11 STS. Supported for security fixes, dependency servicing, reproducible defects, and documentation fixes. |
+| `2.x` | Previous stable line on .NET 10 LTS; its last release is `2.11.19`. Feature-complete from `2.10.0` onward. Supported for security fixes, dependency servicing, reproducible defects, and documentation fixes. |
 | `1.0.x` | Legacy stable line under the previous NuGet package identity. Best effort unless a release note states otherwise. |
 | Pre-1.0 releases | Best effort only. Consumers should upgrade to the current stable release when practical. |
 | Older stable releases after a newer minor or major release | Best effort unless a release note states otherwise. |

@@ -30,15 +30,15 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   # The package consumer jobs run restored third-party code, so they block unlisted egress and hold no publication
   # permissions. This is ALLOWED_ENDPOINTS_DOTNET from ci.yml, where the same consumer script runs in block mode.
+  # The published-package job also needs NuGet search, which dotnet new install queries on NuGet.org.
   # Keep it a folded (>-) scalar; see build-quality.md.
   ALLOWED_ENDPOINTS_CONSUMER: >-
+    aka.ms:443
     api.github.com:443
     api.nuget.org:443
     builds.dotnet.microsoft.com:443
     ci.dot.net:443
     codeload.github.com:443
-    dotnetbuilds.azureedge.net:443
-    dotnetcli.azureedge.net:443
     github.com:443
     globalcdn.nuget.org:443
     objects.githubusercontent.com:443
@@ -270,6 +270,15 @@ jobs:
         with:
           egress-policy: block
           allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_CONSUMER }}
+
+      # Harden-Runner stops enforcing if it cannot resolve a listed host, and the job still passes. Check that it works.
+      - name: Confirm unlisted egress is blocked
+        shell: bash
+        run: |
+          if curl --silent --output /dev/null --max-time 15 https://example.com; then
+            echo "::error::Unlisted egress is not blocked. Look for an unresolvable host in the Harden-Runner log."
+            exit 1
+          fi
 
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -640,7 +649,19 @@ jobs:
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: block
-          allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_CONSUMER }}
+          allowed-endpoints: >-
+            ${{ env.ALLOWED_ENDPOINTS_CONSUMER }}
+            azuresearch-usnc.nuget.org:443
+            azuresearch-ussc.nuget.org:443
+
+      # Harden-Runner stops enforcing if it cannot resolve a listed host, and the job still passes. Check that it works.
+      - name: Confirm unlisted egress is blocked
+        shell: bash
+        run: |
+          if curl --silent --output /dev/null --max-time 15 https://example.com; then
+            echo "::error::Unlisted egress is not blocked. Look for an unresolvable host in the Harden-Runner log."
+            exit 1
+          fi
 
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
