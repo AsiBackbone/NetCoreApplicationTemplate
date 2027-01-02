@@ -59,6 +59,7 @@ env:
     *.actions.githubusercontent.com:443
   # The scaffolded Docker build and Compose run also reach container registries. ghcr.io and
   # pkg-containers.githubusercontent.com serve the digest-pinned OWASP ZAP image used by the DAST scan (#767).
+  # Docker Hub redirects image downloads to one of several storage hosts, so a run may not use all of them.
   # Harden-Runner also enforces these lists on the Windows and release-only macOS legs.
   ALLOWED_ENDPOINTS_SMOKE: >-
     aka.ms:443
@@ -68,6 +69,7 @@ env:
     builds.dotnet.microsoft.com:443
     ci.dot.net:443
     codeload.github.com:443
+    docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
     ghcr.io:443
     github.com:443
     globalcdn.nuget.org:443
@@ -560,6 +562,22 @@ jobs:
       # OWASP ZAP scan of the package-generated application (#767). The target is the loopback-only Compose instance
       # above. The summary step fails on unsuppressed Medium or High alerts; Low and Informational alerts are reported
       # only. See docs/articles/dynamic-application-security-testing.md for scope, triage, suppressions, and limits.
+      - name: Pull OWASP ZAP image
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          # Retry, because a dropped registry connection would otherwise fail the job before the scan starts.
+          for attempt in 1 2 3; do
+            if docker pull --quiet "$ZAP_IMAGE"; then
+              exit 0
+            fi
+            echo "ZAP image pull attempt $attempt of 3 failed."
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          echo "::error title=OWASP ZAP::The image could not be pulled."
+          exit 1
+
       - name: Run OWASP ZAP DAST scan
         id: zap-scan
         if: runner.os == 'Linux'
@@ -578,6 +596,7 @@ jobs:
           started_epoch="$(date +%s)"
           exit_code=0
           timeout --kill-after=30s 12m docker run \
+            --pull never \
             --name ncat-zap \
             --rm \
             --network host \
