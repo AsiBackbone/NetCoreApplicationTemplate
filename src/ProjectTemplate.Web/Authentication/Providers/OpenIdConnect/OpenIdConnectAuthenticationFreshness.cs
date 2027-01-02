@@ -17,9 +17,14 @@ internal static class OpenIdConnectAuthenticationFreshness
     private const string _noMaxAge = "none";
     private const long _maximumUnixSeconds = 253402300799;
 
-    internal static Task CaptureAsync(RedirectContext context)
+    internal static Task CaptureAsync(RedirectContext context, string? configuredAge)
     {
         string? requestedAge = context.ProtocolMessage.MaxAge;
+        if (configuredAge is not null && IsWeakened(configuredAge, requestedAge))
+        {
+            throw new InvalidOperationException("An OIDC event handler must not remove or increase the configured max_age.");
+        }
+
         if (requestedAge is null)
         {
             context.Properties.Items[_stateKey] = _noMaxAge;
@@ -85,6 +90,13 @@ internal static class OpenIdConnectAuthenticationFreshness
         }
 
         return Task.CompletedTask;
+    }
+
+    private static bool IsWeakened(string configuredAge, string? requestedAge)
+    {
+        return requestedAge is null ||
+            (TryReadAge(configuredAge, out long configured) && TryReadAge(requestedAge, out long requested) &&
+                requested > configured);
     }
 
     private static bool TryReadAge(string? value, out long seconds)

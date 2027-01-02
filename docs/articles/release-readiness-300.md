@@ -29,7 +29,7 @@ installation never rewrites generated source.
 | #779 deliberate native OpenAPI enhancement | Fixed | Native OpenAPI is configuration-driven, Development-on/non-Development-off, version-aware, contract-tested and adds no interactive UI dependency. |
 | #745 HTTP, telemetry and runtime edge cases | Fixed or demonstrated non-applicable | Serialized OTLP and real Kestrel tests cover applicable behavior. Legacy ConcurrencyLimiter and application DateOnly/TimeOnly parsing findings were not present. |
 | #747 container, CPU and test runner | Fixed for candidate implementation; publication evidence transferred | Digest-pinned x64/ARM64 execution, non-root posture, mounts, liveness, DAST and Microsoft.Testing.Platform behavior passed. Exact published image evidence remains a release-workflow gate. |
-| #746 installation, package trust and release evidence | Pre-publication implementation fixed; post-publication blocked by sequencing | Exact candidate installation, all-six matrix and positive/negative signature policy passed. The publish workflow tests the exact GitHub Release package before the NuGet push. GitHub Release and NuGet.org-served package verification require publication. |
+| #746 installation, package trust and release evidence | Pre-publication implementation fixed; post-publication blocked by sequencing | Exact candidate installation, all-six matrix and positive/negative signature policy passed. The publish workflow tests the exact release package before anything is published. GitHub Release and NuGet.org-served package verification require publication. |
 
 No review finding is silently omitted. Publication-dependent work remains open
 instead of being classified as fixed on candidate-only evidence.
@@ -150,7 +150,7 @@ After the maintainer decision and protected stable publication:
 
 1. Verify the exact GitHub Release package manifest, hashes, Sigstore bundle and
    provenance, and confirm the clean six-option consumer check of that package
-   passed before the NuGet push.
+   passed before publication.
 2. Separately download the repository-signed NuGet.org bytes, run
    `dotnet nuget verify --all`, install exact ID/version in a clean environment,
    and restore/build/test all six generated applications.

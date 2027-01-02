@@ -13,14 +13,14 @@ The production path is:
 3. Retain the scanned image and container evidence for 30 days as workflow artifacts.
 4. Build and validate the template package.
 5. Generate the package SPDX SBOM and package manifest.
-6. Attest the package and package evidence when the run is tag-based.
-7. Sign the exact package with Cosign keyless signing and verify the bundle against the exact signer identity, including tamper and untrusted-identity cases.
-8. Create or resolve the GitHub Release.
-9. Upload the package, its Sigstore bundle, and the package evidence to the GitHub Release.
-10. Verify that those assets are present and anonymously retrievable, and verify the anonymously downloaded package against its bundle.
-11. Install that downloaded package in a clean environment and restore, build and test all six scaffold combinations.
+6. Install that exact package in a clean environment and restore, build and test all six scaffold combinations, in a job without publication permissions.
+7. Attest the package and package evidence when the run is tag-based.
+8. Sign the exact package with Cosign keyless signing and verify the bundle against the exact signer identity, including tamper and untrusted-identity cases.
+9. Create or resolve the GitHub Release.
+10. Upload the package, its Sigstore bundle, and the package evidence to the GitHub Release.
+11. Verify that those assets are present and anonymously retrievable, and verify the anonymously downloaded package against its bundle.
 12. Push the package to the configured NuGet source.
-13. Download the NuGet.org-served package, verify its repository signature, and repeat the clean six-combination check.
+13. Download the NuGet.org-served package, verify its repository signature, and repeat the clean six-combination check in another job without publication permissions.
 14. Load and publish the retained container image without rebuilding it, then resolve its immutable digest.
 15. Sign the image digest, publish container provenance, and verify both against the exact signer identity.
 16. Download the already-published package, bundle, and package evidence without polling, and verify the package signature and provenance again.
@@ -44,7 +44,7 @@ The NuGet push retains `--skip-duplicate` so rerunning the same release is safe 
 | Package build, validation, SBOM generation, or provenance attestation | No NuGet publication | Correct the failure and rerun. No registry cleanup is required. |
 | Package signing or Sigstore bundle verification | No NuGet publication | Correct the failure and rerun the same tag workflow. A rerun signs the same package again and replaces the bundle. A run not started by the tag push fails the trigger check by design. |
 | GitHub Release creation, package-evidence upload, or anonymous evidence verification | No NuGet publication | Correct the release/evidence problem and rerun. Evidence upload uses `--clobber`. |
-| Clean-consumer check of the GitHub Release package | No NuGet publication | For a transient restore or network failure, rerun the same tag workflow. For a package defect, correct it in a new version; do not bypass the check. |
+| Clean-consumer check of the exact release package | No NuGet publication | For a transient restore or network failure, rerun the same tag workflow. For a package defect, correct it in a new version; do not bypass the check. |
 | NuGet push | Package may or may not exist | Check the package source, then rerun the same tag workflow. `--skip-duplicate` makes an already-published version non-fatal. |
 | Signature or clean-consumer check of the NuGet.org-served package | NuGet is public; no image is published | Rerun if NuGet.org was slow or the failure was transient. Otherwise follow the [post-publication recovery steps](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/RELEASE.md#post-publication-failure-and-recovery). |
 | Container build or vulnerability threshold during preflight | Nothing is published | Correct the container failure and rerun the same tag workflow. The package job cannot start until preflight passes. |
