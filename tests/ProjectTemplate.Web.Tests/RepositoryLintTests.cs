@@ -172,6 +172,7 @@ public sealed class RepositoryLintTests
             StringComparison.Ordinal);
         Assert.Matches(@"(?m)^  ALLOWED_ENDPOINTS_DOTNET: >-$", workflow);
         Assert.Matches(@"(?m)^  ALLOWED_ENDPOINTS_SMOKE: >-$", workflow);
+        Assert.Equal(2, workflow.Split("- name: Confirm unlisted egress is blocked").Length - 1);
     }
 
     /// <summary>
@@ -313,6 +314,7 @@ public sealed class RepositoryLintTests
             Assert.DoesNotContain(": write", consumerJob, StringComparison.Ordinal);
             Assert.DoesNotContain("environment:", consumerJob, StringComparison.Ordinal);
             Assert.Contains("egress-policy: block", consumerJob, StringComparison.Ordinal);
+            Assert.Contains("- name: Confirm unlisted egress is blocked", consumerJob, StringComparison.Ordinal);
             Assert.Contains("./eng/Test-CleanTemplatePackageConsumer.ps1", consumerJob, StringComparison.Ordinal);
         }
 

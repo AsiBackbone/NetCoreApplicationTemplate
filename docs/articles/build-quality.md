@@ -261,7 +261,9 @@ CI hardens the build, smoke-test, upgrade-test and option-matrix jobs with [Hard
 
 The SQL Server validation workflow, `provider-integration-validation.yml`, also blocks by default and carries its own shorter allow-list. It has the same manual `audit` override.
 
-The two package consumer jobs in `publish-template-package.yml` always block. Their `ALLOWED_ENDPOINTS_CONSUMER` list is a copy of `ALLOWED_ENDPOINTS_DOTNET`, so change both together.
+The two package consumer jobs in `publish-template-package.yml` always block. Their `ALLOWED_ENDPOINTS_CONSUMER` list is a copy of `ALLOWED_ENDPOINTS_DOTNET`, so change both together. The published-package job also allows the two NuGet search hosts, because `dotnet new install` queries them when it installs from NuGet.org.
+
+Every listed host must resolve. Harden-Runner stops when one does not, which turns blocking off while the job still passes. Build validation, the Linux smoke test and both package consumer jobs therefore request an unlisted host and fail if it is reachable.
 
 Harden-Runner enforces these lists in the default block mode. Audit mode records outbound calls without blocking them and therefore must be used only as a temporary diagnostic override, not as a way to make a failing change pass.
 
@@ -279,7 +281,7 @@ Harden-Runner enforces block mode on the Linux, Windows, and release-only macOS 
 smoke-test legs are covered by `ALLOWED_ENDPOINTS_SMOKE`. A green block-mode run can still record denied lookups:
 certificate revocation checks (DigiCert, Sectigo, Microsoft and Symantec OCSP/CRL hosts), NuGet search
 (`azuresearch-*.nuget.org`), Windows connectivity probes, and macOS system services. None of them is needed for the
-build, so they are deliberately left off the lists. Do not allow-list a denied lookup unless a required job actually
+CI build, so they are deliberately left off the lists. Do not allow-list a denied lookup unless a required job actually
 fails without it.
 
 ## Dependency Upgrade Policy

@@ -39,14 +39,13 @@ env:
   # Endpoints required to restore NuGet packages, install the .NET SDK, and talk to GitHub Actions infrastructure.
   # Keep the lists as folded (>-) scalars: the Harden-Runner agent splits allowed-endpoints on spaces only, so a
   # newline-separated (|) list collapses into a single malformed entry and blocks everything else.
+  # Remove a host that no longer resolves: one such entry stops the agent and turns blocking off.
   ALLOWED_ENDPOINTS_DOTNET: >-
     api.github.com:443
     api.nuget.org:443
     builds.dotnet.microsoft.com:443
     ci.dot.net:443
     codeload.github.com:443
-    dotnetbuilds.azureedge.net:443
-    dotnetcli.azureedge.net:443
     github.com:443
     globalcdn.nuget.org:443
     objects.githubusercontent.com:443
@@ -68,8 +67,6 @@ env:
     builds.dotnet.microsoft.com:443
     ci.dot.net:443
     codeload.github.com:443
-    dotnetbuilds.azureedge.net:443
-    dotnetcli.azureedge.net:443
     ghcr.io:443
     github.com:443
     globalcdn.nuget.org:443
@@ -130,6 +127,16 @@ jobs:
         with:
           egress-policy: ${{ env.EGRESS_POLICY }}
           allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_DOTNET }}
+
+      # Harden-Runner stops enforcing if it cannot resolve a listed host, and the job still passes. Check that it works.
+      - name: Confirm unlisted egress is blocked
+        if: runner.os == 'Linux' && env.EGRESS_POLICY == 'block'
+        shell: bash
+        run: |
+          if curl --silent --output /dev/null --max-time 15 https://example.com; then
+            echo "::error::Unlisted egress is not blocked. Look for an unresolvable host in the Harden-Runner log."
+            exit 1
+          fi
 
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -329,6 +336,16 @@ jobs:
         with:
           egress-policy: ${{ env.EGRESS_POLICY }}
           allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_SMOKE }}
+
+      # Harden-Runner stops enforcing if it cannot resolve a listed host, and the job still passes. Check that it works.
+      - name: Confirm unlisted egress is blocked
+        if: runner.os == 'Linux' && env.EGRESS_POLICY == 'block'
+        shell: bash
+        run: |
+          if curl --silent --output /dev/null --max-time 15 https://example.com; then
+            echo "::error::Unlisted egress is not blocked. Look for an unresolvable host in the Harden-Runner log."
+            exit 1
+          fi
 
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

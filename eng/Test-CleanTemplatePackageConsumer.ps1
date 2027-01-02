@@ -5,7 +5,9 @@ param(
     [string]$PackageVersion,
     [string]$PackageSource,
     [string]$VerificationPackagePath,
-    [string]$WorkRoot
+    [string]$WorkRoot,
+    [ValidateRange(1, 60)][int]$FeedInstallAttempts = 30,
+    [ValidateRange(1, 120)][int]$FeedInstallDelaySeconds = 20
 )
 
 Set-StrictMode -Version Latest
@@ -144,7 +146,21 @@ try {
             '--debug:custom-hive', $templateHive
         )
         if ($PackageVersion.Contains('-', [StringComparison]::Ordinal)) { $installArguments += '--prerelease' }
-        Invoke-Dotnet -Arguments $installArguments
+
+        # NuGet.org serves a new package for download before its index lists it, and the index is what
+        # dotnet new install reads. Retry a feed install, without the cached index, until it appears.
+        $maximumAttempts = if ($PackageSource.StartsWith('https://', [StringComparison]::OrdinalIgnoreCase)) { $FeedInstallAttempts } else { 1 }
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                Invoke-Dotnet -Arguments $installArguments
+                break
+            } catch {
+                if ($attempt -ge $maximumAttempts) { throw }
+                Write-Host "Package is not installable from the feed yet (attempt $attempt/$maximumAttempts)."
+                Start-Sleep -Seconds $FeedInstallDelaySeconds
+                Remove-Item -Path (Join-Path $nugetHttpCache '*') -Recurse -Force
+            }
+        }
         Invoke-Dotnet -Arguments @('new', 'list', $templateShortName, '--debug:custom-hive', $templateHive)
     } finally {
         Pop-Location
