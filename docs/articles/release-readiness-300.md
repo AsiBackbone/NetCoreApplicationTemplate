@@ -92,10 +92,29 @@ macOS capacity is limited. macOS runs once, on the release tag, before NuGet
 publication. Native ARM64 last passed on 2026-12-04 with the earlier SDK and
 container digests, so ARM64 on the current pins is untested.
 
-Before release authorization, merge the final dependency updates, then confirm CI
-passed for the resulting exact stable candidate commit and link that run here or
-in issue #748. A run from before those updates does not cover the release. Local success is necessary but
-does not replace the protected hosted gates.
+Hosted CI run
+[53217795604](https://github.com/AsiBackbone/NetCoreApplicationTemplate/actions/runs/53217795604)
+passed on 2027-01-01 at commit `22a3df7`, after the final Dependabot merge:
+
+- all 804 repository tests passed, with 99.01% line coverage and every
+  security-critical floor met;
+- the clean package consumer, including the stricter signature-policy checks, and
+  all six option combinations passed;
+- repeatability matched 6/6 assemblies and 322/322 normalized package entries; and
+- the Linux x64 OWASP ZAP gate passed with no active Low, Medium or High alert.
+  One High path-traversal alert on the login `ReturnUrl` is a reviewed false
+  positive, suppressed in `.zap/alert-suppressions.json`.
+
+Dependabot updates only `main`, so that commit still pinned the older .NET 11
+container images. On 2027-01-01 the pins moved to Microsoft's 2026-12-21 rebuilds
+of the same versions. Ubuntu's advisory data lists two HIGH vulnerabilities in the
+earlier runtime image, CVE-2026-136270 (glibc) and CVE-2026-150246 (shadow), and
+none in the rebuild. The release preflight's Trivy scan remains the authoritative
+gate and blocks publication on any HIGH or CRITICAL finding.
+
+Before release authorization, confirm CI passed for the exact stable candidate
+commit that contains the new container pins, and link that run in issue #748.
+Local success is necessary but does not replace the protected hosted gates.
 
 ## Contract and version consistency
 
@@ -115,7 +134,7 @@ does not replace the protected hosted gates.
 
 ## Container and deployment assurance
 
-The SDK and runtime image digests changed after the 2026-12-04 validation. If
+The SDK and runtime image digests changed after the 2026-12-04 validation and again on 2027-01-01. If
 either pin changes again, rerun native x64 smoke, runtime isolation, liveness,
 DAST and scanning before authorization. Operators deploying to ARM64 must
 validate their own image on that platform.
