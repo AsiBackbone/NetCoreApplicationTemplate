@@ -36,17 +36,18 @@ env:
   # Harden-Runner blocks outbound calls by default. A manual audit-mode dispatch is a temporary diagnostic path for
   # identifying a newly required endpoint before adding a narrowly justified allow-list entry. See build-quality.md.
   EGRESS_POLICY: ${{ github.event.inputs.egress_policy || 'block' }}
-  # Endpoints required to restore NuGet packages, install the .NET SDK, and talk to GitHub Actions infrastructure.
+  # Endpoints required to restore NuGet packages, install the .NET SDK (aka.ms redirects dotnet-install to the
+  # build host), and talk to GitHub Actions infrastructure.
   # Keep the lists as folded (>-) scalars: the Harden-Runner agent splits allowed-endpoints on spaces only, so a
   # newline-separated (|) list collapses into a single malformed entry and blocks everything else.
+  # Remove a host that no longer resolves: one such entry stops the agent and turns blocking off.
   ALLOWED_ENDPOINTS_DOTNET: >-
+    aka.ms:443
     api.github.com:443
     api.nuget.org:443
     builds.dotnet.microsoft.com:443
     ci.dot.net:443
     codeload.github.com:443
-    dotnetbuilds.azureedge.net:443
-    dotnetcli.azureedge.net:443
     github.com:443
     globalcdn.nuget.org:443
     objects.githubusercontent.com:443
@@ -58,8 +59,7 @@ env:
     *.actions.githubusercontent.com:443
   # The scaffolded Docker build and Compose run also reach container registries. ghcr.io and
   # pkg-containers.githubusercontent.com serve the digest-pinned OWASP ZAP image used by the DAST scan (#767).
-  # aka.ms is the dotnet-install channel redirect used by the Windows and release-only macOS legs, which
-  # Harden-Runner also enforces in block mode.
+  # Harden-Runner also enforces these lists on the Windows and release-only macOS legs.
   ALLOWED_ENDPOINTS_SMOKE: >-
     aka.ms:443
     api.github.com:443
@@ -68,8 +68,6 @@ env:
     builds.dotnet.microsoft.com:443
     ci.dot.net:443
     codeload.github.com:443
-    dotnetbuilds.azureedge.net:443
-    dotnetcli.azureedge.net:443
     ghcr.io:443
     github.com:443
     globalcdn.nuget.org:443
@@ -79,6 +77,7 @@ env:
     pkg-containers.githubusercontent.com:443
     pkgs.dev.azure.com:443
     production.cloudflare.docker.com:443
+    production.cloudfront.docker.com:443
     raw.githubusercontent.com:443
     registry-1.docker.io:443
     release-assets.githubusercontent.com:443
@@ -130,6 +129,16 @@ jobs:
         with:
           egress-policy: ${{ env.EGRESS_POLICY }}
           allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_DOTNET }}
+
+      # Harden-Runner stops enforcing if it cannot resolve a listed host, and the job still passes. Check that it works.
+      - name: Confirm unlisted egress is blocked
+        if: runner.os == 'Linux' && env.EGRESS_POLICY == 'block'
+        shell: bash
+        run: |
+          if curl --silent --output /dev/null --max-time 15 https://example.com; then
+            echo "::error::Unlisted egress is not blocked. Look for an unresolvable host in the Harden-Runner log."
+            exit 1
+          fi
 
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -329,6 +338,16 @@ jobs:
         with:
           egress-policy: ${{ env.EGRESS_POLICY }}
           allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_SMOKE }}
+
+      # Harden-Runner stops enforcing if it cannot resolve a listed host, and the job still passes. Check that it works.
+      - name: Confirm unlisted egress is blocked
+        if: runner.os == 'Linux' && env.EGRESS_POLICY == 'block'
+        shell: bash
+        run: |
+          if curl --silent --output /dev/null --max-time 15 https://example.com; then
+            echo "::error::Unlisted egress is not blocked. Look for an unresolvable host in the Harden-Runner log."
+            exit 1
+          fi
 
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -650,6 +669,15 @@ jobs:
         with:
           egress-policy: ${{ env.EGRESS_POLICY }}
           allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_DOTNET }}
+
+      - name: Confirm unlisted egress is blocked
+        if: runner.os == 'Linux' && env.EGRESS_POLICY == 'block'
+        shell: bash
+        run: |
+          if curl --silent --output /dev/null --max-time 15 https://example.com; then
+            echo "::error::Unlisted egress is not blocked. Look for an unresolvable host in the Harden-Runner log."
+            exit 1
+          fi
 
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

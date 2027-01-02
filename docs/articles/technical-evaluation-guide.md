@@ -47,14 +47,14 @@ git --version
 
 Expected: `git status` prints nothing and `dotnet --version` prints 11.0.101 or a later 11.0.1xx patch.
 
-**Local candidate.** Version 3.0.0 was not on NuGet.org when this guide was written. To evaluate it from source, pack the checked-out commit:
+**Local candidate.** To evaluate 3.0.0 from source, pack the checked-out commit:
 
 ```powershell
 dotnet pack ./eng/NetCoreApplicationTemplate.Template.csproj --configuration Release --output ./artifacts/template-package
 $package = (Resolve-Path ./artifacts/template-package/NetCoreApplicationTemplate.3.0.0.nupkg).Path
 ```
 
-**Published release.** After 3.0.0 is published, use this block instead of packing locally:
+**Published release.** To evaluate the package from NuGet.org, use this block instead of packing locally:
 
 ```powershell
 dotnet package download NetCoreApplicationTemplate@3.0.0 --output packages
@@ -89,13 +89,13 @@ Expected in `artifacts/evaluation/published/report.md`:
 
 The scaffold tree is a Git tree ID after line-ending normalization. The expected IDs above use Git's SHA-1 object format.
 
-Then compare the latest published 2.x package with the candidate:
+Then compare that 2.x package with the 3.0.0 package you chose:
 
 ```powershell
 ./eng/Compare-TemplateVersions.ps1 -Original 2.11.17 -Candidate $package -Patch -OutputRoot ./artifacts/evaluation/candidate
 ```
 
-Expected in `artifacts/evaluation/candidate/report.md`: the original has the same 2.11.17 tree as above, the candidate is version 3.0.0, and the scaffold manifest line says `candidate passed`. The number of changed files is not fixed, because the candidate can change until it is released. Record it, and check the listed changes against the [2.x to 3.0 migration guide](v2-to-v3-migration.md).
+Expected in `artifacts/evaluation/candidate/report.md`: the original has the same 2.11.17 tree as above, the candidate is version 3.0.0, and the scaffold manifest line says `candidate passed`. Record the number of changed files, and check the listed changes against the [2.x to 3.0 migration guide](v2-to-v3-migration.md).
 
 The script generates each scaffold twice and stops if the two runs differ. See [Compare Two Template Versions](template-packaging.md#compare-two-template-versions) for its other stop conditions.
 
@@ -169,7 +169,7 @@ These are the main claims in the [README](https://github.com/AsiBackbone/NetCore
 - **Automated**: the project's tests or CI check it. Read the linked evidence, or run it yourself, before you rely on it.
 - **Unverified**: an assumption or a judgment. This repository has no evidence that settles it.
 
-The test classes are part of the generated application, so step 5 runs them. CI results are on the [workflow runs page](https://github.com/AsiBackbone/NetCoreApplicationTemplate/actions/workflows/ci.yml?query=branch%3Arelease%2F3.0.0). Use the run for the commit you recorded.
+The test classes are part of the generated application, so step 5 runs them. CI results are on the [workflow runs page](https://github.com/AsiBackbone/NetCoreApplicationTemplate/actions/workflows/ci.yml?query=branch%3Amain). Use the run for the commit you recorded.
 
 ### Access and request protection
 
@@ -210,7 +210,7 @@ The test classes are part of the generated application, so step 5 runs them. CI 
 | Builds are repeatable | Automated | [Repeatability check](build-quality.md#build-repeatability-verification) | Same SDK, operating system, architecture, and build path |
 | A dynamic scan finds no unaccepted Medium or High alerts | Automated | [ZAP scan and its limits](dynamic-application-security-testing.md#limits-of-the-assurance) | Unauthenticated, loopback only, low strength |
 | Line coverage is at least 75% | Automated | CI job `Build validation` | Coverage shows that code ran, not that it is correct |
-| Releases carry signatures, SBOMs, and provenance | Unverified for 3.0.0 | [Release assets](container-publish.md#consumer-evidence-verification) | These exist only after publication. Then follow the linked steps |
+| Releases carry signatures, SBOMs, and provenance | Automated | [3.0.0 release](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/tag/v3.0.0); [verification steps](container-publish.md#consumer-evidence-verification) | The release workflow verified them; follow the linked steps to check them yourself |
 
 ### Unverified assumptions
 
@@ -220,7 +220,7 @@ Do not report these as confirmed because the steps above passed.
 |:---|:---|
 | NCAT is "production-oriented" | This is a design goal and a judgment, not a measurable result |
 | The template has no undiscovered vulnerabilities | Tests and scans find only what they look for |
-| The published 3.0.0 package will match the candidate | It does not exist yet. The [release readiness record](release-readiness-300.md#gates-that-remain-open-until-publication) lists the open gates |
+| A package you pack locally matches the published one byte for byte | NuGet.org adds its own signature, and packing records build-specific data. Use the published package to evaluate the release |
 | The defaults suit your traffic, data, and threats | No load test or application-specific threat analysis is recorded |
 | Sign-in works with your identity provider | Tests use simulated providers |
 | The application is secure behind your proxy, TLS, and hosting | CI runs it only on local runners |

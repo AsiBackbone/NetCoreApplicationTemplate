@@ -16,7 +16,7 @@ Package-based validation is preferred because it verifies the actual distributio
 | Template identity | `AsiBackbone.NetCoreApplicationTemplate.CSharp` |
 | Template group identity | `AsiBackbone.NetCoreApplicationTemplate` |
 | Source replacement token | `ProjectTemplate` |
-| Current package version | `2.11.19` |
+| Current package version | `3.0.0` |
 
 The version above and the pinned NuGet install command describe the latest **published stable release**, not necessarily an unpublished candidate prepared on `main`. The [documentation homepage](../index.md) links the reviewed release and its notes; `Directory.Build.props` identifies a locally built candidate. The post-publication release-update PR synchronizes the published references.
 
@@ -154,13 +154,13 @@ The release gate runs `eng/Test-TemplatePackageSignaturePolicy.ps1` against sign
 Install the published package from NuGet:
 
 ```powershell
-dotnet new install NetCoreApplicationTemplate::2.11.19
+dotnet new install NetCoreApplicationTemplate::3.0.0
 ```
 
 Install a locally packed package:
 
 ```powershell
-dotnet new install ./artifacts/template-package/NetCoreApplicationTemplate.2.11.19.nupkg
+dotnet new install ./artifacts/template-package/NetCoreApplicationTemplate.3.0.0.nupkg
 ```
 
 ## Create a New Project from the Template
@@ -312,7 +312,7 @@ These negative cases confirm that the checks work:
 
 Results go to a new directory under `artifacts/template-upgrade/` unless you set `-OutputRoot`. `upgrade-report.md` lists the versions, SDKs, conflicts, and checks, and is also written when the test fails. The `delta` directory holds the comparison report and patch. CI uploads both as an artifact.
 
-No 3.x package has been published, so the test crosses a major version. The report labels each step that an ordinary upgrade does not need as **Cross-major**, and says which steps the test does not exercise. It does not build the container image or migrate existing data. When a 3.x package is published, update the version and content hash at the top of the script and the .NET 10 SDK in the CI job.
+The test starts from the 2.11.17 package, so it crosses a major version. The report labels each step that an ordinary upgrade does not need as **Cross-major**, and says which steps the test does not exercise. It does not build the container image or migrate existing data. To start from a 3.x package instead, update the version and content hash at the top of the script and the .NET 10 SDK in the CI job.
 
 ## Uninstall the Template
 

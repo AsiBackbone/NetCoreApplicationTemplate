@@ -8,17 +8,18 @@ NCAT is an application scaffold and architectural specimen. It is not a complian
 
 ## Supported Versions
 
-Security fixes are applied to the current stable line unless otherwise noted in a release announcement.
+Security fixes are applied to the supported lines below unless otherwise noted in a release announcement.
 
 | Version line | Supported | Notes |
 |:---|:---:|:---|
-| `2.x` | Yes | Current stable line under the `NetCoreApplicationTemplate` NuGet package identity. |
+| `3.x` | Yes | Current stable line, on .NET 11. |
+| `2.x` | Yes | Previous stable line, on .NET 10. Same `NetCoreApplicationTemplate` NuGet package identity. |
 | `1.0.x` | Best effort | Legacy stable line under the previous `CDCavell.NetCoreApplicationTemplate` NuGet package identity. Upgrade to the current stable package when practical. |
 | Pre-1.0 releases | Best effort | Preview releases are not guaranteed to receive backported security fixes. Upgrade to the current stable release when practical. |
 | Older releases | Best effort | Support depends on severity, reproducibility, release impact, and maintainer availability. |
 | `main` | Development | The development branch is not a supported release line. |
 
-A report that affects the supported `2.x` line may still result in documentation, template, workflow, container, or release-process changes depending on where the actual risk lives.
+A report that affects a supported line may still result in documentation, template, workflow, container, or release-process changes depending on where the actual risk lives.
 
 ## Reporting a Vulnerability or Sensitive Concern
 

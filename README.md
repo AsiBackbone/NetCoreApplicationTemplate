@@ -32,7 +32,7 @@ yourself, follow the
 
 ## Try the Generated App in Five Minutes
 
-Evaluating whether this ASP.NET Core baseline fits your application? Scaffold a disposable app from the published 2.x template package and see its secure defaults without cloning or building this repository. The published package needs the .NET 10 SDK (10.0.400 or a later 10.0.4xx patch); the isolated 3.0 preview branch needs .NET SDK 11.0.101 or a later 11.0.1xx patch.
+Evaluating whether this ASP.NET Core baseline fits your application? Scaffold a disposable app from the published template package and see its secure defaults without cloning or building this repository. The current 3.x package needs .NET SDK 11.0.101 or a later 11.0.1xx patch. To evaluate the 2.x line, install `NetCoreApplicationTemplate::2.11.19` with the .NET 10 SDK (10.0.400 or a later 10.0.4xx patch).
 
 ```bash
 dotnet new install NetCoreApplicationTemplate
@@ -75,24 +75,23 @@ carries NuGet.org's repository signature, verifiable with `dotnet nuget verify`.
 ## Current Release
 
 <!-- BEGIN LATEST_RELEASE -->
-Current release: __[Release 2.11.19](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/tag/v2.11.19)__
+Current release: __[Release 3.0.0](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/tag/v3.0.0)__
 
-Tag: `v2.11.19`
+Tag: `v3.0.0`
 <!-- END LATEST_RELEASE -->
 
 ## Maintenance Status
 
-The `2.x` line is feature-complete. NCAT is actively maintained for security
-fixes, dependency servicing, and documentation corrections. New template
-options, configuration surfaces, and runtime capabilities are out of scope for
-this line.
+The `3.x` line, which targets .NET 11, is the current stable line. NCAT is
+actively maintained for security fixes, dependency servicing, and documentation
+corrections.
 
-Version 3.0.0 is the .NET 11 major release. It replaces 2.x as the current
-stable release only after its protected publication and post-publication
-verification succeed. The 2.x/.NET 10 line remains supported.
+The `2.x` line, which targets .NET 10, is feature-complete and remains
+supported. New template options, configuration surfaces, and runtime
+capabilities are out of scope for it.
 
 Generated projects are not modified by later releases. Applications scaffolded
-from any `2.x` version continue to build and run independently of the template's
+from any version continue to build and run independently of the template's
 release cadence. To adopt changes from a newer template version, follow
 [Upgrade a Generated Application](docs/articles/upgrade-generated-application.md).
 
@@ -154,7 +153,7 @@ Health routes are explicitly anonymous at the application layer for infrastructu
 Install the published package:
 
 ```powershell
-dotnet new install NetCoreApplicationTemplate::2.11.19
+dotnet new install NetCoreApplicationTemplate::3.0.0
 ```
 
 For local package validation, install the packed package directly:
@@ -288,7 +287,7 @@ requires no external governance, audit, or policy product.
 
 ### Feedback that helps most now
 
-The `2.x` line is a feature-complete, actively serviced baseline. It is not a finished, penetration-tested, or certified application, and each generated application's owner remains responsible for its configuration, threat analysis, deployment controls, and security review. The most useful feedback now comes from people evaluating a scaffold for the first time: reproducible scaffold failures, confusing defaults, unsafe assumptions, missing deployment boundaries, and documentation gaps.
+NCAT is an actively serviced baseline. It is not a finished, penetration-tested, or certified application, and each generated application's owner remains responsible for its configuration, threat analysis, deployment controls, and security review. The most useful feedback now comes from people evaluating a scaffold for the first time: reproducible scaffold failures, confusing defaults, unsafe assumptions, missing deployment boundaries, and documentation gaps.
 
 | Discussion category | Question to answer |
 | --- | --- |
@@ -296,7 +295,7 @@ The `2.x` line is a feature-complete, actively serviced baseline. It is not a fi
 | [Ideas](https://github.com/orgs/AsiBackbone/discussions/categories/ideas) | Which secure default or template option is missing from your evaluation? |
 | [Architecture & Integration](https://github.com/orgs/AsiBackbone/discussions/categories/architecture-integration) | Where would this production-oriented baseline not fit your application or delivery model? |
 
-Identify `AsiBackbone/NetCoreApplicationTemplate` in project-specific posts. Because the `2.x` line is feature-complete, an idea for a new template option is a design discussion first, not a commitment.
+Identify `AsiBackbone/NetCoreApplicationTemplate` in project-specific posts. An idea for a new template option is a design discussion first, not a commitment.
 
 ### Where to go
 

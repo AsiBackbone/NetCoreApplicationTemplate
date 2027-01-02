@@ -14,7 +14,7 @@ The template sets a [fallback authorization policy](authorization.md#default-aut
 
 ## Before you start
 
-You need PowerShell 7 and the .NET SDK selected by the template's `global.json`: 11.0.101 or a later 11.0.1xx patch. The example uses template 3.0.0. If that version is not on NuGet.org yet, [pack and install it from a checkout](template-packaging.md#pack-the-template-package).
+You need PowerShell 7 and the .NET SDK selected by the template's `global.json`: 11.0.101 or a later 11.0.1xx patch. The example uses template 3.0.0.
 
 Start in a directory outside any repository, and use this application only for practice:
 
