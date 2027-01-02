@@ -256,8 +256,8 @@ CI hardens the build, smoke-test, upgrade-test and option-matrix jobs with [Hard
 
 | Variable | Used by | Covers |
 |:---|:---|:---|
-| `ALLOWED_ENDPOINTS_DOTNET` | Build validation, build repeatability, template option matrix | GitHub Actions infrastructure, the .NET SDK installer, and NuGet restore |
-| `ALLOWED_ENDPOINTS_SMOKE` | Template smoke test, template upgrade test | The same endpoints, plus `aka.ms` (the `dotnet-install` channel redirect used on Windows and release-only macOS), the container registries used by the scaffolded Docker build and Compose run, and GitHub Container Registry for the pinned OWASP ZAP image ([Dynamic Application Security Testing](dynamic-application-security-testing.md)) |
+| `ALLOWED_ENDPOINTS_DOTNET` | Build validation, build repeatability, template option matrix | GitHub Actions infrastructure, the .NET SDK installer including its `aka.ms` redirect, and NuGet restore |
+| `ALLOWED_ENDPOINTS_SMOKE` | Template smoke test, template upgrade test | The same endpoints, plus the container registries used by the scaffolded Docker build and Compose run, and GitHub Container Registry for the pinned OWASP ZAP image ([Dynamic Application Security Testing](dynamic-application-security-testing.md)) |
 
 The SQL Server validation workflow, `provider-integration-validation.yml`, also blocks by default and carries its own shorter allow-list. It has the same manual `audit` override.
 

@@ -36,11 +36,13 @@ env:
   # Harden-Runner blocks outbound calls by default. A manual audit-mode dispatch is a temporary diagnostic path for
   # identifying a newly required endpoint before adding a narrowly justified allow-list entry. See build-quality.md.
   EGRESS_POLICY: ${{ github.event.inputs.egress_policy || 'block' }}
-  # Endpoints required to restore NuGet packages, install the .NET SDK, and talk to GitHub Actions infrastructure.
+  # Endpoints required to restore NuGet packages, install the .NET SDK (aka.ms redirects dotnet-install to the
+  # build host), and talk to GitHub Actions infrastructure.
   # Keep the lists as folded (>-) scalars: the Harden-Runner agent splits allowed-endpoints on spaces only, so a
   # newline-separated (|) list collapses into a single malformed entry and blocks everything else.
   # Remove a host that no longer resolves: one such entry stops the agent and turns blocking off.
   ALLOWED_ENDPOINTS_DOTNET: >-
+    aka.ms:443
     api.github.com:443
     api.nuget.org:443
     builds.dotnet.microsoft.com:443
@@ -57,8 +59,7 @@ env:
     *.actions.githubusercontent.com:443
   # The scaffolded Docker build and Compose run also reach container registries. ghcr.io and
   # pkg-containers.githubusercontent.com serve the digest-pinned OWASP ZAP image used by the DAST scan (#767).
-  # aka.ms is the dotnet-install channel redirect used by the Windows and release-only macOS legs, which
-  # Harden-Runner also enforces in block mode.
+  # Harden-Runner also enforces these lists on the Windows and release-only macOS legs.
   ALLOWED_ENDPOINTS_SMOKE: >-
     aka.ms:443
     api.github.com:443

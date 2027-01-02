@@ -33,6 +33,7 @@ env:
   # The published-package job also needs NuGet search, which dotnet new install queries on NuGet.org.
   # Keep it a folded (>-) scalar; see build-quality.md.
   ALLOWED_ENDPOINTS_CONSUMER: >-
+    aka.ms:443
     api.github.com:443
     api.nuget.org:443
     builds.dotnet.microsoft.com:443
