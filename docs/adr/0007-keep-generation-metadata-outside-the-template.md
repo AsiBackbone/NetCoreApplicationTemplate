@@ -206,7 +206,7 @@ These follow-ups each need a separate decision, and this record authorizes none 
 ## Related References
 
 - [Issue #811](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/811)
-- [Consumer maintenance plan](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/ROADMAP.md#consumer-maintenance-plan-for-release300)
+- [Consumer maintenance plan](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/ROADMAP.md#consumer-maintenance-plan-for-release300)
 - [Upgrade a Generated Application](../articles/upgrade-generated-application.md)
 - [Keep a Template Baseline](../articles/baseline-branch.md)
 - [Compare two template versions](../articles/template-packaging.md#compare-two-template-versions)

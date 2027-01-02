@@ -329,7 +329,7 @@ function Get-CrossMajorSteps {
     if ($migrations.Count -gt 0) {
         "Apply the added database migrations: $($migrations -join ', '). The generated tests run them, but not against existing application data."
     }
-    'Review configuration, startup and deployment changes in the [2.x to 3.0 migration guide](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/docs/articles/v2-to-v3-migration.md). Not exercised.'
+    'Review configuration, startup and deployment changes in the [2.x to 3.0 migration guide](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/docs/articles/v2-to-v3-migration.md). Not exercised.'
 }
 
 function Get-Report {

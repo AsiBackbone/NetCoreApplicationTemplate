@@ -173,11 +173,17 @@ Do not close the container validation gate solely because the base-image tags or
 
 ## Rollback
 
-Before publication, rollback is branch-level: retain `main` and the latest 2.x
-package as independently recoverable baselines. After a consumer migrates,
-rollback means deploying its previously tested .NET 10 artifact and compatible
-database schema; installing an older template does not reverse source or schema
-changes in an existing application.
+Keep the last verified 2.x tag and its matching package (for example,
+`v2.11.19` and `NetCoreApplicationTemplate.2.11.19.nupkg`). Once the 3.0
+release branch merges, `main` contains .NET 11 even before publication.
+
+Before migrating a generated application, retain its tested .NET 10 artifact
+and a restorable database backup. Rehearse rollback with a copy of the data.
+In particular, the old unique index on normalized provider name and provider
+user ID can reject pairs that the new ordinal key allows. Check for collisions
+under the old database collation before reverting the migration. Plan how to
+preserve writes made after the backup. Reinstalling a template does not
+reverse application or database changes.
 
 Published NuGet versions and release evidence are immutable. If post-release
 verification fails, preserve the failed package, tag, workflow and evidence,
