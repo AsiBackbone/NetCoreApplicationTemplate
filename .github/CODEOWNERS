@@ -20,6 +20,9 @@
 # Documentation and architecture decisions
 /docs/ @cdcavell
 README.md @cdcavell
+ROADMAP.md @cdcavell
+ACCESSIBILITY.md @cdcavell
+DCO.md @cdcavell
 PACKAGE-README.md @cdcavell
 CHANGELOG.md @cdcavell
 

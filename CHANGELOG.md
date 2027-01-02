@@ -4,7 +4,170 @@ All notable changes to this project are documented in this file.
 
 This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
-## Unreleased
+## 3.0.0 - 2027-01-02
+
+### Changed
+
+* Excluded local ASP.NET Core Data Protection key rings from the template package
+  and generated applications. Packing a checkout after running its tests could
+  include a development key.
+* Removed an unused .NET 10 runtime stage from the generated Dockerfile. The
+  built image is unchanged.
+* Removed the release checklist step that required a full-platform manual CI run.
+  macOS still runs only for release tags (#746).
+* Excluded repository validation and template packaging properties from
+  generated applications' Directory.Build.props (#809).
+* Updated the .NET 11 baseline to SDK 11.0.101, .NET/ASP.NET Core runtime 11.0.1,
+  aligned Microsoft framework packages 11.0.1, and refreshed the digest-pinned
+  SDK and ASP.NET runtime container images.
+* Updated the pinned .NET SDK 11.0.101 and ASP.NET Core 11.0.1 image digests to
+  Microsoft's 2026-12-21 rebuilds. The earlier runtime image contained glibc and
+  shadow packages with HIGH vulnerabilities that the rebuild fixes (#748).
+* Customizing OpenID Connect events no longer removes the authentication freshness
+  check. Application handlers now run alongside it, and options that would bypass
+  it while `MaxAgeSeconds` is set are rejected. A redirect handler can add or
+  shorten `max_age`, but not remove or increase it (#748).
+
+### Fixed
+
+* Browser `POST`, `PUT`, `PATCH`, and `DELETE` requests without an antiforgery
+  token now keep their original `404`, `405`, or `500` status and error page
+  instead of returning an empty `400`. Only the error page is exempt from
+  antiforgery validation; other actions still require a token (#830).
+* The DCO check now has a boundary for `main`, so it keeps working after the
+  3.0.0 squash merge (#748).
+* The signature-policy negative tests now require the specific unsigned,
+  untrusted-signer, or integrity diagnostic. Any installation failure could
+  pass before, because the evidence path itself contained a matching word (#746).
+
+### Breaking changes
+
+* Moved the generated application baseline from .NET 10 to .NET 11 STS, SDK
+  11.0.101, runtime and aligned ASP.NET Core/EF Core packages 11.0.1, `net11.0`,
+  and C# 15. Existing generated applications are not modified; follow the 2.x
+  to 3.0 migration guide and retain a tested rollback branch or artifact.
+* Non-Development startup now rejects missing, empty or wildcard
+  `AllowedHosts` by default and rejects enabled OpenID Connect providers that
+  set `SaveTokens=true`. Documented opt-outs retain explicit warnings rather
+  than silently weakening the deployment posture (#741).
+* SQL Server scaffolds explicitly retain database compatibility level 150 and
+  omit the SQLite migration history. Consumers must generate and review
+  provider-specific migrations instead of applying the SQLite history (#742).
+
+### Added
+
+* Added an upgrade guide for existing generated applications, with a worked
+  cookie/SQLite example, stop conditions, and rollback instructions (#807).
+* Added a guide to optional template baselines, covering a two-directory
+  comparison, a protected baseline branch with version tags, sample GitHub
+  rulesets, and separate baseline and integration reviews (#808).
+* Added `eng/Compare-TemplateVersions.ps1`, a read-only maintainer script that
+  generates an application from two template versions and reports file,
+  dependency, and configuration changes, with an optional Git patch (#809).
+* Added `eng/Test-TemplateUpgrade.ps1` and a CI job that upgrade a customized
+  cookie/SQLite application from the pinned 2.11.17 package to the local
+  candidate and report versions, conflicts, and cross-major steps (#810).
+* Added ADR-0007, which evaluates recording template generation inputs
+  and recommends an external maintenance record over a new template option (#811).
+* Added a guide to reconciling central package versions and lock files during a
+  template upgrade, and extended `eng/Test-TemplateUpgrade.ps1` to check internal
+  version ranges and detect stale lock files (#812).
+* The publish workflow now installs the exact release package in a clean
+  environment and tests all six scaffold combinations before anything is
+  published. It previously checked only the package served afterward. Both checks
+  run in separate jobs without publication permissions (#746).
+* Added `scripts/Validate-PublishedSite.ps1`, which checks the built
+  documentation site for unlinked pages, broken published URLs, blocked assets,
+  unescaped markup, and unsafe URL schemes, with a table of what each
+  documentation check covers. Linked eight pages it found unreachable (#813).
+  Pull requests that change only `src/` now run the documentation checks too,
+  so a broken API comment is found before merge.
+* Added a tutorial that makes one read-only page public in a secured
+  application, with sample code in `examples/public-notices` and access tests.
+  `eng/Test-PublicFeatureExample.ps1` runs them in CI and checks that the example
+  is not in the template package or a default scaffold (#814).
+* Added a technical evaluation guide for external reviewers, with steps to
+  reproduce the version comparison and access tests, a claim-to-evidence table,
+  and a findings template (#815).
+
+### Changed
+
+* Aligned the remaining release-assurance jobs on the reviewed Harden-Runner
+  2.24.0 pin and extended CI, DCO, documentation, version-consistency, and SQL
+  Server provider validation to pull requests targeting `release/3.0.0`.
+* Kept candidate changelog and release-note language explicitly unpublished,
+  made tag-aware validation reject unfinished release markers, and synchronized
+  the published-package verification baseline with release 2.11.13.
+* Internationalized template-owned browser text with validated request-culture
+  configuration, neutral resources, culture-aware document metadata, and
+  documented localization extension points.
+* Strengthened the generated browser accessibility baseline with skip
+  navigation, visible keyboard focus, forced-colors behavior, right-to-left
+  document direction, and integration-test coverage.
+* Added native ASP.NET Core OpenAPI generation with configuration-driven
+  exposure: enabled in Development and disabled by default outside Development.
+  API version negotiation and Sunset behavior remain unchanged, and no
+  interactive Swagger UI dependency is introduced (#779).
+* Hardened external authentication with OIDC freshness validation, retained
+  `SaveTokens=false`, exact ordinal external-login identity keys, and tested
+  OAuth, OIDC, SAML and antiforgery boundaries (#740).
+* Defined terminal and transient audit-worker failure behavior, durable outbox
+  replay and reconciliation recovery, and preserved the audit-completion v1
+  contract across SQLite and SQL Server compatibility validation (#742, #743).
+* Redacted exported HTTP telemetry path data, prevented duplicate runtime
+  instrumentation, and validated representative real-Kestrel protocol,
+  forwarded-header, compression and error-handling behavior (#745).
+* Validated the digest-pinned .NET 11 SDK/runtime containers on native Linux
+  x64 and ARM64, preserved non-root execution and explicit mounts, and
+  documented the x86-64-v2 and production preflight requirements (#747).
+
+### Added
+
+* Added a public December 2026 through December 2027 roadmap, an accessibility
+  policy and validation checklist, and a prospective Developer Certificate of
+  Origin policy with automated commit-trailer validation.
+* Added a clean .NET 11 template-package consumer gate that installs one exact
+  candidate from an isolated feed and validates all six authentication/database
+  combinations through manifest checks, locked restore, Release build, and the
+  configured Microsoft.Testing.Platform `.slnx` test command. The protected
+  publish workflow separately downloads, verifies, and repeats the matrix for
+  the repository-signed package NuGet.org serves after publication (#746).
+
+### Security
+
+* Added positive and negative template signature-policy tests for a valid
+  NuGet.org repository signature, unsigned local-feed behavior under `accept`
+  and `require`, a tampered signed package, and an untrusted signer policy.
+  The mandatory pre-3.0.0 NuGet author-signing review first renewed the
+  deferral (#746); ADR-0006 then superseded it, so native author signing is
+  not required for 3.0.0 under the organization release-signing policy (#780).
+
+### Documentation
+
+* Documented local/private feed trust configuration, the distinct NuGet
+  repository-signing, author-signing, Sigstore, provenance, SBOM and hash
+  boundaries, the post-publication incident path, and the actual
+  Microsoft.Testing.Platform `--solution <name>.slnx` onboarding command (#746).
+
+The following work established the preview baseline on 2026-12-02.
+
+### Changed
+
+* Established the reversible `release/3.0.0` baseline on .NET SDK 11.0.100,
+  `net11.0`, C# 15, .NET 11 framework-coupled packages, and digest-pinned .NET
+  11 SDK and ASP.NET Core container images.
+* Kept dependency versions in `Directory.Packages.props` and shared build,
+  language, framework, version, restore, analyzer, and Source Link parameters in
+  root `Directory.Build.props`; project files inherit those values.
+* Updated Dependabot grouping and major-version boundaries for the .NET 11
+  validation line while leaving unrelated package versions unchanged.
+
+### Compatibility
+
+* At the preview stage, this was an unreleased validation baseline rather than
+  an approved stable release. The 2.x/.NET 10 line remains independently
+  serviceable on `main`. Existing generated applications are unchanged, and
+  rollback consists of returning to the latest published 2.x package.
 
 ## 2.11.19 - 2026-12-25
 
@@ -124,9 +287,10 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Adopted the organization release artifact signing and supply-chain trust policy (AsiBackbone/.github#83) in
   [ADR-0006](docs/adr/0006-adopt-organization-release-signing-policy.md), which supersedes ADR-0005. NuGet author
   signing is no longer deferred: it is not required, and ADR-0006 records the owner, rationale, residual risks and
-  reconsideration triggers, and discharges ADR-0005's mandatory review. ADR-0005 is kept unchanged as history. The
-  release checklist replaces the deferral-date check with a reconsideration-trigger check and adds post-publication
-  `dotnet nuget verify --all` of the package NuGet.org serves. The security policy, README, maintainer guide and
+  reconsideration triggers, and discharges ADR-0005's mandatory review, including the review renewed for 3.0.0.
+  ADR-0005 is kept as history. The release checklist replaces the deferral-date check with a reconsideration-trigger
+  check and relies on the release workflow's post-publication `dotnet nuget verify --all` of the package NuGet.org
+  serves (#746). The security policy, README, maintainer guide and
   release articles describe the NuGet.org repository signature, the GitHub Release package's Sigstore bundle, the
   OCI digest signature, provenance and Trusted Publishing as separate controls. New release evidence records the
   adopted decision and the separate repository-signature verification; `scripts/Test-ReleaseEvidence.ps1` checks
@@ -135,6 +299,19 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
 ### Security
 
+* Completed the .NET 11 CSRF and external-authentication assurance pass with
+  successful OAuth and OIDC authorization-code transactions, OIDC pushed
+  authorization, and a signed, state-bound cross-site SAML assertion consumer
+  service flow. Corrected the SAML `ModulePath` default from the complete ACS
+  path to the `/Saml2` handler prefix, which correctly produces `/Saml2/Acs`;
+  MVC antiforgery protection remains global and no broad callback exemption was
+  introduced (#740).
+* External login persistence now uses exact ordinal equality for the provider
+  name and provider user ID pair. A length-prefixed binary identity key makes
+  uniqueness independent of SQLite and SQL Server text collations, while the
+  existing normalized provider name remains administrative lookup data only.
+  The migration backfills existing links from their authoritative stored pair,
+  and scheme selection remains a separate allowlisted operation (#740).
 * The documentation landing-page validator now requires the Content Security Policy element inside `<head>`
   (browsers ignore one elsewhere), classifies a script's `src` only after removing control characters and spaces as
   URL parsing does (so `&#x1f;https://...` is no longer treated as relative), and finds the DocFX theme script

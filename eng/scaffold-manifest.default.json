@@ -38,27 +38,38 @@
   ],
   "forbiddenPaths": [
     ".github",
+    ".dco.json",
     ".template.config",
     ".template.content",
     "artifacts",
     "docs",
     "eng",
+    "examples",
     "AGENTS.md",
+    "ACCESSIBILITY.md",
     "CHANGELOG.md",
     "CITATION.cff",
     "CODE_OF_CONDUCT.md",
     "COMMUNITY_STANDARDS.md",
     "CONTRIBUTING.md",
+    "DCO.md",
     "GOVERNANCE.md",
     "MAINTAINERS.md",
     "NetCoreApplicationTemplate.Template.csproj",
     "PACKAGE-README.md",
     "RELEASE.md",
+    "ROADMAP.md",
     "SECURITY.md",
     "SUPPORT.md",
-    "scripts"
+    "scripts",
+    "src/ContosoSecurityPortal.Web/DataProtection-Keys"
   ],
   "forbiddenContentPatterns": [
+    {
+      "path": "Directory.Build.props",
+      "pattern": "<(ReleaseConfiguration|SolutionFile|TemplatePackageProject|TemplatePackageId|TemplateShortName|PublishedTemplatePackageVersion)\\b",
+      "description": "maintainer packaging properties"
+    },
     {
       "path": "README.md",
       "pattern": "github.com/AsiBackbone/NetCoreApplicationTemplate/actions",

@@ -7,6 +7,16 @@
       href: template-packaging.md
     - name: Build, Test, and First Run
       href: getting-started.md
+    - name: "Tutorial: Add a Public Feature"
+      href: public-feature-tutorial.md
+    - name: Evaluate the Template Independently
+      href: technical-evaluation-guide.md
+    - name: Upgrade a Generated Application
+      href: upgrade-generated-application.md
+    - name: Reconcile Dependencies and Lock Files
+      href: dependency-reconciliation.md
+    - name: Keep a Template Baseline
+      href: baseline-branch.md
 
 - name: Generated Application Reference
   items:
@@ -14,6 +24,10 @@
       href: project-structure.md
     - name: Configuration
       href: configuration.md
+    - name: Localization
+      href: localization.md
+    - name: Accessibility
+      href: accessibility.md
     - name: Middleware Pipeline
       href: middleware.md
     - name: Authentication
@@ -56,6 +70,8 @@
           href: audit-completion-outbox.md
         - name: Audit Reconciliation and Recovery
           href: audit-reconciliation.md
+        - name: Audit Worker Recovery (.NET 11)
+          href: audit-worker-recovery-net11.md
 
 - name: Extensibility
   items:
@@ -77,6 +93,16 @@
 
 - name: Release & Compatibility
   items:
+    - name: Project Roadmap
+      href: roadmap.md
+    - name: 3.0.0 Release Notes
+      href: release-notes-300.md
+    - name: 3.0.0 Release Readiness
+      href: release-readiness-300.md
+    - name: 2.x to 3.0 Migration Guide
+      href: v2-to-v3-migration.md
+    - name: .NET 11 Baseline and Release Isolation
+      href: dotnet-11-baseline.md
     - name: 2.11.19 Release Notes
       href: release-notes-21119.md
     - name: 2.11.18 Release Notes
@@ -121,6 +147,8 @@
       href: build-quality.md
     - name: Container Release Publishing
       href: container-publish.md
+    - name: Release Pipeline and Retry Behavior
+      href: release-pipeline-retry.md
     - name: Repository Security Profile
       href: repository-security-profile.md
     - name: Dependency Update Policy
@@ -131,6 +159,8 @@
       href: dynamic-application-security-testing.md
     - name: GitHub Workflow
       href: github-workflow.md
+    - name: Documentation Publication Checks
+      href: documentation-publication-checks.md
 
 - name: Historical Archive
   items:

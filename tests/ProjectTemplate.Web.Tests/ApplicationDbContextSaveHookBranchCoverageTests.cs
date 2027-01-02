@@ -42,9 +42,9 @@ public sealed class ApplicationDbContextSaveHookBranchCoverageTests
         ExternalLoginAccount persisted = await context.ExternalLoginAccounts
             .SingleAsync(item => item.Id == account.Id, TestContext.Current.CancellationToken);
 
-        Assert.Equal("Git&Hub", persisted.ProviderName);
+        Assert.Equal(" Git&amp;Hub ", persisted.ProviderName);
         Assert.Equal("GIT&HUB", persisted.NormalizedProviderName);
-        Assert.Equal("external-user'250", persisted.ProviderUserId);
+        Assert.Equal(" external-user&#39;250 ", persisted.ProviderUserId);
         Assert.Null(persisted.DisplayName);
         Assert.Null(persisted.Email);
         Assert.Null(persisted.NormalizedEmail);
@@ -59,9 +59,9 @@ public sealed class ApplicationDbContextSaveHookBranchCoverageTests
 
         using var currentValues = JsonDocument.Parse(auditRecord.CurrentValues);
 
-        Assert.Equal("Git&Hub", currentValues.RootElement.GetProperty(nameof(ExternalLoginAccount.ProviderName)).GetString());
+        Assert.Equal(" Git&amp;Hub ", currentValues.RootElement.GetProperty(nameof(ExternalLoginAccount.ProviderName)).GetString());
         Assert.Equal("GIT&HUB", currentValues.RootElement.GetProperty(nameof(ExternalLoginAccount.NormalizedProviderName)).GetString());
-        Assert.Equal("external-user'250", currentValues.RootElement.GetProperty(nameof(ExternalLoginAccount.ProviderUserId)).GetString());
+        Assert.Equal(" external-user&#39;250 ", currentValues.RootElement.GetProperty(nameof(ExternalLoginAccount.ProviderUserId)).GetString());
         Assert.Equal("***", currentValues.RootElement.GetProperty(nameof(ExternalLoginAccount.DisplayName)).GetString());
         Assert.Equal("***", currentValues.RootElement.GetProperty(nameof(ExternalLoginAccount.Email)).GetString());
         Assert.Equal(account.ConcurrencyStamp, currentValues.RootElement.GetProperty(nameof(DataEntity.ConcurrencyStamp)).GetString());

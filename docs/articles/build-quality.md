@@ -11,7 +11,7 @@ Current policy:
 ```json
 {
   "sdk": {
-    "version": "10.0.400",
+    "version": "11.0.101",
     "rollForward": "latestPatch",
     "allowPrerelease": false
   },
@@ -43,7 +43,7 @@ This keeps package drift visible, makes dependency review easier, and ensures sc
 
 `RestorePackagesWithLockFile` is enabled for every project. Each project therefore keeps a `packages.lock.json` beside its project file, including projects emitted by the `dotnet new` template.
 
-Repository, generated-scaffold, and Docker restores use `dotnet restore --locked-mode`. CI first verifies that every project has a lock file so a missing file cannot be silently generated during a supposedly locked restore. After an intentional dependency change, run `dotnet restore --force-evaluate`, review the lock-file diff, and commit it with the dependency update.
+Repository, generated-scaffold, and Docker restores use `dotnet restore --locked-mode`. CI first verifies that every project has a lock file so a missing file cannot be silently generated during a supposedly locked restore. After an intentional dependency change, run `dotnet restore --force-evaluate`, review the lock-file diff, and commit it with the dependency update. Locked restore does not detect every stale lock file; [Reconcile Dependencies and Lock Files](dependency-reconciliation.md#what-locked-restore-does-not-catch) lists the exceptions.
 
 ## Package Source Mapping
 
@@ -57,7 +57,7 @@ Common build settings live in `Directory.Build.props`.
 
 The shared policy includes:
 
-- `TargetFramework` set to `net10.0`.
+- `TargetFramework` set to `net11.0`.
 - Nullable reference types enabled.
 - Implicit usings enabled.
 - Centralized version metadata.
@@ -250,14 +250,18 @@ Protected files should be added when they control security, trust boundaries, re
 
 ## Runner Egress Policy
 
-CI hardens the build, smoke-test and option-matrix jobs with [Harden-Runner](https://github.com/step-security/harden-runner). The policy is driven by the `EGRESS_POLICY` workflow environment variable and defaults to `block`, so outbound calls outside the applicable allow-list fail the job. Pull-request, push, tag and ordinary manual runs all use block mode unless a maintainer explicitly selects the diagnostic `audit` override.
+CI hardens the build, smoke-test, upgrade-test and option-matrix jobs with [Harden-Runner](https://github.com/step-security/harden-runner). The policy is driven by the `EGRESS_POLICY` workflow environment variable and defaults to `block`, so outbound calls outside the applicable allow-list fail the job. Pull-request, push, tag and ordinary manual runs all use block mode unless a maintainer explicitly selects the diagnostic `audit` override.
 
 `ci.yml` also carries the allow-lists the jobs are expected to need:
 
 | Variable | Used by | Covers |
 |:---|:---|:---|
 | `ALLOWED_ENDPOINTS_DOTNET` | Build validation, build repeatability, template option matrix | GitHub Actions infrastructure, the .NET SDK installer, and NuGet restore |
-| `ALLOWED_ENDPOINTS_SMOKE` | Template smoke test | The same endpoints, plus `aka.ms` (the `dotnet-install` channel redirect used on Windows and release-only macOS), the container registries used by the scaffolded Docker build and Compose run, and GitHub Container Registry for the pinned OWASP ZAP image ([Dynamic Application Security Testing](dynamic-application-security-testing.md)) |
+| `ALLOWED_ENDPOINTS_SMOKE` | Template smoke test, template upgrade test | The same endpoints, plus `aka.ms` (the `dotnet-install` channel redirect used on Windows and release-only macOS), the container registries used by the scaffolded Docker build and Compose run, and GitHub Container Registry for the pinned OWASP ZAP image ([Dynamic Application Security Testing](dynamic-application-security-testing.md)) |
+
+The SQL Server validation workflow, `provider-integration-validation.yml`, also blocks by default and carries its own shorter allow-list. It has the same manual `audit` override.
+
+The two package consumer jobs in `publish-template-package.yml` always block. Their `ALLOWED_ENDPOINTS_CONSUMER` list is a copy of `ALLOWED_ENDPOINTS_DOTNET`, so change both together.
 
 Harden-Runner enforces these lists in the default block mode. Audit mode records outbound calls without blocking them and therefore must be used only as a temporary diagnostic override, not as a way to make a failing change pass.
 

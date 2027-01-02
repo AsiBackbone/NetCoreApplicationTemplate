@@ -39,10 +39,14 @@ Complete these checks before tagging a stable release:
 - Confirm the version in `Directory.Build.props`, `eng/NetCoreApplicationTemplate.Template.csproj`, `CITATION.cff`, README examples, package documentation, and the latest `CHANGELOG.md` heading is aligned.
 - Confirm tag/version agreement checks are part of the release gate.
 - Run the release build quality commands documented in `docs/articles/build-quality.md`.
-- Run the template smoke-test workflow against the release branch or release-candidate tag.
+- Confirm `CI` passed for the exact intended release commit with `egress_policy: block`, including the Linux x64 and Windows smoke jobs, before creating the immutable stable tag, and record the run URL with the release evidence. A full-platform manual run is not required, because GitHub-hosted macOS capacity is limited. The macOS smoke job runs once, on the release tag, and must pass before NuGet publication. Native Linux ARM64 is not part of the release gate.
+- Confirm the `Clean template package consumer` check installed the exact candidate by package ID/version from an isolated feed and passed all six option combinations through locked restore, Release build, and `dotnet test --solution <name>.slnx` under Microsoft.Testing.Platform.
+- Confirm the .NET 11 signature-policy evidence covers a valid repository-signed package, unsigned candidate behavior under both `accept` and `require`, tampered signed-package rejection, and rejection when the signer is outside the configured trust policy. Do not disable verification to make a case pass.
 - Confirm scaffolded output matches `eng/scaffold-manifest.default.json`.
 - Confirm scaffolded output contains no maintainer-only files.
 - Confirm the template package ID remains `NetCoreApplicationTemplate` unless the release is intentionally changing package identity.
+- Run `./eng/Validate-Dco.ps1` and confirm every non-exempt commit after the recorded enforcement boundary has a matching DCO sign-off.
+- For user-interface or documentation-presentation changes, record keyboard-only, screen-reader, contrast, zoom/reflow, and forced-colors validation under [ACCESSIBILITY.md](ACCESSIBILITY.md), including any known limitations or tracking issues.
 
 ## 3. Artifact Confirmation
 
@@ -102,7 +106,11 @@ Before publication, confirm:
 - No [reconsideration trigger](docs/adr/0006-adopt-organization-release-signing-policy.md#reconsideration-triggers) in ADR-0006 has occurred. If one has, stop and record a new decision before publishing.
 - The existing release gates still apply unchanged: the `.nupkg` Sigstore bundle and the OCI digest signature verify against their pinned release-tag identities, with negative tests, and the durable evidence assets are complete. Release-line gates, such as the 3.0.0 gates in [#746](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/746) and [#748](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/748), stay open until they actually pass.
 
-After NuGet.org publication, verify the package NuGet.org serves. It is repository-signed and has a different digest from the GitHub Release package, so neither the Sigstore bundle nor `packageSha256` applies to it:
+Before the package is signed or attached to a GitHub Release, the same workflow's `validate-release-package` job installs the exact `.nupkg` in a clean environment and exercises all six scaffold combinations. CI tests a separately packed candidate, so this is the only pre-publication check of the released bytes. The job has no publication permissions, and the publish job accepts only files that match the checksums recorded when the package was packed. A failure stops the run before anything is published. Its result is in the `github-release-template-consumer-evidence` artifact, whose `installedPackageSha256` must equal `package.packageSha256` in `template-package-manifest.json`.
+
+After NuGet.org publication, the package NuGet.org serves must be verified. It is repository-signed and has a different digest from the GitHub Release package, so neither the Sigstore bundle nor `packageSha256` applies to it. On this release line the protected `publish-template-package.yml` workflow does this automatically ([#746](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/746)): its `Download and verify the NuGet-served package` step downloads the published package from NuGet.org and runs `dotnet nuget verify --all`, a failure blocks the dependent container job and follows the incident path below, and the separate `validate-published-package` job installs that package in a clean environment and exercises all six scaffold combinations. Its `published-nuget-template-consumer-evidence` artifact is temporary, so record the workflow run, SDK version, and result with the release.
+
+To re-check a published package by hand:
 
 ```powershell
 $version = '<version>'
@@ -111,7 +119,7 @@ dotnet --version
 dotnet nuget verify --all "./NetCoreApplicationTemplate.$version.nupkg"
 ```
 
-Record the SDK version, platform, and result with the release. A release line whose workflow already performs this check after publication records the workflow result instead. Do not describe the NuGet.org copy of a release as verified unless that release's check ran and passed.
+Record the SDK version, platform, and result with any manual check. Do not describe the NuGet.org copy of a release as verified unless that release's check ran and passed.
 
 External contributors are not expected to sign release packages. Official packages should be produced only by the maintainer-controlled release workflow.
 
@@ -134,29 +142,30 @@ After creating the release candidate or stable release:
 9. Confirm the production deployment checklist is current.
 10. Confirm release notes link to the production deployment checklist, package page, documentation site, and DOI/archive record when available.
 11. Confirm the merged release branch is absent from the remote branch list. If a legacy release branch remains, verify its immutable tag and published GitHub Release before deleting it.
-12. Confirm the exact `.nupkg` downloaded from the GitHub Release satisfies the package-manifest hash, its GitHub attestation verifies, and its `.sigstore.json` bundle verifies with the `templatePackageSignature.verificationCommand` recorded in `release-evidence-manifest.json`.
+12. Confirm the exact `.nupkg` downloaded from the GitHub Release satisfies the package-manifest hash, its GitHub attestation verifies, and its `.sigstore.json` bundle verifies with the `templatePackageSignature.verificationCommand` recorded in `release-evidence-manifest.json`. Confirm the protected package workflow also passed its clean six-option consumer matrix on that exact package before the NuGet push.
 13. Confirm the OCI digest satisfies both the Cosign signature and GitHub provenance verification commands recorded in `container-image-manifest.json`.
 14. Review the OpenSSF Scorecard Signed-Releases result after publication. Treat it as a discoverability signal, not as proof that a signature is valid.
+15. Confirm the protected package workflow downloaded the exact package ID/version from NuGet.org, passed `dotnet nuget verify --all` on the repository-signed bytes, and passed the clean six-option consumer matrix. Do not compare its hash to the GitHub Release `.nupkg`: NuGet.org repository signing intentionally changes the bytes.
 
 ## 7. Clean-Environment Post-Release Validation
 
 After package publication, validate the published package from a clean environment rather than relying only on the repository workspace.
 
-Recommended smoke test:
+The protected package workflow performs the authoritative post-publication smoke test with an isolated .NET CLI home, template hive, NuGet cache, exact package version, all six option combinations, and the generated `.slnx` solution. For a manual reproduction of one default scaffold:
 
 ```powershell
 mkdir C:\Temp\NetCoreApplicationTemplate-smoke
 cd C:\Temp\NetCoreApplicationTemplate-smoke
 
 dotnet new uninstall NetCoreApplicationTemplate
-dotnet new install NetCoreApplicationTemplate
+dotnet new install NetCoreApplicationTemplate@VERSION
 
 dotnet new netcoreapp-template -n SmokeTestApp
 cd SmokeTestApp
 
-dotnet restore
-dotnet build --configuration Release
-dotnet test --configuration Release
+dotnet restore SmokeTestApp.slnx --locked-mode
+dotnet build SmokeTestApp.slnx --configuration Release --no-restore
+dotnet test --solution SmokeTestApp.slnx --configuration Release --no-build --no-restore
 ```
 
 Then confirm:
@@ -166,6 +175,16 @@ Then confirm:
 - No maintainer-only files are scaffolded.
 - README/package usage instructions match the published package behavior.
 - The generated app can be started locally using documented instructions.
+
+### Post-publication failure and recovery
+
+NuGet publication is immutable and happens before the NuGet-served consumer check. If signature verification, package identity, restore, build, tests, or onboarding fails after publication:
+
+1. The package workflow must fail, which prevents the dependent container publication and release-complete job from succeeding.
+2. Do not delete or replace the tag, GitHub Release package, Sigstore bundle, provenance, SBOM, hashes, scan results, or other evidence. Preserve the failed run and package bytes for incident analysis.
+3. Open or update a release-blocking incident, record the exact package ID/version, commit, workflow run, failing option and diagnostics, and assess whether the published NuGet version should be deprecated with a warning.
+4. Do not repush the same version or bypass signature verification. Correct the defect on a new version, rerun every pre-publication gate, obtain maintainer approval, and publish through the protected stable-release workflow.
+5. If container or documentation publication partially occurred, stop further promotion and record each affected surface. Resume only with an explicit recovery decision tied to the incident.
 
 ## 8. Visual Studio Template Validation
 
@@ -234,6 +253,7 @@ Before publishing a stable release, confirm every public version marker agrees w
 | Surface | Source / location | Expected behavior |
 |---|---|---|
 | Assembly/package version | `Directory.Build.props` | `VersionPrefix`, `AssemblyVersion`, and `FileVersion` match the release version. |
+| Latest published template package | `Directory.Build.props` | `PublishedTemplatePackageVersion` matches the README current-release marker and the latest package confirmed on NuGet.org; it remains behind an unpublished candidate and advances with post-publication markers. |
 | Template package metadata | `eng/NetCoreApplicationTemplate.Template.csproj` | Package metadata resolves to the same version as the release tag. |
 | Git tag | GitHub release tag | Stable releases use `vMAJOR.MINOR.PATCH`. |
 | NuGet package | Published `.nupkg` metadata | Package version matches the Git tag without the leading `v`. |
@@ -248,12 +268,14 @@ Before publishing a stable release, confirm every public version marker agrees w
 Before creating a stable release:
 
 1. Add a new `CHANGELOG.md` section above the previous release.
-2. Use the heading format `## MAJOR.MINOR.PATCH - YYYY-MM-DD`.
+2. While the release is a candidate, use `## MAJOR.MINOR.PATCH - Unreleased`. Immediately before creating the stable tag, replace `Unreleased` with the actual publication date using `## MAJOR.MINOR.PATCH - YYYY-MM-DD`.
 3. Group entries under headings such as `Added`, `Changed`, `Fixed`, and `Security`.
 4. Confirm the changelog includes user-facing package, container, documentation, metadata, and security-governance changes.
 5. Use the changelog section as the starting point for GitHub Release notes.
 6. Add links from the GitHub Release notes to the production deployment checklist, package page, documentation site, and DOI/archive record when available.
 7. Do not describe unpublished artifacts as available until they have been validated after publication.
+8. Remove the candidate-status notice from the dedicated release notes before creating the stable tag. Tag-aware version validation rejects both that notice and an `Unreleased` changelog heading.
+9. Run `Version Consistency` with `workflow_dispatch` on the exact candidate branch and set `release-tag` to the intended stable tag. Do not create the tag until this pre-tag finalization check passes.
 
 ## 14. Maintainer Review Points
 

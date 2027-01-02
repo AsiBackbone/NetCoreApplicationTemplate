@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Options;
 using ProjectTemplate.Infrastructure.Data.Auditing;
 
@@ -44,25 +45,31 @@ public sealed partial class ApplicationAuditCompletionOutboxHostedService(
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            Exception? cycleFailure = null;
+            Exception? cycleFailure = await AuditWorkerScope.ExecuteAsync(
+                _scopeFactory,
+                static async (serviceProvider, cancellationToken) =>
+                {
+                    IApplicationAuditCompletionOutboxDispatcher dispatcher = serviceProvider
+                        .GetRequiredService<IApplicationAuditCompletionOutboxDispatcher>();
+                    _ = await dispatcher.DispatchReadyAsync(cancellationToken).ConfigureAwait(false);
+                },
+                stoppingToken).ConfigureAwait(false);
 
-            try
-            {
-                using IServiceScope scope = _scopeFactory.CreateScope();
-                IApplicationAuditCompletionOutboxDispatcher dispatcher = scope.ServiceProvider
-                    .GetRequiredService<IApplicationAuditCompletionOutboxDispatcher>();
-                _ = await dispatcher.DispatchReadyAsync(stoppingToken).ConfigureAwait(false);
-                consecutiveFailureCount = 0;
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            if (cycleFailure is OperationCanceledException && stoppingToken.IsCancellationRequested)
             {
                 break;
             }
-            catch (Exception exception)
+
+            // Unrequested cancellation and resource exhaustion are terminal operation failures.
+            // Scope creation and cleanup failures escape ExecuteAsync directly.
+            if (cycleFailure is OperationCanceledException or OutOfMemoryException)
             {
-                cycleFailure = exception;
-                consecutiveFailureCount++;
+                ExceptionDispatchInfo.Throw(cycleFailure);
             }
+
+            consecutiveFailureCount = cycleFailure is null
+                ? 0
+                : Math.Min(consecutiveFailureCount, int.MaxValue - 1) + 1;
 
             TimeSpan delay = BackgroundServiceRetryDelay.Calculate(
                 _options.PollInterval,

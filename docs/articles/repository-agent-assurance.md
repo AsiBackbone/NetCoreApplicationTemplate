@@ -73,7 +73,7 @@ The fixture-based self-test proves the validator rejects weakened profiles,
 guidance, template exclusions, scaffold-manifest boundaries, package-project
 entries, and packed output. CI then runs the live forms. The first verifies
 profile configuration, evidence and
-handoff language, the current .NET 10 authority, exact repository commands, and
+handoff language, the current branch authority, exact repository commands, and
 static scaffold/package exclusions. The second opens the produced `.nupkg` and
 proves repository agent guidance is absent. The existing scaffold manifest
 independently rejects `AGENTS.md` and `.github` in generated applications.
@@ -86,8 +86,9 @@ record that limitation rather than asserting separation of duties.
 ## Baseline and downstream coordination
 
 `global.json`, `Directory.Build.props`, and the template package project are the
-authoritative baseline. This branch remains on .NET 10. Coordinate .NET 11 work
-through issue #748 rather than changing it during unrelated review work.
+authoritative baseline. From 3.0.0, `main` targets .NET 11. Review 2.x
+servicing changes against the corresponding .NET 10 revision. Coordinate
+migration work through issue #748 and keep baseline changes out of unrelated reviews.
 
 When generated output or compatibility changes, the pull request must state
 whether `AsiBackbone/ReferenceApplication` needs a refresh or compatibility

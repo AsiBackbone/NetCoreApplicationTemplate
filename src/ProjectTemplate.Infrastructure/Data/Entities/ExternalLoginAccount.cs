@@ -16,7 +16,7 @@ public sealed class ExternalLoginAccount : DataEntity
     public string ProviderName { get; set; } = string.Empty;
 
     /// <summary>
-    /// Normalized provider name used for lookup and uniqueness comparisons.
+    /// Normalized provider name available for case-insensitive administrative lookup. It is not an authentication identity key.
     /// </summary>
     public string NormalizedProviderName { get; set; } = string.Empty;
 

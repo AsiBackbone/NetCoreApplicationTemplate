@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
@@ -23,25 +23,7 @@ RUN dotnet publish "src/ProjectTemplate.Web/ProjectTemplate.Web.csproj" \
     /p:UseAppHost=false \
     /p:ContinuousIntegrationBuild=true
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-azurelinux3.0@sha256:ad931f324f032d0f7b380a8a65ebb096069daf96e36d31f19d88714aca697550 AS final
-
-# The pinned Microsoft image predates these Azure Linux security builds. Keep the versions exact so x64 and ARM64
-# builds receive the reviewed fixes without an unbounded distribution upgrade; remove this layer after a pinned base
-# image refresh includes the same or newer packages.
-RUN tdnf --refresh install -y \
-        expat-2.10.0-3.azl3 \
-        expat-libs-2.10.0-3.azl3 \
-        icu-72.1.0.3-3.azl3 \
-        krb5-1.21.3-9.azl3 \
-        libpcre2-16-0-10.49-1.azl3 \
-        libpcre2-32-0-10.49-1.azl3 \
-        libpcre2-8-0-10.49-1.azl3 \
-        libpcre2-posix2-10.49-1.azl3 \
-        pcre2-10.49-1.azl3 \
-        pcre2-tools-10.49-1.azl3 \
-        zstd-libs-1.5.5-3.azl3 \
-    && tdnf clean all
-
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:7307feb1b08419ff3d001b9f0280fbc090f5ec31f8de3caddac5b460e9e284a9 AS final
 WORKDIR /app
 
 ENV ASPNETCORE_URLS=http://+:8080 \

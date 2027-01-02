@@ -1,5 +1,13 @@
 # Rate Limiting
 
+## .NET 11 CSRF interaction
+
+Rate limiting remains an independent admission control ahead of MVC action
+execution. A rate-limited request can return HTTP 429 before token validation;
+this is not evidence that its antiforgery token was accepted. Keep the existing
+limiter and token requirements; neither replaces authorization. See
+[authentication hardening](authentication-hardening.md).
+
 > **Scope:** This article is the NCAT implementation reference for generated behavior. Broader architectural rationale, alternatives, and tradeoffs live in [ASI Backbone Learning](https://asibackbone.github.io/Learning/); Learning is educational guidance, not a dependency of NCAT behavior.
 
 The application includes baseline ASP.NET Core rate limiting support to help protect applications from accidental request floods, scraping, repeated automated requests, and concurrency-heavy operations.

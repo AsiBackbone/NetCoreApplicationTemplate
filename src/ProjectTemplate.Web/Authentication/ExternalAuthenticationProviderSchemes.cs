@@ -68,10 +68,11 @@ internal static class ExternalAuthenticationProviderSchemes
 
     private static async Task<HashSet<string>> GetReservedSchemeNamesAsync(IAuthenticationSchemeProvider schemeProvider)
     {
-        HashSet<string> reservedSchemeNames = new(StringComparer.Ordinal)
-        {
+        HashSet<string> reservedSchemeNames =
+        [
+            with(StringComparer.Ordinal),
             CookieAuthenticationDefaults.AuthenticationScheme
-        };
+        ];
 
         AddSchemeName(reservedSchemeNames, await schemeProvider.GetDefaultAuthenticateSchemeAsync().ConfigureAwait(false));
         AddSchemeName(reservedSchemeNames, await schemeProvider.GetDefaultSignInSchemeAsync().ConfigureAwait(false));

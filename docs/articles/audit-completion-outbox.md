@@ -57,7 +57,7 @@ ApplicationAuditedTransactionResult result = await auditedTransaction.ExecuteAsy
 A destination adapter implements `IApplicationAuditCompletionPublisher`:
 
 ```csharp
-public sealed class ArchiveCompletionPublisher : IApplicationAuditCompletionPublisher
+public sealed class ArchiveCompletionPublisher(IArchiveClient archive) : IApplicationAuditCompletionPublisher
 {
     public string Destination => "accountability-archive";
 
@@ -65,11 +65,13 @@ public sealed class ArchiveCompletionPublisher : IApplicationAuditCompletionPubl
         ApplicationAuditCompletionMessage message,
         CancellationToken cancellationToken = default)
     {
-        await SendToArchiveAsync(message, cancellationToken);
+        await archive.SendAsync(message, cancellationToken);
         return ApplicationAuditCompletionPublishResult.Success();
     }
 }
 ```
+
+`IArchiveClient` stands for your own client for the destination. NCAT does not supply one.
 
 Register adapters with their normal DI lifetime. Each destination may have only one publisher registration. Adapters own downstream authentication, protocol mapping, error classification, and use of the supplied idempotency key.
 

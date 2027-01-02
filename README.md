@@ -8,14 +8,14 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/AsiBackbone/NetCoreApplicationTemplate/badge)](https://scorecard.dev/viewer/?uri=github.com/AsiBackbone/NetCoreApplicationTemplate)
 [![Documentation](https://github.com/AsiBackbone/NetCoreApplicationTemplate/actions/workflows/publish-docs.yml/badge.svg)](https://github.com/AsiBackbone/NetCoreApplicationTemplate/actions/workflows/publish-docs.yml)
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://asibackbone.github.io/NetCoreApplicationTemplate/)
-[![.NET](https://img.shields.io/badge/.NET-10.0-purple)](https://dotnet.microsoft.com/)
+[![.NET](https://img.shields.io/badge/.NET-11.0-purple)](https://dotnet.microsoft.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE.txt)
 [![GitHub Release](https://img.shields.io/github/v/release/AsiBackbone/NetCoreApplicationTemplate?display_name=tag)](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/latest)
 [![NuGet](https://img.shields.io/nuget/v/NetCoreApplicationTemplate?label=NuGet)](https://www.nuget.org/packages/NetCoreApplicationTemplate)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/NetCoreApplicationTemplate?label=downloads)](https://www.nuget.org/packages/NetCoreApplicationTemplate)
 [![Zenodo DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.20373042-blue)](https://doi.org/10.5281/zenodo.20373042)
 
-A reusable, production-oriented ASP.NET Core baseline for .NET 10, distributed
+A reusable, production-oriented ASP.NET Core baseline for .NET 11, distributed
 as a `dotnet new` template. Routed endpoints require an authenticated user by
 default, anonymous access is explicit and regression-tested, and the generated
 scaffold ships with structured logging, security headers, forwarded-header
@@ -26,18 +26,25 @@ NCAT is a baseline, not a finished, penetration-tested, or certified
 application. Each generated application still needs its own configuration,
 threat analysis, deployment controls, testing, and security review; see
 [What This Template Secures by Default](#what-this-template-secures-by-default)
-and the [Security Policy](SECURITY.md).
+and the [Security Policy](SECURITY.md). To check the claims on this page
+yourself, follow the
+[technical evaluation guide](docs/articles/technical-evaluation-guide.md).
 
 ## Try the Generated App in Five Minutes
 
-Evaluating whether this ASP.NET Core baseline fits your application? Scaffold a disposable app from the published template package and see its secure defaults without cloning or building this repository. You need the .NET 10 SDK (10.0.400 or a later 10.0.4xx patch).
+Evaluating whether this ASP.NET Core baseline fits your application? Scaffold a disposable app from the published 2.x template package and see its secure defaults without cloning or building this repository. The published package needs the .NET 10 SDK (10.0.400 or a later 10.0.4xx patch); the isolated 3.0 preview branch needs .NET SDK 11.0.101 or a later 11.0.1xx patch.
 
 ```bash
 dotnet new install NetCoreApplicationTemplate
 dotnet new netcoreapp-template -n NcatEval
 cd NcatEval
+dotnet restore NcatEval.slnx --locked-mode
+dotnet build NcatEval.slnx --configuration Release --no-restore
+dotnet test --solution NcatEval.slnx --configuration Release --no-build --no-restore
 dotnet run --project src/NcatEval.Web --launch-profile http
 ```
+
+The generated `global.json` selects Microsoft.Testing.Platform. With that configured runner, identify the solution with `dotnet test --solution NcatEval.slnx`; the bare `dotnet test` form is not the release-smoke command.
 
 The app listens on `http://localhost:5195`. In a second terminal, look for three behaviors:
 
@@ -80,12 +87,20 @@ fixes, dependency servicing, and documentation corrections. New template
 options, configuration surfaces, and runtime capabilities are out of scope for
 this line.
 
+Version 3.0.0 is the .NET 11 major release. It replaces 2.x as the current
+stable release only after its protected publication and post-publication
+verification succeed. The 2.x/.NET 10 line remains supported.
+
 Generated projects are not modified by later releases. Applications scaffolded
 from any `2.x` version continue to build and run independently of the template's
-release cadence.
+release cadence. To adopt changes from a newer template version, follow
+[Upgrade a Generated Application](docs/articles/upgrade-generated-application.md).
 
 See [SUPPORT.md](SUPPORT.md) for the complete support policy and version
 lifecycle.
+
+The [project roadmap](ROADMAP.md) records planned and explicitly out-of-scope
+work through December 2027.
 
 ## What This Template Secures by Default
 
@@ -139,13 +154,13 @@ Health routes are explicitly anonymous at the application layer for infrastructu
 Install the published package:
 
 ```powershell
-dotnet new install NetCoreApplicationTemplate::2.11.13
+dotnet new install NetCoreApplicationTemplate::2.11.19
 ```
 
 For local package validation, install the packed package directly:
 
 ```powershell
-dotnet new install ./artifacts/template-package/NetCoreApplicationTemplate.2.11.19.nupkg
+dotnet new install ./artifacts/template-package/NetCoreApplicationTemplate.3.0.0.nupkg
 ```
 
 Generate the default cookie-authenticated scaffold:
@@ -209,7 +224,12 @@ dotnet test --configuration Release
 ## Documentation
 
 - [Published documentation](https://asibackbone.github.io/NetCoreApplicationTemplate/)
+- [Project roadmap](ROADMAP.md)
+- [Accessibility policy](ACCESSIBILITY.md)
+- [Developer Certificate of Origin](DCO.md)
 - [Getting Started](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/getting-started.html)
+- [Localization](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/localization.html)
+- [Accessibility](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/accessibility.html)
 - [Authentication](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/authentication.html)
 - [Production Authentication Hardening](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/authentication-hardening.html)
 - [Authorization](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/authorization.html)
@@ -217,6 +237,11 @@ dotnet test --configuration Release
 - [Production Deployment Checklist](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/production-deployment-checklist.html)
 - [Health Checks](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/health-checks.html)
 - [Template Packaging](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/template-packaging.html)
+- [Tutorial: Add a Public Feature](docs/articles/public-feature-tutorial.md)
+- [Evaluate the Template Independently](docs/articles/technical-evaluation-guide.md)
+- [Upgrade a Generated Application](docs/articles/upgrade-generated-application.md)
+- [Reconcile Dependencies and Lock Files](docs/articles/dependency-reconciliation.md)
+- [Keep a Template Baseline](docs/articles/baseline-branch.md)
 - [Data Access](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/data-access.html)
 
 Build documentation locally:
@@ -296,7 +321,7 @@ This project follows Semantic Versioning. Version metadata is managed centrally 
 Suggested citation:
 
 ```text
-Cavell, Christopher D. NetCoreApplicationTemplate. Version 2.11.19. Zenodo. MIT License. https://doi.org/10.5281/zenodo.20373042
+Cavell, Christopher D. NetCoreApplicationTemplate. Version 3.0.0. Zenodo. MIT License. https://doi.org/10.5281/zenodo.20373042
 ```
 
 ## License

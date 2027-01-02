@@ -124,6 +124,7 @@ function Get-RegexGroupValue {
 
 $directoryVersionPrefix = Get-ProjectProperty 'Directory.Build.props' 'VersionPrefix'
 $directoryVersionSuffix = Get-ProjectProperty 'Directory.Build.props' 'VersionSuffix' $false
+$publishedTemplatePackageVersion = Get-ProjectProperty 'Directory.Build.props' 'PublishedTemplatePackageVersion'
 $directoryVersionSuffix = if ($null -eq $directoryVersionSuffix) { '' } else { $directoryVersionSuffix }
 $resolvedDirectoryVersion = Resolve-Version $directoryVersionPrefix $directoryVersionSuffix
 
@@ -140,26 +141,10 @@ Assert-Equal (Get-ProjectProperty 'Directory.Build.props' 'AssemblyVersion') "$d
 Assert-Equal (Get-ProjectProperty 'Directory.Build.props' 'FileVersion') "$directoryVersionPrefix.0" 'Directory.Build.props FileVersion'
 
 $templateProjectPath = 'eng/NetCoreApplicationTemplate.Template.csproj'
-$templateVersionPrefix = Get-ProjectProperty $templateProjectPath 'VersionPrefix'
-$templateVersionSuffix = Get-ProjectProperty $templateProjectPath 'VersionSuffix' $false
-$templateVersionSuffix = if ($null -eq $templateVersionSuffix) { '' } else { $templateVersionSuffix }
-$templateResolvedVersion = Resolve-Version $templateVersionPrefix $templateVersionSuffix
-
-Assert-Equal $templateResolvedVersion $ExpectedVersion "$templateProjectPath resolved package version"
-
-$templateVersion = Get-ProjectProperty $templateProjectPath 'Version' $false
-if (-not [string]::IsNullOrWhiteSpace($templateVersion)) {
-    $allowedVersionValues = @($ExpectedVersion, '$(VersionPrefix)', '$(Version)')
-    if ($allowedVersionValues -notcontains $templateVersion) {
-        Add-Failure "$templateProjectPath Version should be '$ExpectedVersion' or derive from VersionPrefix, but found '$templateVersion'."
-    }
-}
-
-$templatePackageVersion = Get-ProjectProperty $templateProjectPath 'PackageVersion' $false
-if (-not [string]::IsNullOrWhiteSpace($templatePackageVersion)) {
-    $allowedPackageVersionValues = @($ExpectedVersion, '$(VersionPrefix)', '$(Version)')
-    if ($allowedPackageVersionValues -notcontains $templatePackageVersion) {
-        Add-Failure "$templateProjectPath PackageVersion should be '$ExpectedVersion' or derive from VersionPrefix, but found '$templatePackageVersion'."
+foreach ($centralProperty in @('TargetFramework', 'VersionPrefix', 'VersionSuffix', 'Version', 'PackageVersion', 'AssemblyVersion', 'FileVersion')) {
+    $localValue = Get-ProjectProperty $templateProjectPath $centralProperty $false
+    if ($null -ne $localValue) {
+        Add-Failure "$templateProjectPath must inherit '$centralProperty' from Directory.Build.props instead of declaring '$localValue'."
     }
 }
 
@@ -203,6 +188,8 @@ else {
 # The latest published release can trail the repository version while the next
 # release is prepared, but it can never be newer than the repository version.
 if ($null -ne $publishedReleaseVersion) {
+    Assert-Equal $publishedTemplatePackageVersion $publishedReleaseVersion 'Directory.Build.props published template package version'
+
     $publishedSemanticVersion = $null
     $expectedSemanticVersion = $null
 
@@ -287,7 +274,13 @@ if ($null -ne $publishedReleaseVersion) {
 }
 
 Assert-Matches $readme "$escapedPackageId\.$escapedVersion\.nupkg" 'README package install example'
-Assert-Matches $readme "Version $escapedVersion\. Zenodo\. MIT License\." 'README citation version'
+$citationExpectedVersion = if ($ExpectedVersion.Contains('-') -and $null -ne $publishedReleaseVersion) {
+    $publishedReleaseVersion
+}
+else {
+    $ExpectedVersion
+}
+Assert-Matches $readme "Version $([regex]::Escape($citationExpectedVersion))\. Zenodo\. MIT License\." 'README citation version'
 
 $packageReadme = Get-RequiredFileText 'PACKAGE-README.md'
 Assert-Matches $packageReadme "$escapedPackageId\.$escapedVersion\.nupkg" 'PACKAGE-README package install example'
@@ -295,16 +288,45 @@ Assert-Matches $packageReadme "$escapedPackageId\.$escapedVersion\.nupkg" 'PACKA
 $citation = Get-RequiredFileText 'CITATION.cff'
 $citationVersion = Get-RegexGroupValue $citation '(?m)^version:\s*["'']?(?<version>[^"''\r\n]+)["'']?\s*$' 'version' 'CITATION.cff version metadata'
 if ($null -ne $citationVersion) {
-    Assert-Equal $citationVersion $ExpectedVersion 'CITATION.cff version metadata'
+    Assert-Equal $citationVersion $citationExpectedVersion 'CITATION.cff version metadata'
+}
+
+$zenodoText = Get-RequiredFileText '.zenodo.json'
+if (-not [string]::IsNullOrWhiteSpace($zenodoText)) {
+    try {
+        $zenodo = $zenodoText | ConvertFrom-Json
+        Assert-Equal ([string]$zenodo.version) $citationExpectedVersion '.zenodo.json version metadata'
+    }
+    catch {
+        Add-Failure ".zenodo.json is not valid JSON: $($_.Exception.Message)"
+    }
+}
+
+if (-not $ExpectedVersion.Contains('-')) {
+    $releaseNotesFile = "docs/articles/release-notes-$($ExpectedVersion.Replace('.', '')).md"
+    $releaseNotes = Get-RequiredFileText $releaseNotesFile
+    Assert-Matches $releaseNotes "(?m)^#\s+NetCoreApplicationTemplate\s+$escapedVersion\s+Release\s+Notes\s*$" 'Stable release notes heading'
+
+    if (-not [string]::IsNullOrWhiteSpace($TagName) -and
+        $releaseNotes.Contains('**Candidate status:**', [System.StringComparison]::Ordinal)) {
+        Add-Failure "$releaseNotesFile still contains the candidate-status notice. Remove it before creating '$TagName'."
+    }
 }
 
 $changelog = Get-RequiredFileText 'CHANGELOG.md'
-$changelogMatch = [regex]::Match($changelog, '(?m)^##\s+(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)\s+-\s+\d{4}-\d{2}-\d{2}\s*$')
+$changelogMatch = [regex]::Match(
+    $changelog,
+    '(?m)^##\s+(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)\s+-\s+(?<date>\d{4}-\d{2}-\d{2}|Unreleased)\s*$')
 if ($changelogMatch.Success) {
-    Assert-Equal $changelogMatch.Groups['version'].Value $ExpectedVersion 'CHANGELOG latest released version heading'
+    Assert-Equal $changelogMatch.Groups['version'].Value $ExpectedVersion 'CHANGELOG latest version heading'
+
+    if (-not [string]::IsNullOrWhiteSpace($TagName) -and
+        $changelogMatch.Groups['date'].Value -eq 'Unreleased') {
+        Add-Failure "CHANGELOG.md still marks $ExpectedVersion as Unreleased. Replace it with the publication date before creating '$TagName'."
+    }
 }
 else {
-    Add-Failure 'CHANGELOG latest released version heading was not found.'
+    Add-Failure 'CHANGELOG latest version heading was not found.'
 }
 
 if (-not [string]::IsNullOrWhiteSpace($TagName)) {

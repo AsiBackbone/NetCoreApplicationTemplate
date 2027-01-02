@@ -175,6 +175,26 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
+    /// Verifies that SQL Server provider validation, which runs pull-request code, blocks unlisted egress by default.
+    /// </summary>
+    [Fact]
+    public void ProviderValidationWorkflow_DefaultsHardenRunnerToBlock()
+    {
+        string workflow = File.ReadAllText(Path.Combine(
+            GetSolutionRoot(),
+            ".github",
+            "workflows",
+            "provider-integration-validation.yml"));
+
+        Assert.Contains("default: block", workflow, StringComparison.Ordinal);
+        Assert.Contains(
+            "egress-policy: ${{ github.event.inputs.egress_policy || 'block' }}",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.Matches(@"(?m)^          allowed-endpoints: >-\r?$", workflow);
+    }
+
+    /// <summary>
     /// Verifies that stable publication scans the exact retained container artifact before the protected NuGet job
     /// starts, and that container publication reuses that artifact instead of rebuilding it after approval.
     /// </summary>
@@ -262,6 +282,52 @@ public sealed class RepositoryLintTests
         Assert.Contains("\"Dependency review\"", packageWorkflow, StringComparison.Ordinal);
         Assert.Contains("SOURCE_PR_HEAD", packageWorkflow, StringComparison.Ordinal);
         Assert.Contains("Waiting for required release checks", packageWorkflow, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Verifies that the exact release package is exercised before publication and the NuGet-served package afterward,
+    /// and that both checks run in jobs that hold no publication permissions and block unlisted egress.
+    /// </summary>
+    [Fact]
+    public void TemplatePackageWorkflow_ValidatesPackagesWithoutPublicationCredentials()
+    {
+        string packageWorkflow = File.ReadAllText(Path.Combine(
+            GetSolutionRoot(),
+            ".github",
+            "workflows",
+            "publish-template-package.yml")).ReplaceLineEndings("\n");
+
+        int packIndex = packageWorkflow.IndexOf("\n  pack-template:\n", StringComparison.Ordinal);
+        int releaseIndex = packageWorkflow.IndexOf("\n  validate-release-package:\n", StringComparison.Ordinal);
+        int publishIndex = packageWorkflow.IndexOf("\n  publish-template:\n", StringComparison.Ordinal);
+        int publishedIndex = packageWorkflow.IndexOf("\n  validate-published-package:\n", StringComparison.Ordinal);
+        Assert.True(packIndex >= 0 && releaseIndex > packIndex && publishIndex > releaseIndex && publishedIndex > publishIndex);
+
+        string releaseJob = packageWorkflow[releaseIndex..publishIndex];
+        string publishJob = packageWorkflow[publishIndex..publishedIndex];
+        string publishedJob = packageWorkflow[publishedIndex..];
+
+        foreach (string consumerJob in new[] { releaseJob, publishedJob })
+        {
+            Assert.Contains("    permissions:\n      contents: read\n\n", consumerJob, StringComparison.Ordinal);
+            Assert.DoesNotContain(": write", consumerJob, StringComparison.Ordinal);
+            Assert.DoesNotContain("environment:", consumerJob, StringComparison.Ordinal);
+            Assert.Contains("egress-policy: block", consumerJob, StringComparison.Ordinal);
+            Assert.Contains("./eng/Test-CleanTemplatePackageConsumer.ps1", consumerJob, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("Test-CleanTemplatePackageConsumer.ps1", publishJob, StringComparison.Ordinal);
+        Assert.Contains("needs.validate-release-package.result == 'success'", publishJob, StringComparison.Ordinal);
+
+        // The tested and published packages are the same bytes only if both jobs check the pack job's checksums.
+        Assert.Contains("sha256sum --check --strict", releaseJob, StringComparison.Ordinal);
+        Assert.Contains("sha256sum --check --strict", publishJob, StringComparison.Ordinal);
+
+        int pushIndex = publishJob.IndexOf("- name: Publish template package\n", StringComparison.Ordinal);
+        int servedVerifyIndex = publishJob.IndexOf("dotnet nuget verify --all", StringComparison.Ordinal);
+        Assert.True(pushIndex >= 0 && servedVerifyIndex > pushIndex);
+        Assert.Contains("needs: publish-template\n", publishedJob, StringComparison.Ordinal);
+        Assert.Contains("-VerificationPackagePath", publishedJob, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -523,6 +589,51 @@ public sealed class RepositoryLintTests
         var project = System.Xml.Linq.XDocument.Load(Path.Combine(solutionRoot, "Directory.Build.props"));
 
         Assert.Empty(project.Descendants("InformationalVersion"));
+    }
+
+    /// <summary>
+    /// Verifies that dependency versions and shared build parameters have one repository-root authority.
+    /// </summary>
+    [Fact]
+    public void Projects_InheritCentralDependencyVersionsAndBuildParameters()
+    {
+        string solutionRoot = GetSolutionRoot();
+        string[] centrallyManagedProperties =
+        [
+            "TargetFramework",
+            "Nullable",
+            "ImplicitUsings",
+            "LangVersion",
+            "VersionPrefix",
+            "VersionSuffix",
+            "Version",
+            "PackageVersion",
+            "AssemblyVersion",
+            "FileVersion",
+            "RestorePackagesWithLockFile",
+            "TreatWarningsAsErrors"
+        ];
+
+        Assert.True(File.Exists(Path.Combine(solutionRoot, "Directory.Build.props")));
+        Assert.True(File.Exists(Path.Combine(solutionRoot, "Directory.Packages.props")));
+
+        foreach (string projectPath in Directory.EnumerateFiles(solutionRoot, "*.csproj", SearchOption.AllDirectories)
+                     .Where(path => !path.Split(Path.DirectorySeparatorChar).Contains("obj", StringComparer.OrdinalIgnoreCase)))
+        {
+            var project = System.Xml.Linq.XDocument.Load(projectPath);
+
+            foreach (string propertyName in centrallyManagedProperties)
+            {
+                Assert.Empty(
+                    project.Descendants(propertyName));
+            }
+
+            foreach (System.Xml.Linq.XElement packageReference in project.Descendants("PackageReference"))
+            {
+                Assert.Null(packageReference.Attribute("Version"));
+                Assert.Empty(packageReference.Elements("Version"));
+            }
+        }
     }
 
     /// <summary>

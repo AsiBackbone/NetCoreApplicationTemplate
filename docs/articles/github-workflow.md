@@ -120,6 +120,9 @@ Documentation updates should be validated by checking:
 - Resource files such as images or examples are included as DocFX resources when needed.
 - Links are relative and work in the published site.
 
+[Documentation Publication Checks](documentation-publication-checks.md) lists which automated check covers each of these
+risks, what remains a manual review, and how to run the checks locally.
+
 The generated homepage and Template Packaging page must name the latest published stable release, as recorded in the
 README Current Release block. `scripts/Test-PublishedReleaseReferences.ps1` checks the generated HTML before deployment
 in both the documentation link-validation and publishing workflows: the homepage's current release row and its GitHub

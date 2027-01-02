@@ -46,6 +46,12 @@ public sealed class OpenIdConnectAuthenticationOptions
     public string ResponseType { get; set; } = "code";
 
     /// <summary>
+    /// Gets or sets the optional maximum authentication age, in seconds, requested from the identity provider.
+    /// Null leaves max_age unspecified; zero requests fresh authentication.
+    /// </summary>
+    public int? MaxAgeSeconds { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether provider tokens are stored in the authentication cookie after sign-in.
     /// </summary>
     /// <remarks>

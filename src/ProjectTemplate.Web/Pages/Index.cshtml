@@ -1,10 +1,13 @@
 @page
+@using System.Globalization
 @{
-    ViewData["Title"] = ".NET Core Application Template";
+    ViewData["Title"] = Localizer[".NET Core Application Template"];
+    CultureInfo culture = CultureInfo.CurrentUICulture;
+    string direction = culture.TextInfo.IsRightToLeft ? "rtl" : "ltr";
 }
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="@culture.Name" dir="@direction">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -12,35 +15,35 @@
     <link rel="stylesheet" href="/css/landing.css" />
 </head>
 <body>
-    <main class="landing-shell">
+    <a class="skip-link" href="#main-content">@Localizer["Skip to content"]</a>
+    <main class="landing-shell" id="main-content" tabindex="-1">
         <section class="hero-card" aria-labelledby="landing-title">
-            <p class="eyebrow">ASP.NET Core Baseline</p>
-            <h1 id="landing-title">.NET Core Application Template</h1>
+            <p class="eyebrow">@Localizer["ASP.NET Core Baseline"]</p>
+            <h1 id="landing-title">@Localizer[".NET Core Application Template"]</h1>
             <p class="hero-text">
-                A reusable, production-oriented starting point for secure, maintainable,
-                and extensible ASP.NET Core applications.
+                @Localizer["A reusable, production-oriented starting point for secure, maintainable, and extensible ASP.NET Core applications."]
             </p>
 
-            <div class="feature-grid" aria-label="Template focus areas">
+            <div class="feature-grid" aria-label="@Localizer["Template focus areas"]">
                 <article class="feature-card">
-                    <h2>Secure defaults</h2>
-                    <p>Security headers, forwarded headers, rate limiting, and authentication-ready structure.</p>
+                    <h2>@Localizer["Secure defaults"]</h2>
+                    <p>@Localizer["Security headers, forwarded headers, rate limiting, and authentication-ready structure."]</p>
                 </article>
 
                 <article class="feature-card">
-                    <h2>Operational clarity</h2>
-                    <p>Structured logging, health checks, telemetry, centralized errors, and Problem Details.</p>
+                    <h2>@Localizer["Operational clarity"]</h2>
+                    <p>@Localizer["Structured logging, health checks, telemetry, centralized errors, and Problem Details."]</p>
                 </article>
 
                 <article class="feature-card">
-                    <h2>Template ready</h2>
-                    <p>Documented architecture, CI validation, EF Core patterns, and a path to template packaging.</p>
+                    <h2>@Localizer["Template ready"]</h2>
+                    <p>@Localizer["Documented architecture, CI validation, EF Core patterns, and a path to template packaging."]</p>
                 </article>
             </div>
 
-            <div class="action-row" aria-label="Project links">
-                <a class="primary-link" href="https://github.com/AsiBackbone/NetCoreApplicationTemplate">View Repository</a>
-                <a class="secondary-link" href="https://AsiBackbone.github.io/NetCoreApplicationTemplate/">Read Documentation</a>
+            <div class="action-row" aria-label="@Localizer["Project links"]">
+                <a class="primary-link" href="https://github.com/AsiBackbone/NetCoreApplicationTemplate">@Localizer["View Repository"]</a>
+                <a class="secondary-link" href="https://AsiBackbone.github.io/NetCoreApplicationTemplate/">@Localizer["Read Documentation"]</a>
             </div>
         </section>
     </main>

@@ -94,7 +94,8 @@ The manifest check fails when:
 - An expected consumer directory is missing.
 - An unexpected root-level file is generated.
 - The generated `.editorconfig` differs from the shared repository baseline.
-- A maintainer-only path such as `.github/`, `.template.config/`, `.template.content/`, `docs/`, `eng/`, `scripts/`, `CHANGELOG.md`, `CITATION.cff`, `CONTRIBUTING.md`, `RELEASE.md`, or `SECURITY.md` appears in the scaffolded output.
+- Generated `Directory.Build.props` includes repository validation or template packaging properties. Keep the XML template condition around those properties in the repository file so MSBuild can read them here and the template engine omits them from consumer projects.
+- A maintainer-only path such as `.github/`, `.template.config/`, `.template.content/`, `docs/`, `eng/`, `examples/`, `scripts/`, `CHANGELOG.md`, `CITATION.cff`, `CONTRIBUTING.md`, `RELEASE.md`, or `SECURITY.md` appears in the scaffolded output.
 - The generated consumer README contains repository maintainer content such as workflow badges or the current-release block.
 
 The manifest intentionally allows recursive content under `src/` and `tests/` because those folders are part of the consumer scaffold surface. Root-level additions should be added to `expectedFiles` only when they are intended public scaffold files.
@@ -134,6 +135,19 @@ dotnet pack ./eng/NetCoreApplicationTemplate.Template.csproj --configuration Rel
 Tagged releases generate an SPDX SBOM and a SHA-256 manifest from this exact `.nupkg`, publish GitHub build-provenance attestations, sign the `.nupkg` with a Cosign keyless blob signature, and attach the package, its `*.sigstore.json` bundle, and the durable evidence to the corresponding GitHub Release. NuGet Trusted Publishing authenticates the protected workflow to NuGet.org but does not sign the package. The Sigstore bundle covers only the GitHub Release copy; NuGet.org serves a repository-signed copy with a different digest. Verify that copy with `dotnet nuget verify --all <package-path>`. NuGet author signing is not required under [ADR-0006](../adr/0006-adopt-organization-release-signing-policy.md); the OCI image's Cosign signature is a separate control and does not cover the `.nupkg`.
 
 See [Container Release Publishing](container-publish.md#durable-release-assets) for the release asset contract and tested consumer verification commands.
+
+### Signature verification and signature requirements
+
+.NET 11 verifies a signed template package downloaded from a configured or additional NuGet source when platform verification is enabled. Verification and requiring a signature are separate policies:
+
+- `signatureValidationMode=accept` (the default) verifies a package that is signed but permits an unsigned package when the source does not require repository signing.
+- `signatureValidationMode=require` rejects an unsigned package and requires the signature to match a configured trusted signer.
+- A local `.nupkg` path install is outside the source-download verification behavior. Release validation therefore places the candidate in an isolated local feed and installs it by exact package ID and version.
+- Windows always enables verification. Linux enables it by default. macOS requires `DOTNET_NUGET_SIGNATURE_VERIFICATION=true` when verification evidence is required. Do not set the variable to `false` to work around a verification failure.
+
+Private-feed operators must define their own source, package-source mapping, `signatureValidationMode`, and trusted author/repository signers in the applicable `nuget.config`. NCAT's current locally built package is unsigned, and the package NuGet.org serves has a NuGet.org repository signature rather than an NCAT author signature. The detached Sigstore bundle verifies only the byte-identical GitHub Release package and is not evaluated by `dotnet new install`.
+
+The release gate runs `eng/Test-TemplatePackageSignaturePolicy.ps1` against signed, unsigned, tampered, and untrusted-policy cases without disabling verification. It runs `eng/Test-CleanTemplatePackageConsumer.ps1` first against the exact candidate package in a clean SDK/template/NuGet cache; then, in the release workflow, against the exact signed package downloaded from the GitHub Release before the NuGet push, and finally, after publication, against the exact package ID and version served by NuGet.org. Every run generates all combinations in `eng/template-option-matrix.json`, then performs locked restore, Release build, and Microsoft.Testing.Platform tests.
 
 ## Install the Template Package
 
@@ -206,12 +220,12 @@ This mode is appropriate for lightweight applications, workers, external modules
 
 ```powershell
 cd ContosoSecurityPortal
-dotnet restore --locked-mode
-dotnet build --configuration Release
-dotnet test --configuration Release
+dotnet restore ContosoSecurityPortal.slnx --locked-mode
+dotnet build ContosoSecurityPortal.slnx --configuration Release --no-restore
+dotnet test --solution ContosoSecurityPortal.slnx --configuration Release --no-build --no-restore
 ```
 
-The generated `global.json` explicitly selects Microsoft.Testing.Platform, and the generated test project references `xunit.v3`. This keeps the test runner posture deterministic across local development and CI rather than relying on SDK inference.
+The generated `global.json` explicitly selects Microsoft.Testing.Platform, and the generated test project references `xunit.v3`. This keeps the test runner posture deterministic across local development and CI rather than relying on SDK inference. The release smoke test uses the actual MTP solution syntax, `dotnet test --solution <name>.slnx`.
 
 Every generated project includes a checked-in `packages.lock.json`. Use `--locked-mode` in CI and other repeatable builds so restore fails when declared dependencies and the recorded graph differ. After an intentional dependency change, run `dotnet restore --force-evaluate`, review the resulting lock-file changes, and commit them with the package update.
 
@@ -226,6 +240,79 @@ dotnet new install NetCoreApplicationTemplate
 ```
 
 The .NET SDK updates the installed template package when the package identity matches and the new package version is higher.
+
+This updates only the template used for *new* projects. It does not change applications you already generated. To bring template changes into an existing application, see [Upgrade a Generated Application](upgrade-generated-application.md).
+
+## Compare Two Template Versions
+
+`eng/Compare-TemplateVersions.ps1` shows maintainers what changes in a generated application between two package versions. It needs a checkout of this repository, PowerShell 7.4 or later, Git, and the .NET SDK selected by `global.json`. Consumers without a checkout can follow the [two-directory comparison](baseline-branch.md#two-directory-comparison).
+
+Compare two published versions:
+
+```powershell
+./eng/Compare-TemplateVersions.ps1 -Original 2.11.15 -Candidate 2.11.17
+```
+
+Compare a published version with a [locally packed](#pack-the-template-package) candidate, using other options, and also write a patch:
+
+```powershell
+$candidate = (Get-ChildItem ./artifacts/template-package/*.nupkg).FullName
+./eng/Compare-TemplateVersions.ps1 `
+  -Original 2.11.17 `
+  -Candidate $candidate `
+  -Name ContosoPortal `
+  -AuthProvider none `
+  -DbProvider sqlserver `
+  -OutputRoot ./artifacts/template-comparison/2.11.17-to-candidate `
+  -Patch
+```
+
+`-Original` and `-Candidate` each take an exact version or the path of a `.nupkg` file. Versions are downloaded from NuGet.org and their signatures verified. Local files are not signature-checked. The defaults are `ContosoSecurityPortal`, `cookie`, and `sqlite`, and only combinations in the [option matrix](template-option-matrix.md) are accepted.
+
+| Output | Contents |
+|:---|:---|
+| `report.md` | Package hashes, inputs, every added, deleted, and edited file, and the dependency and configuration values that changed |
+| `template.patch` | With `-Patch`, a Git patch from the original scaffold to the candidate; empty when they are identical |
+
+Results go to a new directory under `artifacts/template-comparison/` unless you set `-OutputRoot`. Existing results are never overwritten.
+
+Exit code 0 means the comparison completed, whether or not the versions differ. Any failure returns a nonzero exit code and writes no report. The script stops when:
+
+- the name or options are not supported, or a package cannot be found, verified, or identified;
+- generation fails, or the output does not match the selected options;
+- two runs of the same package with the same inputs differ; or
+- a candidate with this checkout's version does not match the [scaffold manifest](#golden-scaffold-manifest). The manifest check applies only to the default name.
+
+The script generates everything in a temporary directory with its own template hives and Git repository, then deletes it. It does not change your installed templates, your working tree, or an existing application. The patch is for review: it describes a pristine scaffold, so apply it to an application only through the [upgrade guide](upgrade-generated-application.md).
+
+`eng/Test-TemplateVersionComparison.ps1` tests the script with packages derived from a locally packed template. CI runs it on Linux and Windows.
+
+## Test an Upgrade With Local Customizations
+
+`eng/Test-TemplateUpgrade.ps1` checks that a customized application survives an upgrade to the template in this checkout. CI runs it on Linux and Windows. To run it locally, install the .NET SDKs that both template versions select: 10.0.4xx for 2.11.17 and the version in `global.json` for the candidate.
+
+```powershell
+./eng/Test-TemplateUpgrade.ps1
+```
+
+The script packs the template, or uses a package matching this checkout's version supplied with `-PackagePath`. It uses the application name from the [scaffold manifest](#golden-scaffold-manifest) so the comparison validates the candidate. A skipped manifest check fails the test. It then works in a temporary directory:
+
+1. It downloads the original package, 2.11.17, and checks its signature and pinned content hash.
+2. It generates a cookie/SQLite application and adds a custom library, a project reference, a package dependency, an application version, and an edited Razor page. The result must pass locked restore, Release build, and tests.
+3. It applies the patch from `eng/Compare-TemplateVersions.ps1` in a separate worktree, following the [upgrade guide](upgrade-generated-application.md).
+4. It checks all five customizations, rejects maintainer packaging properties in the upgraded `Directory.Build.props`, and compares the set of customized files against the candidate. Regenerated lock files must keep the application's internal version ranges and its own package, and locked restore must leave them unchanged. The Release build and tests must pass.
+
+Only conflicts with a fixed rule are resolved automatically: the application keeps its version in `Directory.Build.props`, and lock files are regenerated. Any other conflict stops the upgrade.
+
+These negative cases confirm that the checks work:
+
+- **Stale lock file.** After a central version changes, locked restore fails with `NU1004` and does not rewrite the lock files. After the application version changes, regenerating the lock files shows the difference. See [Reconcile Dependencies and Lock Files](dependency-reconciliation.md#what-locked-restore-does-not-catch).
+- **Dropped project reference.** The lost customization is reported and the Release build fails. Locked restore still succeeds, so it cannot be relied on to detect a missing project reference.
+- **Conflicting page edit.** The upgrade stops, names the page, and leaves it unchanged.
+
+Results go to a new directory under `artifacts/template-upgrade/` unless you set `-OutputRoot`. `upgrade-report.md` lists the versions, SDKs, conflicts, and checks, and is also written when the test fails. The `delta` directory holds the comparison report and patch. CI uploads both as an artifact.
+
+No 3.x package has been published, so the test crosses a major version. The report labels each step that an ordinary upgrade does not need as **Cross-major**, and says which steps the test does not exercise. It does not build the container image or migrate existing data. When a 3.x package is published, update the version and content hash at the top of the script and the .NET 10 SDK in the CI job.
 
 ## Uninstall the Template
 
@@ -259,7 +346,7 @@ Local repository install is useful during template development, but package-base
 
 ## CI Smoke Test
 
-The CI workflow packs the template package, installs the generated `.nupkg`, scaffolds a new project with `dotnet new netcoreapp-template`, validates the scaffolded output and its required lock files against the golden manifest, restores in locked mode, builds the generated output, runs generated tests, and uninstalls the template package.
+The CI workflow packs the template package, installs the generated `.nupkg`, scaffolds a new project with `dotnet new netcoreapp-template`, validates the scaffolded output and its required lock files against the golden manifest, restores in locked mode, builds the generated output, runs generated tests, and uninstalls the template package. It also adds the [public feature tutorial](public-feature-tutorial.md#how-this-tutorial-is-tested) to a separate generated application and runs its access tests.
 
 The smoke test runs on Linux and Windows for pull requests. Release tags add macOS, and package publication waits for
 that release-only check so path handling and package installation are validated across all supported runner

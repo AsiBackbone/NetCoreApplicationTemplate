@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Options;
 using ProjectTemplate.Infrastructure.Data.Auditing;
 
@@ -40,38 +41,43 @@ public sealed partial class ApplicationAuditReconciliationHostedService(
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            Exception? cycleFailure = null;
-
-            try
-            {
-                using IServiceScope scope = _scopeFactory.CreateScope();
-                IApplicationAuditReconciler reconciler = scope.ServiceProvider
-                    .GetRequiredService<IApplicationAuditReconciler>();
-                _ = await reconciler.ReconcileAsync(stoppingToken).ConfigureAwait(false);
-
-                IApplicationAuditCompletionOutboxQuery? outboxQuery = scope.ServiceProvider
-                    .GetService<IApplicationAuditCompletionOutboxQuery>();
-                if (outboxQuery is not null)
+            Exception? cycleFailure = await AuditWorkerScope.ExecuteAsync(
+                _scopeFactory,
+                static async (serviceProvider, cancellationToken) =>
                 {
-                    ApplicationAuditCompletionOutboxHealth deliveryHealth = await outboxQuery
-                        .GetHealthAsync(stoppingToken)
-                        .ConfigureAwait(false);
-                    scope.ServiceProvider
-                        .GetRequiredService<ApplicationAuditReconciliationMetrics>()
-                        .UpdateDelivery(deliveryHealth);
-                }
+                    IApplicationAuditReconciler reconciler = serviceProvider
+                        .GetRequiredService<IApplicationAuditReconciler>();
+                    _ = await reconciler.ReconcileAsync(cancellationToken).ConfigureAwait(false);
 
-                consecutiveFailureCount = 0;
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                    IApplicationAuditCompletionOutboxQuery? outboxQuery = serviceProvider
+                        .GetService<IApplicationAuditCompletionOutboxQuery>();
+                    if (outboxQuery is not null)
+                    {
+                        ApplicationAuditCompletionOutboxHealth deliveryHealth = await outboxQuery
+                            .GetHealthAsync(cancellationToken)
+                            .ConfigureAwait(false);
+                        serviceProvider
+                            .GetRequiredService<ApplicationAuditReconciliationMetrics>()
+                            .UpdateDelivery(deliveryHealth);
+                    }
+                },
+                stoppingToken).ConfigureAwait(false);
+
+            if (cycleFailure is OperationCanceledException && stoppingToken.IsCancellationRequested)
             {
                 break;
             }
-            catch (Exception exception)
+
+            // Unrequested cancellation and resource exhaustion are terminal operation failures.
+            // Scope creation and cleanup failures escape ExecuteAsync directly.
+            if (cycleFailure is OperationCanceledException or OutOfMemoryException)
             {
-                cycleFailure = exception;
-                consecutiveFailureCount++;
+                ExceptionDispatchInfo.Throw(cycleFailure);
             }
+
+            consecutiveFailureCount = cycleFailure is null
+                ? 0
+                : Math.Min(consecutiveFailureCount, int.MaxValue - 1) + 1;
 
             TimeSpan delay = BackgroundServiceRetryDelay.Calculate(
                 _options.Interval,

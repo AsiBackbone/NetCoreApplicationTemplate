@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "enforcementBaseCommit": "a31571b26db557998404ce2133c5e4fbd0389235",
+  "additionalBaseCommits": [
+    "46c08ef090f4764b8d482a452f9ec370ba39a5d1"
+  ],
+  "retroactiveSignOffs": [
+    {
+      "commit": "e5b234b27dd10ca4515dafb274feb229176883fd",
+      "signedOffBy": "Chris Cavell <28095137+cdcavell@users.noreply.github.com>",
+      "certifiedOn": "2026-12-24"
+    },
+    {
+      "commit": "36473e0023f07fb74a9c70f1548ae80bebe60b71",
+      "signedOffBy": "Christopher D. Cavell <28095137+cdcavell@users.noreply.github.com>",
+      "certifiedOn": "2026-12-24"
+    },
+    {
+      "commit": "8875d829428faf0a95b28fcadc0e3a500e7aef3a",
+      "signedOffBy": "Christopher D. Cavell <28095137+cdcavell@users.noreply.github.com>",
+      "certifiedOn": "2026-12-24"
+    },
+    {
+      "commit": "dc25ffadc97e228d56123b60355a2ed695e53106",
+      "signedOffBy": "Christopher D. Cavell <28095137+cdcavell@users.noreply.github.com>",
+      "certifiedOn": "2026-12-24"
+    },
+    {
+      "commit": "4d01eeed31681a29239aed4f52829aefb77eb508",
+      "signedOffBy": "Christopher D. Cavell <28095137+cdcavell@users.noreply.github.com>",
+      "certifiedOn": "2027-01-01"
+    },
+    {
+      "commit": "7e80bde4c50614614e0bb4262107edaacb2e1f97",
+      "signedOffBy": "Christopher D. Cavell <28095137+cdcavell@users.noreply.github.com>",
+      "certifiedOn": "2027-01-02"
+    }
+  ]
+}

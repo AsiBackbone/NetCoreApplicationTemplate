@@ -1,24 +1,18 @@
 @model ProjectTemplate.Web.Models.AccountLoginViewModel
 
 @{
-    ViewData["Title"] = "Sign In";
+    ViewData["Title"] = Localizer["Sign In"];
 }
 
-<h1>Sign In</h1>
+<h1>@Localizer["Sign In"]</h1>
 
 @if (Model.ExternalProviders.Count == 0)
 {
-    <p>
-        No sign-in provider is configured. Cookie authentication stores authenticated sessions, but it does not create
-        user accounts or verify credentials. Enable and configure an external provider or add a host-owned identity flow
-        before requiring users to sign in.
-    </p>
+    <p>@Localizer["No sign-in provider is configured. Cookie authentication stores authenticated sessions, but it does not create user accounts or verify credentials. Enable and configure an external provider or add a host-owned identity flow before requiring users to sign in."]</p>
 }
 else
 {
-    <p>
-        Select an external authentication provider to continue.
-    </p>
+    <p>@Localizer["Select an external authentication provider to continue."]</p>
 
     <ul>
         @foreach (ProjectTemplate.Web.Models.ExternalAuthenticationProviderViewModel provider in Model.ExternalProviders)
@@ -32,7 +26,7 @@ else
                         provider = provider.Scheme,
                         returnUrl = Model.ReturnUrl
                     })">
-                    Sign in with @provider.DisplayName
+                    @Localizer["Sign in with {0}", provider.DisplayName]
                 </a>
             </li>
         }

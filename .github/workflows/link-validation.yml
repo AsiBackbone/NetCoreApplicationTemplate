@@ -6,12 +6,16 @@ on:
   pull_request:
     branches:
       - main
+      - release/3.0.0
     paths:
       - '**/*.md'
       - 'docs/**'
+      # DocFX builds the API reference from these sources and their XML comments.
+      - 'src/**'
       - 'scripts/Ensure-PublishedHtmlMetadata.ps1'
       - 'scripts/Validate-ApiReference.ps1'
       - 'scripts/Validate-LandingPage.ps1'
+      - 'scripts/Validate-PublishedSite.ps1'
       - 'scripts/Test-PublishedReleaseReferences.ps1'
       - 'lychee.toml'
       - '.config/dotnet-tools.json'
@@ -26,6 +30,7 @@ on:
       - 'scripts/Ensure-PublishedHtmlMetadata.ps1'
       - 'scripts/Validate-ApiReference.ps1'
       - 'scripts/Validate-LandingPage.ps1'
+      - 'scripts/Validate-PublishedSite.ps1'
       - 'scripts/Test-PublishedReleaseReferences.ps1'
       - 'lychee.toml'
       - '.config/dotnet-tools.json'
@@ -121,6 +126,14 @@ jobs:
           ./scripts/Ensure-PublishedHtmlMetadata.ps1 `
             -SiteDirectory "./docs/_site" `
             -NoIndexPathPrefix @("coverage")
+
+      - name: Test published-site validator
+        shell: pwsh
+        run: ./scripts/Validate-PublishedSite.ps1 -SelfTest
+
+      - name: Validate published site content
+        shell: pwsh
+        run: ./scripts/Validate-PublishedSite.ps1 -SiteDirectory ./docs/_site
 
       - name: Validate complete NCAT publication locally
         if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'

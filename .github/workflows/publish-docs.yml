@@ -91,6 +91,10 @@ jobs:
             -SiteDirectory "./docs/_site" `
             -NoIndexPathPrefix @("coverage")
 
+      - name: Validate published site content
+        shell: pwsh
+        run: ./scripts/Validate-PublishedSite.ps1 -SiteDirectory ./docs/_site
+
       - name: Remove internal DocFX build manifest
         # manifest.json is a DocFX build artifact with no published consumer; see AsiBackbone/.github LANDING-PAGE-STANDARD.md.
         run: rm -- docs/_site/manifest.json

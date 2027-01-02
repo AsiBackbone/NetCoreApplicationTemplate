@@ -45,7 +45,7 @@ The default scaffold is **closed by default for routed endpoints**. When `Projec
 
 This protects newly added controller actions, Razor Pages, and other routed endpoints when a developer does not attach `[Authorize]` or a named policy. Stronger role, permission, claim, or custom policies still apply where declared explicitly.
 
-Intentionally public endpoints must use explicit anonymous metadata. Public access is an exception to the fallback policy, not the absence of a security decision.
+Intentionally public endpoints must use explicit anonymous metadata. Public access is an exception to the fallback policy, not the absence of a security decision. [Add a Public Feature](public-feature-tutorial.md) shows one exception with its access tests.
 
 The `--authProvider none` scaffold is an explicit opt-out. It sets application authentication, cookie authentication, and the authenticated fallback requirement to `false`. Unannotated routed endpoints are public until the consuming application adds another authentication mechanism and authorization posture. Startup validation rejects the inconsistent combination of disabled authentication and an enabled authenticated fallback policy.
 

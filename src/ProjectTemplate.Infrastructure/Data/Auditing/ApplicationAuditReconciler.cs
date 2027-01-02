@@ -176,12 +176,15 @@ public sealed class ApplicationAuditReconciler(
         string actorId = NormalizeRequired(request.ActorId, 256, nameof(request.ActorId));
         string? evidenceReference = NormalizeOptional(request.EvidenceReference, 256);
 
+        var remediationId = Guid.NewGuid();
+
         // When the caller already owns an EF Core transaction, join it. The caller decides whether the
         // remediation commits, and the execution strategy is bypassed because retrying strategies cannot
         // replay work inside a caller-owned transaction.
         if (_dbContext.Database.CurrentTransaction is not null)
         {
             return await RecordRemediationCoreAsync(
+                    remediationId,
                     findingId,
                     actionCode,
                     actorId,
@@ -192,7 +195,8 @@ public sealed class ApplicationAuditReconciler(
         }
 
         // Otherwise own the transaction inside the execution strategy so a retrying provider replays the
-        // read, the guarded update, and the insert together.
+        // read, the guarded update, and the insert together. A stable ID also lets a retry
+        // recognize evidence committed before a lost commit acknowledgment.
         IExecutionStrategy executionStrategy = _dbContext.Database.CreateExecutionStrategy();
 
         return await executionStrategy.ExecuteAsync(
@@ -202,7 +206,28 @@ public sealed class ApplicationAuditReconciler(
                         .BeginTransactionAsync(strategyCancellationToken)
                         .ConfigureAwait(false);
 
+                    ApplicationAuditReconciliationRemediation? committed = await _dbContext
+                        .ApplicationAuditReconciliationRemediations
+                        .AsNoTracking()
+                        .SingleOrDefaultAsync(item => item.Id == remediationId, strategyCancellationToken)
+                        .ConfigureAwait(false);
+                    if (committed is not null)
+                    {
+                        // The prior transaction committed both the finding update and evidence.
+                        // Do not overwrite any subsequent finding changes.
+                        await transaction.CommitAsync(strategyCancellationToken).ConfigureAwait(false);
+                        return new ApplicationAuditReconciliationRemediationItem(
+                            committed.Id,
+                            committed.FindingId,
+                            committed.MutationBatchId,
+                            committed.ActionCode,
+                            committed.ActorId,
+                            committed.EvidenceReference,
+                            committed.RecordedUtc);
+                    }
+
                     ApplicationAuditReconciliationRemediationItem remediation = await RecordRemediationCoreAsync(
+                            remediationId,
                             findingId,
                             actionCode,
                             actorId,
@@ -219,6 +244,7 @@ public sealed class ApplicationAuditReconciler(
     }
 
     private async Task<ApplicationAuditReconciliationRemediationItem> RecordRemediationCoreAsync(
+        Guid remediationId,
         Guid findingId,
         string actionCode,
         string actorId,
@@ -260,7 +286,6 @@ public sealed class ApplicationAuditReconciler(
                 "No remediation was recorded. Reload the finding, verify its current state, and retry.");
         }
 
-        var remediationId = Guid.NewGuid();
         string remediationConcurrencyStamp = Guid.NewGuid().ToString("N");
 
         _ = await InsertAsync<ApplicationAuditReconciliationRemediation>(

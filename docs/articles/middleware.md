@@ -25,10 +25,11 @@ The pipeline order is:
 6. Static files
 7. Routing
 8. CORS
-9. Rate limiting
-10. Authentication
-11. Authorization
-12. Controller and Razor Page endpoint mapping
+9. Request localization
+10. Rate limiting
+11. Authentication
+12. Authorization
+13. Controller and Razor Page endpoint mapping
 
 Error handling is one step, not two. `UseProblemDetails()` adds the developer exception page in Development, or the production exception handler and HSTS (`UseApplicationHsts()`) outside it, and then branches status-code handling between Problem Details responses and the re-executed browser error page. Registering a second environment-aware error-handling extension alongside it would add a duplicate exception handler, a duplicate HSTS middleware, and an unconditional status-code re-execute wrapping the classified one.
 
@@ -48,6 +49,7 @@ The pipeline is intentionally ordered around a few security and behavior invaria
 | Static files | Static assets are served before routing using the conventional Razor Pages/MVC placement. Moving them behind authentication or authorization changes static asset exposure and should be intentional. |
 | Routing | Routing establishes endpoint metadata used by later endpoint-aware middleware. |
 | CORS | CORS runs after routing and before authentication/authorization so endpoint metadata can influence CORS behavior and preflight requests are not accidentally converted into auth failures. |
+| Request localization | Localization runs after routing and before application behavior so the selected culture is available to rate-limit responses, authentication UI, controller views, and Razor Pages. The generated providers use query-string, cookie, and `Accept-Language` values constrained to configured supported cultures. |
 | Rate limiting | Rate limiting runs after routing so endpoint-specific policies can participate. Moving it before routing changes the policy surface toward global limiting only. |
 | Authentication and authorization | Authentication must run before authorization so policy checks evaluate the authenticated principal rather than an anonymous request. |
 | Endpoint mapping | Controller and Razor Page endpoint mapping remains at the end of the template-owned pipeline. |

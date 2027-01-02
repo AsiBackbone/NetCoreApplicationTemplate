@@ -1,5 +1,18 @@
 # Authentication
 
+## OpenID Connect authentication freshness
+
+The optional `ProjectTemplate:Authentication:Providers:OpenIdConnect:MaxAgeSeconds` setting maps to native `OpenIdConnectOptions.MaxAge`. Omit it to preserve the existing behavior; a nonnegative integer specifies seconds (zero requests fresh authentication). NCAT temporarily validates the signed authentication time against the protected request and configured token-validation clock skew because the tested .NET 11.0.0 handler did not enforce it. Freshness supports code and ID-token-only flows; hybrid flows requesting freshness are rejected. The default code flow and `SaveTokens=false` are unchanged. See [authentication hardening](authentication-hardening.md#net-11-external-authentication-transaction-boundaries) for callback and provider validation requirements.
+
+## .NET 11 migration boundary
+
+Keep the global MVC antiforgery token filter and the explicit token requirements
+on unsafe account actions. The framework's automatic origin check is additive
+in scope, not a replacement for the template's token policy. JSON clients using
+cookie authentication must send the paired request token. See the
+[authentication hardening checklist](authentication-hardening.md) for callback,
+origin, and identity-key migration requirements.
+
 > **Scope:** This article is the NCAT implementation reference for generated behavior. Broader architectural rationale, alternatives, and tradeoffs live in [ASI Backbone Learning](https://asibackbone.github.io/Learning/); Learning is educational guidance, not a dependency of NCAT behavior.
 
 
@@ -88,7 +101,7 @@ External SAML2 provider integration is disabled by default. To enable it, config
         "DisplayName": "SAML2",
         "EntityId": "https://localhost:5001/saml2",
         "MetadataUrl": "https://idp.example.com/metadata",
-        "ModulePath": "/Saml2/Acs",
+        "ModulePath": "/Saml2",
         "LoadMetadata": true,
         "RequireSignedAssertions": true,
         "ValidateCertificates": true
@@ -97,6 +110,14 @@ External SAML2 provider integration is disabled by default. To enable it, config
   }
 }
 ```
+`ModulePath` is the SAML handler route prefix, not the complete callback path.
+The handler appends `/Acs`, so the default `/Saml2` prefix produces the
+assertion consumer service endpoint `/Saml2/Acs`. Register that complete ACS
+URL with the identity provider. Cross-site form posts to the ACS are accepted
+only after the SAML handler validates the protected request state, response
+issuer, signature, assertion conditions, audience, destination, and
+`InResponseTo` value; this does not exempt MVC actions from antiforgery tokens.
+
 _Do not commit real certificates, private keys, or real IdP metadata to source control. Use user secrets, environment variables, deployment secrets, or a secure secret store._
 
 ## Microsoft External Provider
@@ -235,6 +256,14 @@ The application provides minimal account and external authentication endpoints:
 `/External/Challenge` accepts a `provider` value and an optional `returnUrl`.
 
 Return URLs are validated as local URLs before redirecting to avoid open redirect vulnerabilities. Unknown provider schemes are rejected safely. Provider secrets, tokens, cookies, and sensitive query-string values should not be logged.
+
+Authentication scheme selection and persisted external identity resolution are
+separate contracts. The challenge endpoint resolves the registered scheme and
+applies its selectable-scheme allowlist. Once a provider has authenticated a
+subject, the persisted provider name and provider user ID pair uses exact ordinal
+equality: casing, whitespace, and Unicode normalization differences identify a
+different link. Database text collation and the administrative
+`NormalizedProviderName` field do not participate in identity resolution.
 
 ## Current External Provider Implementation
 

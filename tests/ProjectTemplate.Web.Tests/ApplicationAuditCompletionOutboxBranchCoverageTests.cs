@@ -304,6 +304,121 @@ public sealed class ApplicationAuditCompletionOutboxBranchCoverageTests
         Assert.Equal(0, health.DeadLetterCount);
     }
 
+    [Fact]
+    public async Task DispatchReadyAsync_UnexpectedPublisherCancellation_PreservesPendingEvidence()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await using SqliteConnection connection = new("Data Source=:memory:");
+        await connection.OpenAsync(token);
+        await using ApplicationDbContext context = CreateContext(connection);
+        _ = await context.Database.EnsureCreatedAsync(token);
+        ApplicationAuditCompletionOutbox outbox = CreateOutbox(
+            context,
+            [new ThrowingPublisher(new OperationCanceledException(new CancellationToken(true)))]);
+        await StageAndSaveAsync(outbox, context, "unexpected-publisher-cancellation");
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => outbox.DispatchReadyAsync(token));
+
+        Assert.False(token.IsCancellationRequested);
+        context.ChangeTracker.Clear();
+        ApplicationAuditCompletionOutboxEntry entry = await context.ApplicationAuditCompletionOutboxEntries
+            .SingleAsync(token);
+        Assert.Equal(ApplicationAuditCompletionOutboxStatuses.Pending, entry.Status);
+        Assert.Equal(0, entry.RetryCount);
+        Assert.Null(entry.LastAttemptUtc);
+        Assert.Null(entry.DeliveredUtc);
+        ApplicationAuditCompletionOutboxHealth health = await outbox.GetHealthAsync(token);
+        Assert.Equal(1, health.BacklogCount);
+        Assert.Equal(0, health.TotalRetryCount);
+    }
+
+    [Fact]
+    public async Task DispatchReadyAsync_DeliveryWriteFails_ReopenDatabaseAndReplaySameKey()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        string databasePath = Path.Combine(Path.GetTempPath(), $"ncat-outbox-replay-{Guid.NewGuid():N}.db");
+        var publisher = new IdempotentPublisher();
+        string persistedKey;
+        Guid persistedId;
+
+        try
+        {
+            await using (SqliteConnection connection = new($"Data Source={databasePath};Pooling=False"))
+            {
+                await connection.OpenAsync(token);
+                await using ApplicationDbContext context = CreateContext(connection);
+                _ = await context.Database.EnsureCreatedAsync(token);
+                ApplicationAuditCompletionOutbox outbox = CreateOutbox(context, [publisher]);
+                await StageAndSaveAsync(outbox, context, "delivery-write-failure");
+                ApplicationAuditCompletionOutboxEntry staged = await context.ApplicationAuditCompletionOutboxEntries
+                    .SingleAsync(token);
+                persistedKey = staged.IdempotencyKey;
+                persistedId = staged.Id;
+
+                // Fail the local acknowledgement write, after the publisher has accepted the message.
+                _ = await context.Database.ExecuteSqlRawAsync(
+                    "CREATE TRIGGER FailDeliveryWrite BEFORE UPDATE ON ApplicationAuditCompletionOutbox " +
+                    "BEGIN SELECT RAISE(ABORT, 'simulated delivery persistence failure'); END;", token);
+                _ = await Assert.ThrowsAsync<DbUpdateException>(() => outbox.DispatchReadyAsync(token));
+                Assert.Equal(persistedKey, Assert.Single(publisher.Messages).IdempotencyKey);
+                Assert.Single(publisher.AcceptedKeys);
+            }
+
+            // Reopen the file with a new connection and a new context, not the failed change tracker.
+            await using (SqliteConnection connection = new($"Data Source={databasePath};Pooling=False"))
+            {
+                await connection.OpenAsync(token);
+                await using ApplicationDbContext context = CreateContext(connection);
+                ApplicationAuditCompletionOutbox outbox = CreateOutbox(context, [publisher]);
+                ApplicationAuditCompletionOutboxEntry pending = await context.ApplicationAuditCompletionOutboxEntries
+                    .AsNoTracking().SingleAsync(token);
+                Assert.Equal(persistedId, pending.Id);
+                Assert.Equal(persistedKey, pending.IdempotencyKey);
+                Assert.Equal(ApplicationAuditCompletionOutboxStatuses.Pending, pending.Status);
+                Assert.Null(pending.DeliveredUtc);
+                Assert.Equal(1, (await outbox.GetHealthAsync(token)).BacklogCount);
+
+                _ = await context.Database.ExecuteSqlRawAsync("DROP TRIGGER FailDeliveryWrite;", token);
+                ApplicationAuditCompletionDispatchSummary replay = await outbox.DispatchReadyAsync(token);
+                Assert.Equal(1, replay.DeliveredCount);
+                Assert.Equal(2, publisher.Messages.Count);
+                Assert.All(publisher.Messages, message => Assert.Equal(persistedKey, message.IdempotencyKey));
+                Assert.Single(publisher.AcceptedKeys);
+                ApplicationAuditCompletionOutboxEntry delivered = await context.ApplicationAuditCompletionOutboxEntries
+                    .AsNoTracking().SingleAsync(token);
+                Assert.Equal(persistedId, delivered.Id);
+                Assert.Equal(ApplicationAuditCompletionOutboxStatuses.Delivered, delivered.Status);
+                Assert.NotNull(delivered.DeliveredUtc);
+                Assert.Equal(0, (await outbox.GetHealthAsync(token)).BacklogCount);
+                Assert.Equal(0, (await outbox.DispatchReadyAsync(token)).AttemptedCount);
+                Assert.Equal(2, publisher.Messages.Count);
+            }
+        }
+        finally
+        {
+            File.Delete(databasePath);
+        }
+    }
+
+    private sealed class IdempotentPublisher : IApplicationAuditCompletionPublisher
+    {
+        public string Destination => _defaultDestination;
+
+        public List<ApplicationAuditCompletionMessage> Messages { get; } = [];
+
+        public HashSet<string> AcceptedKeys { get; } = [with(StringComparer.Ordinal)];
+
+        public ValueTask<ApplicationAuditCompletionPublishResult> PublishAsync(
+            ApplicationAuditCompletionMessage message,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Messages.Add(message);
+            _ = AcceptedKeys.Add(message.IdempotencyKey);
+            return ValueTask.FromResult(ApplicationAuditCompletionPublishResult.Success());
+        }
+    }
+
     private static async Task StageAndSaveAsync(
         ApplicationAuditCompletionOutbox outbox,
         ApplicationDbContext context,

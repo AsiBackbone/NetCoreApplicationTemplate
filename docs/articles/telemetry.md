@@ -62,6 +62,12 @@ The telemetry baseline is:
 
 The template validates the configured service name and validates the OTLP endpoint when OTLP export is enabled.
 
+## HTTP Trace Privacy
+
+Before the template's trace exporter runs, a processor removes raw URL path, query, full URL, and original user-agent attributes from HTTP client and server spans, including their legacy semantic-convention equivalents. This applies even when the template OTLP exporter is disabled, so subsequently registered SDK trace exporters receive the minimized attributes. Route templates (`http.route`), HTTP method and status, and trace/span identifiers remain available. Metrics instrumentation is unchanged.
+
+ASP.NET Core 11 adds HTTP activity attributes natively; see [Microsoft's compatibility note](https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/http-activity-otel-semconv). The processor is a targeted attribute filter, not a general-purpose secret scrubber. Custom enrichers, span names, events, baggage, resource attributes, logs, and independent activity listeners require separate privacy review. Register any additional trace exporters after the privacy processor, and do not reintroduce removed values in later processors. Validate the actual collector payload before enabling external export.
+
 ## W3C Trace Context
 
 The template relies on ASP.NET Core and OpenTelemetry defaults for request activity creation and trace propagation. It does not override the default propagator or force a custom trace identifier format.

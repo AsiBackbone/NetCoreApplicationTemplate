@@ -5,7 +5,7 @@ observation layer on CI and release jobs that restore dependencies, build
 consumer-controlled content, invoke container tooling, or publish public
 artifacts.
 
-The current policy intentionally uses:
+The current policy for jobs that publish intentionally uses:
 
 ```yaml
 egress-policy: audit
@@ -35,10 +35,15 @@ The baseline applies Harden-Runner to:
 - every `template-smoke-test` operating-system leg, because those jobs install
   the produced template, restore generated projects, and on Linux build and run
   containers;
+- both `template-upgrade-test` operating-system legs, because they download a
+  published template package and restore, build, and test generated projects;
 - `template-option-matrix`, because it restores and builds generated consumer
   combinations;
 - `pack-template`, because release inputs are restored and built before the
   package becomes eligible for publication;
+- `validate-release-package` and `validate-published-package`, because they
+  restore, build, and test generated applications. They have no publication
+  permissions and use `egress-policy: block` with the same allowlist as `ci.yml`;
 - `publish-template`, because it receives OIDC publishing authority and writes
   release evidence and the public package;
 - both container release jobs, which already use Harden-Runner while building,
@@ -105,8 +110,10 @@ operation, registry call, or release step cannot consume a runner indefinitely.
 | `build-validation` | 30 minutes | Allows cold restore, build, tests, tooling restore, and coverage generation with headroom. |
 | `build-repeatability` | 30 minutes | Allows two cold locked restores into separate empty package caches, two solution builds, and two template packs. |
 | `template-smoke-test` | 45 minutes | Cross-platform template generation plus Linux Docker build/start/health validation can be substantially slower on a cold runner. |
+| `template-upgrade-test` | 30 minutes | Allows cold restore, build, and tests of a generated application before and after an upgrade, with two SDK installs. |
 | `template-option-matrix` | 20 minutes | Existing bounded budget for one generated option combination. |
 | `pack-template` | 25 minutes | Covers locked restore, solution build, package creation, SBOM generation, and artifact upload. |
-| `publish-template` | 20 minutes | Covers approval-to-run publication work, package signing and verification, evidence upload/verification, OIDC login, and registry push. |
+| `validate-release-package`, `validate-published-package` | 60 minutes each | Allows cold restore, build, and tests of all six generated applications. |
+| `publish-template` | 30 minutes | Covers approval-to-run publication work, package signing and verification, evidence upload/verification, OIDC login, registry push, and the wait for NuGet.org to serve the package. |
 | container `build-scan` | 35 minutes | Allows image build/export, Trivy database retrieval, two scans, SBOM generation, and artifact uploads. |
 | container `publish` | 30 minutes | Allows image publication, digest resolution, Cosign signing, provenance, evidence assembly, uploads, and verification. |

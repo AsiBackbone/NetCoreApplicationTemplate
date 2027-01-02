@@ -1,5 +1,6 @@
 using ProjectTemplate.Infrastructure.Data.Auditing;
 using ProjectTemplate.Infrastructure.Data.Entities;
+using ProjectTemplate.Infrastructure.Data.ExternalLogins;
 using ProjectTemplate.Web.Options;
 
 namespace ProjectTemplate.Web.Tests;
@@ -60,6 +61,22 @@ public sealed class AuditAndLoggingPrivacyDefaultsTests
             "value");
 
         Assert.Equal(ApplicationAuditValueDisposition.Include, decision.Disposition);
+    }
+
+    /// <summary>
+    /// Verifies that the derived binary identity key is not duplicated into durable audit history.
+    /// </summary>
+    [Fact]
+    public void DefaultPolicyOmitsDerivedExternalLoginIdentityKey()
+    {
+        var policy = new DefaultApplicationAuditValuePolicy();
+
+        ApplicationAuditValueDecision decision = policy.Evaluate(
+            typeof(ExternalLoginAccount),
+            ExternalLoginIdentityKey.PropertyName,
+            new byte[] { 1, 2, 3 });
+
+        Assert.Equal(ApplicationAuditValueDisposition.Omit, decision.Disposition);
     }
 
     /// <summary>

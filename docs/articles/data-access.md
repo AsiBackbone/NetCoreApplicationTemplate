@@ -17,6 +17,55 @@ The application includes an initial EF Core data access foundation using SQLite 
 
 SQLite is used as the default development provider because it is lightweight, file-based, and does not require a separate database server.
 
+### .NET 11 / EF Core 11 provider compatibility (release/3.0.0)
+
+The SQL Server provider targets **SQL Server 2019 or newer, with database compatibility
+level 150 or higher**. NCAT explicitly configures EF Core SQL Server query translation at
+compatibility level **150**, even when connecting to a newer engine. This avoids emitting
+SQL Server 2022-only constructs such as `GREATEST` and `LEAST` by default. It does
+**not** change the database's configured compatibility level or prove that the
+database is running at level 150 or above. Before rollout, inspect the actual server
+and database:
+
+```sql
+SELECT SERVERPROPERTY('ProductVersion') AS ProductVersion;
+SELECT name, compatibility_level
+FROM sys.databases
+WHERE name = DB_NAME();
+```
+
+Validate representative generated SQL and run database-backed integration tests
+against the lowest supported engine/database combination. SQL translation tests
+that use `ToQueryString()` check generation only; they cannot verify runtime SQL
+execution or transactional behavior. SQL Server databases below compatibility 150
+are outside this release's supported baseline.
+
+**Migration lifecycle:** NCAT does not call `Database.Migrate()` or
+`Database.MigrateAsync()` during startup. The host owns schema deployment. SQLite
+scaffolds contain the supplied SQLite migration history; SQL Server scaffolds
+intentionally exclude it and require a newly generated, reviewed initial SQL
+Server migration. Do not apply SQLite migrations to SQL Server, suppress missing
+migration warnings, or enable automatic production migrations. An empty migration
+set is not equivalent to a schema ready for use. `--dbProvider none` does not
+register the EF Core context and needs no migrations.
+
+**Concurrent split queries:** A split query can observe changes committed between
+its constituent SQL commands. If an application requires a consistent snapshot,
+select a transaction isolation level supported by its database (for example,
+snapshot isolation where enabled) and implement retry behavior appropriate to
+the operation and execution strategy. Such read inconsistency is not automatically
+an EF Core `DbUpdateConcurrencyException`, which concerns optimistic conflicts
+during tracked updates/deletes. Test this with two real database connections and
+concurrent writes before relying on a particular isolation strategy.
+
+**SQL Server authentication:** The default example retains `Encrypt=True` and
+`TrustServerCertificate=False`. NCAT does not enable Microsoft Entra ID or
+Active Directory authentication by default; deployers choosing these modes must
+review their selected `Microsoft.Data.SqlClient` version, authentication-provider
+packages, transitive dependency graph and credential configuration. Do not add
+authentication packages or change the centrally pinned cryptography packages
+merely on the assumption that every SQL Server consumer requires Entra ID.
+
 The SQLite connection string is configured in:
 
 ```text
@@ -353,16 +402,31 @@ Default rules:
 
 | Value | Rule |
 |---|---|
-| Provider name | Trim, Unicode Form C, preserve display casing |
-| Normalized provider name | Trim, Unicode Form C, uppercase invariant |
-| Provider user ID | Trim, Unicode Form C, case-sensitive |
+| Provider name | Preserve exactly as an identity component |
+| Normalized provider name | Canonicalize, trim, Unicode Form C, uppercase invariant; administrative lookup only |
+| Provider user ID | Preserve exactly as an identity component |
 | Display name | Trim, Unicode Form C, preserve casing |
 | Email | Trim, Unicode Form C, preserve casing |
 | Normalized email | Trim, Unicode Form C, uppercase invariant |
 
-The external login unique key uses `NormalizedProviderName` plus `ProviderUserId`. This makes provider-name matching case-insensitive while preserving provider user IDs as exact, case-sensitive external identifiers.
+The external login unique key is a provider-neutral binary encoding of the exact
+`ProviderName` and `ProviderUserId` pair. Its length-prefixed representation
+prevents ambiguous concatenation, and binary comparison prevents SQLite or SQL
+Server text collation from changing identity equality. Casing, whitespace, and
+Unicode normalization forms are therefore significant for both components.
+`NormalizedProviderName` remains a non-unique administrative lookup value; it
+is not used to authenticate or link an external identity.
 
-SQLite and SQL Server can differ in default collation and case-sensitivity behavior. The template avoids relying on those defaults for provider-name lookup by storing a normalized provider-name value. Future applications that add slugs, usernames, tenant names, email login, or other lookup-sensitive fields should follow the same pattern: preserve the display value, store a normalized lookup value, and place uniqueness constraints on the normalized value.
+The ordinal-identity migration derives the new key from each record's existing
+persisted pair before making the key required and unique. Earlier versions may
+already have normalized those stored values; the migration treats the stored
+pair as authoritative rather than attempting to reconstruct unavailable input.
+
+SQLite and SQL Server can differ in default collation and case-sensitivity
+behavior. Use explicit binary identity keys for opaque security identifiers.
+For non-security lookup fields such as slugs, tenant display names, or email
+search, preserve the display value and use an intentionally normalized lookup
+column whose comparison contract is documented separately.
 
 ## Date and Time Persistence
 

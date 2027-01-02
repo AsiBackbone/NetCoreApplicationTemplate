@@ -76,3 +76,4 @@ When an ADR is superseded, keep the original file and add a link to the replacin
 | [0004](0004-keep-composite-savechanges-interceptor.md) | Keep the Composite EF Core SaveChanges Interceptor | Accepted |
 | [0005](0005-defer-nuget-package-signing.md) | Defer NuGet package signing with a mandatory review date | Superseded by [0006](0006-adopt-organization-release-signing-policy.md) |
 | [0006](0006-adopt-organization-release-signing-policy.md) | Adopt the organization release-signing policy for the template package | Accepted |
+| [0007](0007-keep-generation-metadata-outside-the-template.md) | Keep generation metadata outside the template | Accepted |

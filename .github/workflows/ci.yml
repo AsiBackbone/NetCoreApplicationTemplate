@@ -4,10 +4,12 @@ on:
   pull_request:
     branches:
       - main
+      - release/3.0.0
 
   push:
     branches:
       - main
+      - release/3.0.0
     tags:
       - 'v*.*.*'
 
@@ -20,6 +22,11 @@ on:
         options:
           - block
           - audit
+      smoke_all:
+        description: 'Include all template smoke-test platforms.'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -144,11 +151,17 @@ jobs:
           ./eng/Validate-AgentGovernance.ps1 -SelfTest
           ./eng/Validate-AgentGovernance.ps1
 
+      - name: Validate Developer Certificate of Origin sign-offs
+        shell: pwsh
+        run: ./eng/Validate-Dco.ps1
+
       - name: Restore dependencies
         shell: pwsh
         run: |
           ./eng/Test-PackageLockFiles.ps1
           dotnet restore $env:SOLUTION_FILE --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./eng/Test-ApiVersioningBaseline.ps1
 
       - name: Build solution
         run: dotnet build ${{ env.SOLUTION_FILE }} --configuration ${{ env.CONFIGURATION }} --no-restore /p:ContinuousIntegrationBuild=true
@@ -331,6 +344,12 @@ jobs:
       - name: Pack template package
         shell: pwsh
         run: |
+          # Simulate a checkout after local tests without creating real keys.
+          foreach ($project in 'src/ProjectTemplate.Web', 'tests/ProjectTemplate.Web.Tests') {
+              $directory = Join-Path $project 'DataProtection-Keys'
+              New-Item -ItemType Directory -Path $directory -Force | Out-Null
+              Set-Content -LiteralPath (Join-Path $directory 'fixture.xml') -Value '<fixture />'
+          }
           dotnet pack ./eng/NetCoreApplicationTemplate.Template.csproj `
             --configuration $env:CONFIGURATION `
             --output ./artifacts/template-package `
@@ -346,6 +365,16 @@ jobs:
           }
           ./eng/Validate-AgentGovernance.ps1 -PackagePath $package.FullName
 
+          # A template exclusion could hide leaked package entries from scaffold checks.
+          $archive = [IO.Compression.ZipFile]::OpenRead($package.FullName)
+          try {
+              if ($archive.Entries.FullName -match '(^|[/\\])DataProtection-Keys[/\\]') {
+                  throw 'The template package contains a Data Protection key directory.'
+              }
+          } finally {
+              $archive.Dispose()
+          }
+
       - name: Install template package
         shell: pwsh
         run: |
@@ -358,6 +387,26 @@ jobs:
 
           dotnet new install $package.FullName
           dotnet new list netcoreapp-template
+
+      - name: Test template version comparison
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem -Path ./artifacts/template-package -Filter *.nupkg | Select-Object -First 1
+          ./eng/Test-TemplateVersionComparison.ps1 -PackagePath $package.FullName
+
+      - name: Test public feature example
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem -Path ./artifacts/template-package -Filter *.nupkg | Select-Object -First 1
+          ./eng/Test-PublicFeatureExample.ps1 -PackagePath $package.FullName
+
+      # The examples do not depend on the platform, so one run is enough.
+      - name: Test article examples
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem -Path ./artifacts/template-package -Filter *.nupkg | Select-Object -First 1
+          ./eng/Test-ArticleExamples.ps1 -PackagePath $package.FullName
 
       - name: Scaffold consumer project
         shell: pwsh
@@ -385,7 +434,12 @@ jobs:
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
         run: |
           dotnet restore ./ContosoSecurityPortal.slnx --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build ./ContosoSecurityPortal.slnx --configuration $env:CONFIGURATION --no-restore /p:ContinuousIntegrationBuild=true
+
+      - name: Verify restored API versioning and OpenAPI baseline
+        shell: pwsh
+        run: ./eng/Test-ApiVersioningBaseline.ps1 -Root ./artifacts/scaffold/ContosoSecurityPortal
 
       - name: Test scaffolded output
         shell: pwsh
@@ -402,6 +456,22 @@ jobs:
             --tag contososecurityportal-web:ci `
             .
 
+      - name: Verify native ARM64 container architecture
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test "$(uname -m)" = "aarch64"
+
+          platform="$(docker image inspect \
+            contososecurityportal-web:ci \
+            --format '{{.Os}}/{{.Architecture}}')"
+
+          echo "Container image platform: $platform"
+
+          test "$platform" = "linux/arm64"
+
       - name: Validate scaffolded Docker Compose configuration
         if: runner.os == 'Linux'
         shell: pwsh
@@ -409,10 +479,33 @@ jobs:
         run: docker compose -p contososecurityportal-ci config
 
       - name: Run scaffolded Docker Compose application
+        id: start-scaffold
         if: runner.os == 'Linux'
         shell: pwsh
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
         run: docker compose -p contososecurityportal-ci up --build --detach
+
+      - name: Verify scaffolded Docker runtime isolation
+        if: runner.os == 'Linux'
+        shell: pwsh
+        working-directory: ./artifacts/scaffold/ContosoSecurityPortal
+        run: |
+          & "$env:GITHUB_WORKSPACE/scripts/Assert-ComposeRuntimePosture.ps1" -ProjectName contososecurityportal-ci -ServiceName contososecurityportal.web
+
+      - name: Verify running ARM64 container architecture
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        shell: bash
+        working-directory: ./artifacts/scaffold/ContosoSecurityPortal
+        run: |
+          set -euo pipefail
+
+          architecture="$(docker compose \
+            -p contososecurityportal-ci \
+            exec -T contososecurityportal.web uname -m)"
+
+          echo "Running container architecture: $architecture"
+
+          test "$architecture" = "aarch64"
 
       - name: Verify scaffolded Docker health endpoint
         if: runner.os == 'Linux'
@@ -517,7 +610,7 @@ jobs:
         if: always() && runner.os == 'Linux' && steps.zap-scan.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: dast-ncat-zap
+          name: dast-ncat-zap-${{ runner.arch }}
           path: ./artifacts/dast/ncat
           if-no-files-found: warn
           retention-days: 7
@@ -528,7 +621,7 @@ jobs:
         run: docker rm --force ncat-zap >/dev/null 2>&1 || true
 
       - name: Capture scaffolded Docker logs
-        if: always() && runner.os == 'Linux'
+        if: always() && runner.os == 'Linux' && steps.start-scaffold.outcome != 'skipped'
         shell: pwsh
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
         run: |
@@ -536,7 +629,7 @@ jobs:
           docker compose -p contososecurityportal-ci logs --no-color
 
       - name: Stop scaffolded Docker Compose application
-        if: always() && runner.os == 'Linux'
+        if: always() && runner.os == 'Linux' && steps.start-scaffold.outcome != 'skipped'
         shell: pwsh
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
         run: docker compose -p contososecurityportal-ci down --volumes --remove-orphans
@@ -545,6 +638,116 @@ jobs:
         if: always()
         shell: pwsh
         run: dotnet new uninstall NetCoreApplicationTemplate
+
+  clean-template-package-consumer:
+    name: Clean template package consumer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: ${{ env.EGRESS_POLICY }}
+          allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_DOTNET }}
+
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Pack exact candidate package
+        shell: pwsh
+        run: |
+          dotnet pack ./eng/NetCoreApplicationTemplate.Template.csproj `
+            --configuration $env:CONFIGURATION `
+            --output ./artifacts/clean-candidate `
+            /p:ContinuousIntegrationBuild=true
+
+      - name: Validate exact candidate from clean feed and template cache
+        shell: pwsh
+        run: |
+          $package = @(Get-ChildItem -LiteralPath ./artifacts/clean-candidate -Filter '*.nupkg' -File)
+          if ($package.Count -ne 1) { throw "Expected one candidate package; found $($package.Count)." }
+          ./eng/Test-CleanTemplatePackageConsumer.ps1 `
+            -PackagePath $package[0].FullName `
+            -WorkRoot ./artifacts/clean-consumer-evidence
+
+      - name: Validate .NET 11 template signature policy cases
+        shell: pwsh
+        run: |
+          $package = @(Get-ChildItem -LiteralPath ./artifacts/clean-candidate -Filter '*.nupkg' -File)
+          if ($package.Count -ne 1) { throw "Expected one candidate package; found $($package.Count)." }
+          ./eng/Test-TemplatePackageSignaturePolicy.ps1 `
+            -CandidatePackagePath $package[0].FullName `
+            -WorkRoot ./artifacts/signature-policy-evidence
+
+      - name: Upload clean-consumer and signature-policy evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: clean-template-package-consumer-evidence
+          path: |
+            ./artifacts/clean-consumer-evidence/**/consumer-validation.json
+            ./artifacts/signature-policy-evidence/**/signature-policy-validation.json
+          if-no-files-found: error
+
+  template-upgrade-test:
+    name: Template upgrade test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: ${{ env.EGRESS_POLICY }}
+          allowed-endpoints: ${{ env.ALLOWED_ENDPOINTS_SMOKE }}
+
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The original 2.11.17 application needs the .NET 10 SDK. global.json selects the SDK for the candidate.
+      - name: Setup .NET SDKs
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.405
+          global-json-file: global.json
+
+      - name: Test upgrade of a customized application
+        shell: pwsh
+        run: ./eng/Test-TemplateUpgrade.ps1 -OutputRoot ./artifacts/template-upgrade
+
+      - name: Summarize template upgrade test
+        if: always()
+        shell: pwsh
+        run: |
+          $report = './artifacts/template-upgrade/upgrade-report.md'
+          if (Test-Path -LiteralPath $report) {
+              Get-Content -LiteralPath $report -Raw | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          }
+
+      - name: Upload template upgrade report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: template-upgrade-report-${{ matrix.os }}
+          path: ./artifacts/template-upgrade
+          if-no-files-found: warn
 
   template-option-matrix-definition:
     name: Template option matrix definition
@@ -647,7 +850,12 @@ jobs:
         working-directory: ./artifacts/scaffold/ContosoSecurityPortal
         run: |
           dotnet restore ./ContosoSecurityPortal.slnx --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build ./ContosoSecurityPortal.slnx --configuration $env:CONFIGURATION --no-restore /p:ContinuousIntegrationBuild=true
+
+      - name: Verify restored API versioning and OpenAPI baseline
+        shell: pwsh
+        run: ./eng/Test-ApiVersioningBaseline.ps1 -Root ./artifacts/scaffold/ContosoSecurityPortal
 
       - name: Test option combination
         shell: pwsh

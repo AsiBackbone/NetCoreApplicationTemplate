@@ -11,7 +11,46 @@ namespace ProjectTemplate.Web.Tests;
 public sealed class ExternalLoginAccountNormalizationTests
 {
     [Fact]
-    public async Task SaveChangesAsync_LookupSensitiveValues_TrimsAndStoresNormalizedColumns()
+    public void IdentityKey_AmbiguousConcatenations_ProduceDistinctValues()
+    {
+        byte[] first = ExternalLoginIdentityKey.Create(
+            "Microsoft.EntityFrameworkCore.Sqlite",
+            "ab",
+            "c");
+        byte[] second = ExternalLoginIdentityKey.Create(
+            "Microsoft.EntityFrameworkCore.Sqlite",
+            "a",
+            "bc");
+
+        Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public void IdentityKey_MaximumSqlServerIdentity_FitsConfiguredIndexLength()
+    {
+        byte[] identityKey = ExternalLoginIdentityKey.Create(
+            "Microsoft.EntityFrameworkCore.SqlServer",
+            new string('p', 100),
+            new string('u', 256));
+
+        Assert.Equal(ExternalLoginIdentityKey.MaximumSqlServerKeyLength, identityKey.Length);
+    }
+
+    [Theory]
+    [InlineData("", "provider-user")]
+    [InlineData("GitHub", "   ")]
+    public void IdentityKey_BlankIdentityComponent_ThrowsArgumentException(
+        string providerName,
+        string providerUserId)
+    {
+        Assert.Throws<ArgumentException>(() => ExternalLoginIdentityKey.Create(
+            "Microsoft.EntityFrameworkCore.Sqlite",
+            providerName,
+            providerUserId));
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_IdentityValuesRemainExactAndLookupColumnsAreNormalized()
     {
         await using SqliteConnection connection = await CreateOpenConnectionAsync();
 
@@ -36,16 +75,16 @@ public sealed class ExternalLoginAccountNormalizationTests
         ExternalLoginAccount persisted = await context.ExternalLoginAccounts
             .SingleAsync(item => item.Id == account.Id, TestContext.Current.CancellationToken);
 
-        Assert.Equal("GitHub", persisted.ProviderName);
+        Assert.Equal(" GitHub ", persisted.ProviderName);
         Assert.Equal("GITHUB", persisted.NormalizedProviderName);
-        Assert.Equal("provider-user-123", persisted.ProviderUserId);
+        Assert.Equal(" provider-user-123 ", persisted.ProviderUserId);
         Assert.Equal("Test User", persisted.DisplayName);
         Assert.Equal("User@Example.Com", persisted.Email);
         Assert.Equal("USER@EXAMPLE.COM", persisted.NormalizedEmail);
     }
 
     [Fact]
-    public async Task FindByProviderUserIdAsync_ProviderNameCasingAndWhitespace_ReturnsLinkedAccount()
+    public async Task FindByProviderUserIdAsync_ProviderNameCasingAndWhitespace_ReturnsNull()
     {
         await using SqliteConnection connection = await CreateOpenConnectionAsync();
 
@@ -72,8 +111,7 @@ public sealed class ExternalLoginAccountNormalizationTests
             "case-sensitive-user",
             TestContext.Current.CancellationToken);
 
-        Assert.NotNull(result);
-        Assert.Equal(account.Id, result.Id);
+        Assert.Null(result);
     }
 
     [Fact]
@@ -137,6 +175,35 @@ public sealed class ExternalLoginAccountNormalizationTests
 
         Assert.Equal("José User", persisted.DisplayName);
         Assert.True(persisted.DisplayName!.IsNormalized(System.Text.NormalizationForm.FormC));
+    }
+
+    [Fact]
+    public async Task FindByProviderUserIdAsync_UnicodeEquivalentIdentity_ReturnsNull()
+    {
+        await using SqliteConnection connection = await CreateOpenConnectionAsync();
+
+        await using ApplicationDbContext context = CreateContext(connection, auditingEnabled: false);
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+
+        ExternalLoginAccount account = new()
+        {
+            LocalUserId = Guid.NewGuid(),
+            ProviderName = "GitHub",
+            ProviderUserId = "Jose\u0301",
+            CreatedOnUtc = DateTime.UtcNow
+        };
+
+        await context.ExternalLoginAccounts.AddAsync(account, TestContext.Current.CancellationToken);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        EfCoreExternalLoginAccountResolver resolver = new(context);
+
+        ExternalLoginAccount? result = await resolver.FindByProviderUserIdAsync(
+            "GitHub",
+            "Jos\u00e9",
+            TestContext.Current.CancellationToken);
+
+        Assert.Null(result);
     }
 
     private static async Task<SqliteConnection> CreateOpenConnectionAsync()

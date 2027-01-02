@@ -86,7 +86,7 @@ public sealed class AuthenticationProviderIntegrationTests
         configurationValues["ProjectTemplate:Authentication:Providers:Saml2:DisplayName"] = "SAML2";
         configurationValues["ProjectTemplate:Authentication:Providers:Saml2:EntityId"] = "https://ProjectTemplate.example.test/saml2";
         configurationValues["ProjectTemplate:Authentication:Providers:Saml2:MetadataUrl"] = "https://idp.example.test/metadata";
-        configurationValues["ProjectTemplate:Authentication:Providers:Saml2:ModulePath"] = "/Saml2/Acs";
+        configurationValues["ProjectTemplate:Authentication:Providers:Saml2:ModulePath"] = "/Saml2";
         configurationValues["ProjectTemplate:Authentication:Providers:Saml2:LoadMetadata"] = "false";
 
         using ServiceProvider services = CreateServiceProvider(configurationValues);

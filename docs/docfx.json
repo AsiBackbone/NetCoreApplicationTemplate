@@ -9,6 +9,11 @@
           ]
         }
       ],
+      "properties": {
+        "RunAnalyzers": "false",
+        "RunAnalyzersDuringBuild": "false",
+        "UseRazorSourceGenerator": "false"
+      },
       "dest": "api"
     }
   ],

@@ -158,11 +158,9 @@ public sealed class ApplicationAuditCompletionOutbox :
                         .PublishAsync(ToMessage(entry), cancellationToken)
                         .ConfigureAwait(false);
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception exception)
+                // Let the worker distinguish host shutdown from unexpected cancellation.
+                // Resource exhaustion must also reach the host, not consume a delivery attempt.
+                catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
                 {
                     result = ApplicationAuditCompletionPublishResult.Retry(
                         exception.GetType().Name,

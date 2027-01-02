@@ -123,7 +123,7 @@ Supported dispositions are:
 - `Omit`
 - `Truncate`
 
-The default policy includes values unchanged except for the contact fields on the `ExternalLoginAccount` entity the template ships — `Email`, `NormalizedEmail`, and `DisplayName` — which are masked. Without that, a generated application persists an end user's email address and display name into durable audit history the first time an external login is created or updated, before the consumer has made any decision about it. Masking still records that the property changed, so the audit trail keeps its accountability value without carrying the value.
+The default policy includes values unchanged except for the contact fields on the `ExternalLoginAccount` entity the template ships — `Email`, `NormalizedEmail`, and `DisplayName` — which are masked. Without that, a generated application persists an end user's email address and display name into durable audit history the first time an external login is created or updated, before the consumer has made any decision about it. Masking still records that the property changed, so the audit trail keeps its accountability value without carrying the value. The internal `ProviderIdentityKey` shadow property is omitted because it is derived from the already audited provider identity fields and adds no accountability evidence.
 
 Masking is used rather than hashing for these fields. The `Hash` disposition is an unsalted SHA-256, which does not protect a low-entropy value such as an email address: anyone holding the audit table can recover addresses by hashing candidates. `Hash` suits high-entropy identifiers where correlating the same value across records matters more than concealing it.
 
@@ -157,7 +157,7 @@ ApplicationAuditedTransactionResult result = await auditedTransaction.ExecuteAsy
     },
     (dbContext, receipt, cancellationToken) =>
     {
-        dbContext.Add(new ApplicationAuditCompletionOutboxEntry
+        dbContext.Add(new OrderAuditCompletion
         {
             MutationBatchId = receipt.MutationBatchId,
             ManifestHash = receipt.MutationManifestHash,
@@ -168,7 +168,7 @@ ApplicationAuditedTransactionResult result = await auditedTransaction.ExecuteAsy
     cancellationToken: cancellationToken);
 ```
 
-The example outbox type is host-owned. NCAT does not prescribe its schema or downstream delivery protocol.
+`OrderAuditCompletion` is a host-owned entity that you define and map in the application's model. NCAT does not prescribe its schema or downstream delivery protocol. To use the entity and delivery that NCAT supplies instead, see [Durable Audit-Completion Outbox](audit-completion-outbox.md).
 
 ### Transaction ownership
 

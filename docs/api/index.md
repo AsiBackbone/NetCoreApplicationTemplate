@@ -16,6 +16,14 @@ For consumer-facing behavior and compatibility expectations, also see:
 
 For broader architectural education, use [ASI Backbone Learning](https://asibackbone.github.io/Learning/).
 
+## Namespace Overviews
+
+- [ProjectTemplate](../api-pages/ProjectTemplate.md)
+- [ProjectTemplate.Infrastructure](../api-pages/ProjectTemplate.Infrastructure.md)
+- [ProjectTemplate.Web](../api-pages/ProjectTemplate.Web.md)
+- [ProjectTemplate.Web.Authentication](../api-pages/ProjectTemplate.Web.Authentication.md)
+- [ProjectTemplate.Web.Authentication.Providers](../api-pages/ProjectTemplate.Web.Authentication.Providers.md)
+
 ## Version Context
 
 This landing page is intentionally stable so the published `/api/` URL remains navigable while the generated type/member pages change with the source tree.
