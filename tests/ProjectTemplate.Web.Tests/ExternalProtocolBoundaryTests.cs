@@ -139,6 +139,25 @@ public sealed class ExternalProtocolBoundaryTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("121")]
+    public Task OidcRedirect_RejectsWeakenedMaxAge(string? replacement)
+    {
+        return AssertOidcFormPostAsync(
+            "fresh", false, options => SetMaxAgeOnRedirect(options, replacement), challengeRejected: true);
+    }
+
+    [Theory]
+    [InlineData("120", "fresh", true)]
+    [InlineData("60", "fresh", true)]
+    [InlineData("60", "within-skew", false)]
+    public Task OidcRedirect_AllowsUnchangedOrShorterMaxAge(string replacement, string scenario, bool accepted)
+    {
+        return AssertOidcFormPostAsync(
+            scenario, accepted, options => SetMaxAgeOnRedirect(options, replacement), expectedMaxAge: replacement);
+    }
+
+    [Theory]
     [InlineData("events-type", 120, false)]
     [InlineData("post-configure", 120, false)]
     [InlineData("events-type", null, true)]
@@ -190,6 +209,15 @@ public sealed class ExternalProtocolBoundaryTests
 
         _ = Assert.IsType<OpenIdConnectFreshnessEvents>(monitor.Get(_oidcScheme).Events);
         _ = Assert.IsType<OpenIdConnectEvents>(monitor.Get("OtherOidc").Events);
+    }
+
+    private static void SetMaxAgeOnRedirect(OpenIdConnectOptions options, string? value)
+    {
+        options.Events.OnRedirectToIdentityProvider = context =>
+        {
+            context.ProtocolMessage.MaxAge = value;
+            return Task.CompletedTask;
+        };
     }
 
     /// <summary>
@@ -263,7 +291,9 @@ public sealed class ExternalProtocolBoundaryTests
     private static async Task AssertOidcFormPostAsync(
         string scenario,
         bool accepted,
-        Action<OpenIdConnectOptions>? customize = null)
+        Action<OpenIdConnectOptions>? customize = null,
+        string expectedMaxAge = "120",
+        bool challengeRejected = false)
     {
         using var rsa = RSA.Create(2048);
         RsaSecurityKey signingKey = new(rsa) { KeyId = "ncat-test-key" };
@@ -297,6 +327,13 @@ public sealed class ExternalProtocolBoundaryTests
         using HttpResponseMessage challenge = await client.GetAsync(
             "/External/Challenge?provider=" + _oidcScheme + "&returnUrl=%2Ftest%2Fauthentication%2Fprotected",
             TestContext.Current.CancellationToken);
+        if (challengeRejected)
+        {
+            Assert.Equal(HttpStatusCode.InternalServerError, challenge.StatusCode);
+            Assert.Null(challenge.Headers.Location);
+            return;
+        }
+
         Assert.Equal(HttpStatusCode.Found, challenge.StatusCode);
         Assert.NotNull(challenge.Headers.Location);
         Assert.Equal(_issuer, challenge.Headers.Location.GetLeftPart(UriPartial.Authority));
@@ -308,7 +345,7 @@ public sealed class ExternalProtocolBoundaryTests
         }
         else
         {
-            Assert.Equal("120", query["max_age"].ToString());
+            Assert.Equal(expectedMaxAge, query["max_age"].ToString());
         }
         string state = query["state"].ToString();
         string nonce = query["nonce"].ToString();

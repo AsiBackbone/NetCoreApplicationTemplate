@@ -285,45 +285,49 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
-    /// Verifies that the exact GitHub Release package is signature-checked and exercised by the clean consumer before
-    /// the irreversible NuGet push, and that the NuGet-served package is verified separately afterward.
+    /// Verifies that the exact release package is exercised before publication and the NuGet-served package afterward,
+    /// and that both checks run in jobs that hold no publication permissions and block unlisted egress.
     /// </summary>
     [Fact]
-    public void TemplatePackageWorkflow_ValidatesReleaseAndServedPackagesAroundNuGetPush()
+    public void TemplatePackageWorkflow_ValidatesPackagesWithoutPublicationCredentials()
     {
         string packageWorkflow = File.ReadAllText(Path.Combine(
             GetSolutionRoot(),
             ".github",
             "workflows",
-            "publish-template-package.yml"));
+            "publish-template-package.yml")).ReplaceLineEndings("\n");
 
-        int signatureIndex = packageWorkflow.IndexOf(
-            "- name: Verify published template package signature from anonymous download",
-            StringComparison.Ordinal);
-        int releaseConsumerIndex = packageWorkflow.IndexOf(
-            "- name: Validate exact GitHub Release package from a clean environment",
-            StringComparison.Ordinal);
-        int pushIndex = packageWorkflow.IndexOf("- name: Publish template package\n", StringComparison.Ordinal);
-        int servedVerifyIndex = packageWorkflow.IndexOf(
-            "- name: Download and verify the NuGet-served package",
-            StringComparison.Ordinal);
-        int servedConsumerIndex = packageWorkflow.IndexOf(
-            "- name: Validate published NuGet package from a clean environment",
-            StringComparison.Ordinal);
+        int packIndex = packageWorkflow.IndexOf("\n  pack-template:\n", StringComparison.Ordinal);
+        int releaseIndex = packageWorkflow.IndexOf("\n  validate-release-package:\n", StringComparison.Ordinal);
+        int publishIndex = packageWorkflow.IndexOf("\n  publish-template:\n", StringComparison.Ordinal);
+        int publishedIndex = packageWorkflow.IndexOf("\n  validate-published-package:\n", StringComparison.Ordinal);
+        Assert.True(packIndex >= 0 && releaseIndex > packIndex && publishIndex > releaseIndex && publishedIndex > publishIndex);
 
-        Assert.True(
-            signatureIndex >= 0 &&
-            releaseConsumerIndex > signatureIndex &&
-            pushIndex > releaseConsumerIndex &&
-            servedVerifyIndex > pushIndex &&
-            servedConsumerIndex > servedVerifyIndex);
+        string releaseJob = packageWorkflow[releaseIndex..publishIndex];
+        string publishJob = packageWorkflow[publishIndex..publishedIndex];
+        string publishedJob = packageWorkflow[publishedIndex..];
 
-        string releaseConsumerStep = packageWorkflow[releaseConsumerIndex..pushIndex];
-        Assert.Contains("'template-package-signature-verification'", releaseConsumerStep, StringComparison.Ordinal);
-        Assert.Contains("Test-CleanTemplatePackageConsumer.ps1", releaseConsumerStep, StringComparison.Ordinal);
-        Assert.Contains("-PackagePath", releaseConsumerStep, StringComparison.Ordinal);
-        Assert.Contains("dotnet nuget verify --all", packageWorkflow[servedVerifyIndex..servedConsumerIndex], StringComparison.Ordinal);
-        Assert.Contains("-VerificationPackagePath", packageWorkflow[servedConsumerIndex..], StringComparison.Ordinal);
+        foreach (string consumerJob in new[] { releaseJob, publishedJob })
+        {
+            Assert.Contains("    permissions:\n      contents: read\n\n", consumerJob, StringComparison.Ordinal);
+            Assert.DoesNotContain(": write", consumerJob, StringComparison.Ordinal);
+            Assert.DoesNotContain("environment:", consumerJob, StringComparison.Ordinal);
+            Assert.Contains("egress-policy: block", consumerJob, StringComparison.Ordinal);
+            Assert.Contains("./eng/Test-CleanTemplatePackageConsumer.ps1", consumerJob, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("Test-CleanTemplatePackageConsumer.ps1", publishJob, StringComparison.Ordinal);
+        Assert.Contains("needs.validate-release-package.result == 'success'", publishJob, StringComparison.Ordinal);
+
+        // The tested and published packages are the same bytes only if both jobs check the pack job's checksums.
+        Assert.Contains("sha256sum --check --strict", releaseJob, StringComparison.Ordinal);
+        Assert.Contains("sha256sum --check --strict", publishJob, StringComparison.Ordinal);
+
+        int pushIndex = publishJob.IndexOf("- name: Publish template package\n", StringComparison.Ordinal);
+        int servedVerifyIndex = publishJob.IndexOf("dotnet nuget verify --all", StringComparison.Ordinal);
+        Assert.True(pushIndex >= 0 && servedVerifyIndex > pushIndex);
+        Assert.Contains("needs: publish-template\n", publishedJob, StringComparison.Ordinal);
+        Assert.Contains("-VerificationPackagePath", publishedJob, StringComparison.Ordinal);
     }
 
     /// <summary>

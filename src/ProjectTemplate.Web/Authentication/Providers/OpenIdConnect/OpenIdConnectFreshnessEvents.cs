@@ -13,13 +13,14 @@ internal sealed class OpenIdConnectFreshnessEvents(OpenIdConnectEvents inner) : 
     /// <inheritdoc />
     public override async Task RedirectToIdentityProvider(RedirectContext context)
     {
+        string? configuredAge = context.ProtocolMessage.MaxAge;
         await inner.RedirectToIdentityProvider(context);
 
-        // Capture last, so that a max_age set by the application is the value that is enforced. When the application
+        // Capture last, so that a max_age added or shortened by the application is the value that is enforced. When the application
         // handles the redirect itself, the protected state has already been written and can no longer be changed.
         if (!context.Handled)
         {
-            await OpenIdConnectAuthenticationFreshness.CaptureAsync(context);
+            await OpenIdConnectAuthenticationFreshness.CaptureAsync(context, configuredAge);
         }
     }
 

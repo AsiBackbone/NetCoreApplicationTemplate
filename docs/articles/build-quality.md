@@ -261,6 +261,8 @@ CI hardens the build, smoke-test, upgrade-test and option-matrix jobs with [Hard
 
 The SQL Server validation workflow, `provider-integration-validation.yml`, also blocks by default and carries its own shorter allow-list. It has the same manual `audit` override.
 
+The two package consumer jobs in `publish-template-package.yml` always block. Their `ALLOWED_ENDPOINTS_CONSUMER` list is a copy of `ALLOWED_ENDPOINTS_DOTNET`, so change both together.
+
 Harden-Runner enforces these lists in the default block mode. Audit mode records outbound calls without blocking them and therefore must be used only as a temporary diagnostic override, not as a way to make a failing change pass.
 
 Keep both lists as folded (`>-`) YAML scalars so each entry is separated by a space. The Harden-Runner agent splits `allowed-endpoints` on spaces only. A newline-separated (`|`) list reaches the agent as a single malformed entry, so only the first host is allowed and every other endpoint is blocked.

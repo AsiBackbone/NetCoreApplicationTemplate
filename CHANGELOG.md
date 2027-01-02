@@ -25,7 +25,8 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   shadow packages with HIGH vulnerabilities that the rebuild fixes (#748).
 * Customizing OpenID Connect events no longer removes the authentication freshness
   check. Application handlers now run alongside it, and options that would bypass
-  it while `MaxAgeSeconds` is set are rejected (#748).
+  it while `MaxAgeSeconds` is set are rejected. A redirect handler can add or
+  shorten `max_age`, but not remove or increase it (#748).
 
 ### Fixed
 
@@ -71,9 +72,10 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Added a guide to reconciling central package versions and lock files during a
   template upgrade, and extended `eng/Test-TemplateUpgrade.ps1` to check internal
   version ranges and detect stale lock files (#812).
-* The protected publish workflow now installs the exact signed GitHub Release
-  package in a clean environment and tests all six scaffold combinations before
-  the NuGet push. It previously checked only the package served afterward (#746).
+* The publish workflow now installs the exact release package in a clean
+  environment and tests all six scaffold combinations before anything is
+  published. It previously checked only the package served afterward. Both checks
+  run in separate jobs without publication permissions (#746).
 * Added `scripts/Validate-PublishedSite.ps1`, which checks the built
   documentation site for unlinked pages, broken published URLs, blocked assets,
   unescaped markup, and unsafe URL schemes, with a table of what each
