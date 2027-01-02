@@ -23,6 +23,9 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 * Updated the pinned .NET SDK 11.0.101 and ASP.NET Core 11.0.1 image digests to
   Microsoft's 2026-12-21 rebuilds. The earlier runtime image contained glibc and
   shadow packages with HIGH vulnerabilities that the rebuild fixes (#748).
+* Customizing OpenID Connect events no longer removes the authentication freshness
+  check. Application handlers now run alongside it, and options that would bypass
+  it while `MaxAgeSeconds` is set are rejected (#748).
 
 ### Fixed
 

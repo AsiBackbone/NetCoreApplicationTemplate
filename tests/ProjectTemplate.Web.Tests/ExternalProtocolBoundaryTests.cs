@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Reflection;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -73,7 +74,196 @@ public sealed class ExternalProtocolBoundaryTests
     [InlineData("wrong-state", false)]
     [InlineData("missing-correlation", false)]
     [InlineData("no-max-age", true)]
-    public async Task OidcFormPost_RequiresValidTransactionAndFreshAuthentication(string scenario, bool accepted)
+    public Task OidcFormPost_RequiresValidTransactionAndFreshAuthentication(string scenario, bool accepted)
+    {
+        return AssertOidcFormPostAsync(scenario, accepted);
+    }
+
+    [Theory]
+    [InlineData("callback", "fresh", true)]
+    [InlineData("callback", "stale", false)]
+    [InlineData("callback", "missing", false)]
+    [InlineData("events-instance", "fresh", true)]
+    [InlineData("events-instance", "stale", false)]
+    [InlineData("events-subclass", "fresh", true)]
+    [InlineData("events-subclass", "stale", false)]
+    public async Task OidcFormPost_CustomizedEventsKeepFreshnessCheck(string customization, string scenario, bool accepted)
+    {
+        int redirects = 0;
+        int validations = 0;
+        Task CountRedirect(RedirectContext context)
+        {
+            redirects++;
+            return Task.CompletedTask;
+        }
+
+        Task CountValidation(TokenValidatedContext context)
+        {
+            validations++;
+            return Task.CompletedTask;
+        }
+
+        await AssertOidcFormPostAsync(scenario, accepted, options =>
+        {
+            options.Events = customization switch
+            {
+                "events-instance" => new OpenIdConnectEvents(),
+                "events-subclass" => new OverridingEvents(CountRedirect, CountValidation),
+                _ => options.Events
+            };
+            if (customization != "events-subclass")
+            {
+                options.Events.OnRedirectToIdentityProvider = CountRedirect;
+                options.Events.OnTokenValidated = CountValidation;
+            }
+        });
+
+        Assert.Equal(1, redirects);
+        Assert.Equal(accepted ? 1 : 0, validations);
+    }
+
+    [Theory]
+    [InlineData("fresh", true)]
+    [InlineData("stale", false)]
+    public Task OidcFormPost_EnforcesMaxAgeSetByApplicationRedirectEvent(string scenario, bool accepted)
+    {
+        return AssertOidcFormPostAsync(scenario, accepted, options =>
+        {
+            options.MaxAge = null;
+            options.Events.OnRedirectToIdentityProvider = context =>
+            {
+                context.ProtocolMessage.MaxAge = "120";
+                return Task.CompletedTask;
+            };
+        });
+    }
+
+    [Theory]
+    [InlineData("events-type", 120, false)]
+    [InlineData("post-configure", 120, false)]
+    [InlineData("events-type", null, true)]
+    [InlineData("post-configure", null, true)]
+    public void OidcOptions_RejectBypassedFreshnessCheckOnlyWhenMaxAgeIsSet(string bypass, int? seconds, bool accepted)
+    {
+        ServiceCollection services = new();
+        services.AddLogging();
+        services.AddAuthentication().AddOpenIdConnectAuthentication(CreateOidcOptions(seconds));
+        services.PostConfigure<OpenIdConnectOptions>(_oidcScheme, options =>
+        {
+            if (bypass == "events-type")
+            {
+                options.EventsType = typeof(OpenIdConnectEvents);
+            }
+            else
+            {
+                options.Events = new OpenIdConnectEvents();
+            }
+        });
+        using ServiceProvider provider = services.BuildServiceProvider();
+        IOptionsMonitor<OpenIdConnectOptions> monitor = provider.GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>();
+
+        if (accepted)
+        {
+            Assert.NotNull(monitor.Get(_oidcScheme));
+            return;
+        }
+
+        OptionsValidationException exception = Assert.Throws<OptionsValidationException>(() => monitor.Get(_oidcScheme));
+        Assert.Contains(_oidcScheme, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OidcFreshness_LeavesOtherSchemesUnchanged()
+    {
+        ServiceCollection services = new();
+        services.AddLogging();
+        services.AddAuthentication()
+            .AddOpenIdConnectAuthentication(CreateOidcOptions(120))
+            .AddOpenIdConnect("OtherOidc", options =>
+            {
+                options.Authority = _issuer;
+                options.ClientId = _clientId;
+                options.MaxAge = TimeSpan.FromSeconds(120);
+            });
+        using ServiceProvider provider = services.BuildServiceProvider();
+        IOptionsMonitor<OpenIdConnectOptions> monitor = provider.GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>();
+
+        _ = Assert.IsType<OpenIdConnectFreshnessEvents>(monitor.Get(_oidcScheme).Events);
+        _ = Assert.IsType<OpenIdConnectEvents>(monitor.Get("OtherOidc").Events);
+    }
+
+    /// <summary>
+    /// Fails when a framework update adds an event that the freshness wrapper would silently drop.
+    /// </summary>
+    [Fact]
+    public void OidcFreshnessEvents_OverrideEveryFrameworkEvent()
+    {
+        string[] missing =
+        [
+            .. typeof(OpenIdConnectFreshnessEvents)
+                .GetMethods(BindingFlags.Instance | BindingFlags.Public)
+                .Where(method => method.IsVirtual && !method.IsSpecialName && method.ReturnType == typeof(Task) &&
+                    method.DeclaringType != typeof(OpenIdConnectFreshnessEvents))
+                .Select(method => method.Name)
+        ];
+
+        Assert.Empty(missing);
+    }
+
+    /// <summary>
+    /// Verifies that each event without a freshness check reaches the application's own handler.
+    /// </summary>
+    [Fact]
+    public async Task OidcFreshnessEvents_PassOtherEventsToApplication()
+    {
+        string[] checkedEvents =
+        [
+            nameof(OpenIdConnectEvents.RedirectToIdentityProvider),
+            nameof(OpenIdConnectEvents.PushAuthorization),
+            nameof(OpenIdConnectEvents.TokenValidated)
+        ];
+        List<string> received = [];
+        OpenIdConnectEvents inner = new()
+        {
+            OnAccessDenied = _ => Record(nameof(OpenIdConnectEvents.AccessDenied)),
+            OnAuthenticationFailed = _ => Record(nameof(OpenIdConnectEvents.AuthenticationFailed)),
+            OnAuthorizationCodeReceived = _ => Record(nameof(OpenIdConnectEvents.AuthorizationCodeReceived)),
+            OnMessageReceived = _ => Record(nameof(OpenIdConnectEvents.MessageReceived)),
+            OnRedirectToIdentityProviderForSignOut = _ => Record(nameof(OpenIdConnectEvents.RedirectToIdentityProviderForSignOut)),
+            OnRemoteFailure = _ => Record(nameof(OpenIdConnectEvents.RemoteFailure)),
+            OnRemoteSignOut = _ => Record(nameof(OpenIdConnectEvents.RemoteSignOut)),
+            OnSignedOutCallbackRedirect = _ => Record(nameof(OpenIdConnectEvents.SignedOutCallbackRedirect)),
+            OnTicketReceived = _ => Record(nameof(OpenIdConnectEvents.TicketReceived)),
+            OnTokenResponseReceived = _ => Record(nameof(OpenIdConnectEvents.TokenResponseReceived)),
+            OnUserInformationReceived = _ => Record(nameof(OpenIdConnectEvents.UserInformationReceived))
+        };
+        OpenIdConnectFreshnessEvents events = new(inner);
+        MethodInfo[] passedThrough =
+        [
+            .. typeof(OpenIdConnectFreshnessEvents)
+                .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+                .Where(method => !checkedEvents.Contains(method.Name))
+        ];
+
+        foreach (MethodInfo method in passedThrough)
+        {
+            await Assert.IsAssignableFrom<Task>(method.Invoke(events, [null]));
+        }
+
+        Assert.Equal(11, passedThrough.Length);
+        Assert.Equal(passedThrough.Select(method => method.Name), received);
+
+        Task Record(string name)
+        {
+            received.Add(name);
+            return Task.CompletedTask;
+        }
+    }
+
+    private static async Task AssertOidcFormPostAsync(
+        string scenario,
+        bool accepted,
+        Action<OpenIdConnectOptions>? customize = null)
     {
         using var rsa = RSA.Create(2048);
         RsaSecurityKey signingKey = new(rsa) { KeyId = "ncat-test-key" };
@@ -94,6 +284,7 @@ public sealed class ExternalProtocolBoundaryTests
                 configuration.SigningKeys.Add(signingKey);
                 options.Configuration = configuration;
                 options.TokenValidationParameters.ClockSkew = TimeSpan.FromSeconds(30);
+                customize?.Invoke(options);
                 options.Events.OnRemoteFailure = context =>
                 {
                     context.HandleResponse();
@@ -251,5 +442,20 @@ public sealed class ExternalProtocolBoundaryTests
             ["ProjectTemplate:Authentication:Enabled"] = "true",
             ["ProjectTemplate:Authentication:Cookie:Enabled"] = "true"
         });
+    }
+
+    private sealed class OverridingEvents(
+        Func<RedirectContext, Task> redirect,
+        Func<TokenValidatedContext, Task> validated) : OpenIdConnectEvents
+    {
+        public override Task RedirectToIdentityProvider(RedirectContext context)
+        {
+            return redirect(context);
+        }
+
+        public override Task TokenValidated(TokenValidatedContext context)
+        {
+            return validated(context);
+        }
     }
 }
