@@ -23,7 +23,7 @@
       alert #47.
     ]]>
         </notes>
-        <packageUrl regex="true">^pkg:nuget/Microsoft\.SourceLink\.GitHub@11\.0\.100$</packageUrl>
+        <packageUrl regex="true">^pkg:nuget/Microsoft\.SourceLink\.GitHub@11\.0\.101$</packageUrl>
         <vulnerabilityName>CVE-2012-2055</vulnerabilityName>
     </suppress>
 
