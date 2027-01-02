@@ -175,6 +175,26 @@ public sealed class RepositoryLintTests
     }
 
     /// <summary>
+    /// Verifies that SQL Server provider validation, which runs pull-request code, blocks unlisted egress by default.
+    /// </summary>
+    [Fact]
+    public void ProviderValidationWorkflow_DefaultsHardenRunnerToBlock()
+    {
+        string workflow = File.ReadAllText(Path.Combine(
+            GetSolutionRoot(),
+            ".github",
+            "workflows",
+            "provider-integration-validation.yml"));
+
+        Assert.Contains("default: block", workflow, StringComparison.Ordinal);
+        Assert.Contains(
+            "egress-policy: ${{ github.event.inputs.egress_policy || 'block' }}",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.Matches(@"(?m)^          allowed-endpoints: >-\r?$", workflow);
+    }
+
+    /// <summary>
     /// Verifies that stable publication scans the exact retained container artifact before the protected NuGet job
     /// starts, and that container publication reuses that artifact instead of rebuilding it after approval.
     /// </summary>
