@@ -22,9 +22,9 @@
       },
       "AspNet.Security.OAuth.GitHub": {
         "type": "Direct",
-        "requested": "[11.0.0, )",
-        "resolved": "11.0.0",
-        "contentHash": "9f2BsizZTyifaqPNJg8SWj36qgUeUtd0t7cioRd7CNJvJ8VNly6TNCrVYTouPjTV3JxivhsfJVnqK2mKOsdj+w=="
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "LH5nong+dtZc39UvqpnZHcX73N9q4dHcM/S67LMyB6z5WKCyIOvlv1pCfryWOFMxT8/4bwr0kV5zxF/PGBn4jA=="
       },
       "Microsoft.AspNetCore.Authentication.Google": {
         "type": "Direct",
@@ -198,11 +198,11 @@
       },
       "Sustainsys.Saml2.AspNetCore2": {
         "type": "Direct",
-        "requested": "[2.11.2, )",
-        "resolved": "2.11.2",
-        "contentHash": "yUcQA/MhmOP/D4ARYvOL/ZExZivOElTsG4ieZJPsJtileKRKyAadHGEbaAqTYnTxc/QfSeRI6kG/3DZJcpLVpA==",
+        "requested": "[2.12.0, )",
+        "resolved": "2.12.0",
+        "contentHash": "DbTjh8tiopGAnpxHilrfTSXD/ovouMhl4+1RuA4KVx5BhR7K6REEKEZapbjtxoWJq/DqSb9htrRmKqbNZK3Rtw==",
         "dependencies": {
-          "Sustainsys.Saml2": "2.11.2"
+          "Sustainsys.Saml2": "2.12.0"
         }
       },
       "Asp.Versioning.Abstractions": {
@@ -557,8 +557,8 @@
       },
       "Sustainsys.Saml2": {
         "type": "Transitive",
-        "resolved": "2.11.2",
-        "contentHash": "QWE0h4BqGisnMY2eaSouXN/nWIh/RfC8Jah88m/+DiIaz44+1p9sggvrusELygZZRwF3npg47ag37Op4GA5aZw==",
+        "resolved": "2.12.0",
+        "contentHash": "dkJjXxQirKDQvqof5U6V09OWtQwt5Qr5+fTneRNtQaseBrcmzjp6PDe5XcZia2jx7yaKWgua7K6LW54DcOVOvA==",
         "dependencies": {
           "Microsoft.IdentityModel.Protocols": "5.7.0",
           "Microsoft.IdentityModel.Tokens": "5.7.0",
