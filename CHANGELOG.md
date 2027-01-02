@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
 
-## 3.0.0 - Unreleased
+## 3.0.0 - 2027-01-02
 
 ### Changed
 
@@ -30,6 +30,8 @@ This project follows Semantic Versioning using the format `MAJOR.MINOR.PATCH`.
   token now keep their original `404`, `405`, or `500` status and error page
   instead of returning an empty `400`. Only the error page is exempt from
   antiforgery validation; other actions still require a token (#830).
+* The DCO check now has a boundary for `main`, so it keeps working after the
+  3.0.0 squash merge (#748).
 * The signature-policy negative tests now require the specific unsigned,
   untrusted-signer, or integrity diagnostic. Any installation failure could
   pass before, because the evidence path itself contained a matching word (#746).

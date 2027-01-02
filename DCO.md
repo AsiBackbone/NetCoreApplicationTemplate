@@ -28,6 +28,11 @@ source branch's contribution checks. The merge commit itself is exempt as descri
 commit on the governed branch remains in scope. Maintainers must not disable or bypass the check to accept an unsigned
 human contribution.
 
+`enforcementBaseCommit` is the boundary for `release/3.0.0`. Because `main` accepts only squash merges, that commit does
+not become part of `main`'s history. `additionalBaseCommits` therefore records the boundary for `main`: its last commit
+before the 3.0.0 merge. Validation uses every recorded boundary that is an ancestor of the checked commit and fails if
+there is none.
+
 If an unsigned commit has already reached a protected branch whose history cannot be rewritten, its author may certify it
 afterwards. Add the commit's full 40-character hash, the author's exact name and email, and the certification date to
 `retroactiveSignOffs` in `.dco.json` through a reviewed pull request. Only the commit's author can make that

@@ -78,7 +78,39 @@ function Invoke-SelfTest {
                 throw "DCO trailer self-test '$($case.Name)' expected pass=$($case.Pass) but got pass=$passed."
             }
         }
-        Write-Host "DCO validator self-test passed for $($cases.Count + $trailerCases.Count) cases."
+
+        # A squash merge leaves the primary boundary outside the target branch's history. Only a declared boundary that is
+        # an ancestor of HEAD may be used, and commits after it must still be signed.
+        Invoke-TestGit reset --quiet --hard $signed
+        $branchBase = Invoke-TestGit commit-tree $empty -p $base -m 'Other branch boundary'
+        $missing = '0123456789abcdef0123456789abcdef01234567'
+        $baseCases = @(
+            @{ Name = 'primary boundary not in history'; Base = $branchBase; Additional = @(); Pass = $false }
+            @{ Name = 'additional boundary in history'; Base = $branchBase; Additional = @($base); Pass = $true }
+            @{ Name = 'primary boundary object missing'; Base = $missing; Additional = @($base); Pass = $true }
+            @{ Name = 'no boundary in history'; Base = $branchBase; Additional = @($missing); Pass = $false }
+            @{ Name = 'abbreviated additional boundary'; Base = $base; Additional = @($base.Substring(0, 7)); Pass = $false }
+            @{ Name = 'unsigned commit after additional boundary'; Base = $branchBase; Additional = @($base); Head = $unsigned; Pass = $false }
+        )
+        foreach ($case in $baseCases) {
+            Invoke-TestGit reset --quiet --hard $(if ($case.ContainsKey('Head')) { $case.Head } else { $signed })
+            $testPolicy = Join-Path $testRoot 'policy.json'
+            @{ version = 1; enforcementBaseCommit = $case.Base; additionalBaseCommits = $case.Additional } |
+                ConvertTo-Json | Set-Content -LiteralPath $testPolicy -Encoding utf8
+            $passed = $true
+            try {
+                & $PSCommandPath -PolicyPath $testPolicy -RepositoryRoot $testRoot *> $null
+                $passed = $LASTEXITCODE -eq 0
+            }
+            catch {
+                $passed = $false
+            }
+            if ($passed -ne $case.Pass) {
+                throw "DCO boundary self-test '$($case.Name)' expected pass=$($case.Pass) but got pass=$passed."
+            }
+        }
+
+        Write-Host "DCO validator self-test passed for $($cases.Count + $trailerCases.Count + $baseCases.Count) cases."
     }
     finally {
         Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue
@@ -107,7 +139,18 @@ if ($policy.version -ne 1 -or [string]::IsNullOrWhiteSpace($policy.enforcementBa
     throw "DCO policy file must declare version 1 and a non-empty enforcementBaseCommit."
 }
 
-$baseCommit = [string]$policy.enforcementBaseCommit
+$baseCommits = @([string]$policy.enforcementBaseCommit)
+
+# Each long-lived branch needs a boundary in its own history. A squash merge does not carry the source branch's boundary
+# into the target branch, so the policy can declare further boundaries.
+if ($policy.PSObject.Properties['additionalBaseCommits']) {
+    foreach ($additionalBase in @($policy.additionalBaseCommits)) {
+        if ($additionalBase -cnotmatch '^[0-9a-f]{40}$') {
+            throw "Additional DCO base commit '$additionalBase' must use the full 40-character lowercase commit hash."
+        }
+        $baseCommits += [string]$additionalBase
+    }
+}
 
 # An author may certify an already-published commit afterwards. Each record names one full commit hash and must match
 # that commit's author exactly, so it cannot exempt a range of commits or certify on behalf of someone else.
@@ -133,21 +176,22 @@ $failures = [System.Collections.Generic.List[string]]::new()
 
 Push-Location $repoRoot
 try {
-    & git cat-file -e "$baseCommit^{commit}"
-    if ($LASTEXITCODE -ne 0) {
-        throw "DCO enforcement base commit '$baseCommit' is not available. Checkout with full history."
-    }
+    $activeBases = @(foreach ($baseCommit in $baseCommits) {
+        & git cat-file -e "$baseCommit^{commit}" 2>$null
+        if ($LASTEXITCODE -ne 0) { continue }
 
-    & git merge-base --is-ancestor $baseCommit HEAD
-    if ($LASTEXITCODE -ne 0) {
-        throw "DCO enforcement base commit '$baseCommit' is not an ancestor of HEAD."
+        & git merge-base --is-ancestor $baseCommit HEAD
+        if ($LASTEXITCODE -eq 0) { $baseCommit }
+    })
+    if ($activeBases.Count -eq 0) {
+        throw "No DCO enforcement base commit ($($baseCommits -join ', ')) is an ancestor of HEAD. Checkout with full history."
     }
 
     # The prospective boundary belongs to this long-lived branch. Follow its first-parent history so commits brought
     # in by a merge remain governed by their source branch instead of being retroactively subjected to this branch's
     # later DCO adoption. Direct branch commits remain in scope, and merge commits are still inspected below only to
     # identify and skip the repository-integration commit itself.
-    $commits = @(& git rev-list --reverse --first-parent "$baseCommit..HEAD")
+    $commits = @(& git rev-list --reverse --first-parent HEAD --not $activeBases)
     if ($LASTEXITCODE -ne 0) {
         throw 'Unable to enumerate commits subject to DCO enforcement.'
     }
@@ -212,4 +256,4 @@ if ($failures.Count -gt 0) {
     exit 1
 }
 
-Write-Host "DCO validation passed for $($commits.Count) commit(s) after $baseCommit."
+Write-Host "DCO validation passed for $($commits.Count) commit(s) after $($activeBases -join ', ')."

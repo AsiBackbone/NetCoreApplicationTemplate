@@ -1,14 +1,9 @@
 # NetCoreApplicationTemplate 3.0.0 Release Notes
 
-> **Candidate status:** 3.0.0 has not been published. The installation command
-> below becomes valid only after protected publication and post-publication
-> verification succeed. Remove this notice before creating the stable tag.
-
-3.0.0 is the .NET 11 major release of NetCoreApplicationTemplate. The current
- candidate baseline uses SDK 11.0.101, .NET/ASP.NET Core runtime 11.0.1,
- `net11.0`, C# 15 and aligned ASP.NET Core/EF Core 11.0.1 dependencies. .NET 11
- is a Standard Term Support release;
-consumers must remain current on supported servicing patches.
+3.0.0 is the .NET 11 major release of NetCoreApplicationTemplate. Its
+baseline uses SDK 11.0.101, .NET/ASP.NET Core runtime 11.0.1, `net11.0`, C# 15
+and aligned ASP.NET Core/EF Core 11.0.1 dependencies. .NET 11 is a Standard Term
+Support release; consumers must remain current on supported servicing patches.
 
 The 2.x/.NET 10 line remains independently serviceable under the repository
 support policy. Installing 3.0.0 changes future scaffolds only. It does not
@@ -142,5 +137,5 @@ Updating the installed template does not update generated source. If a public
 release fails post-publication validation, preserve the immutable evidence and
 publish a corrected version; do not replace or repush 3.0.0.
 
-See the [changelog](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/release/3.0.0/CHANGELOG.md)
+See the [changelog](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/CHANGELOG.md)
 for the complete change list.

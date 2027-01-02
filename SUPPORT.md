@@ -24,11 +24,9 @@ Security fixes that change default behavior remain possible. Where one is requir
 
 Generated projects are not modified by later releases. Applications scaffolded from any `2.x` version continue to build and run independently of the template's release cadence.
 
-The isolated `release/3.0.0` branch contains the prepared .NET 11 stable
-candidate. It does not supersede the current stable line before protected
-publication and post-publication verification complete. A maintainer must
-authorize the release; rollback before publication remains branch-level and
-does not require rewriting the independently serviceable 2.x history.
+Version 3.0.0 is the .NET 11 major release. It does not supersede the current
+stable line before its protected publication and post-publication verification
+complete. The 2.x history remains independently serviceable.
 
 .NET 11 is a Standard Term Support release and .NET 10 is a Long Term Support
 release. Both are supported upstream through November 2028 under the
@@ -83,7 +81,7 @@ Users should not expect:
 
 | Version line | Support expectation |
 |:---|:---|
-| `3.0.0` candidate | Prepared .NET 11 STS line on `release/3.0.0`; not the current stable release until protected publication and post-publication verification succeed. |
+| `3.0.0` | .NET 11 STS line; not the current stable release until protected publication and post-publication verification succeed. |
 | `2.x` | Current stable line; latest release `2.11.19`. Feature-complete from `2.10.0` onward. Supported for security fixes, dependency servicing, reproducible defects, and documentation fixes. |
 | `1.0.x` | Legacy stable line under the previous NuGet package identity. Best effort unless a release note states otherwise. |
 | Pre-1.0 releases | Best effort only. Consumers should upgrade to the current stable release when practical. |
